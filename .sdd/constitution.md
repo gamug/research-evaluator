@@ -124,10 +124,12 @@ pnpm run precommit             # all local gates
 ```
 
 - CI configuration: `.github/workflows/validators.yml`; ordered gates: 
+  - gitleaks 
   - cargo fmt --check 
   - cargo clippy 
   - cargo test 
   - ESLint 
+  - Prettier 
   - tsc --noEmit 
   - frontend tests 
 - Commands must use the configured package manager and locked environment.
