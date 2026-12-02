@@ -19,6 +19,7 @@ Record completed Work Items and their associated tasks here after verification. 
 ### WI-003 — Render constitution.md and synchronize SDD objects (TASK-009, TASK-010)
 
 - Rendered `.sdd/constitution.md` and created `.sdd/SPEC.md`, `.sdd/PLAN.md`, `.sdd/TASKS.md`, and this changelog from the approved `docs/PRODUCT.md`, adding product requirements `FR-002` to `FR-017` with acceptance criteria.
+- Fixed the constitution template so each domain section rule renders on its own line, with a regression test, and re-rendered the constitution.
 - Verification: `validate_config.py render --verify` passes; all `.sdd/` objects agree with `docs/PRODUCT.md`.
 
 ### WI-004 — Create folders and non-programmatic dependencies (TASK-011, TASK-012)
@@ -26,4 +27,10 @@ Record completed Work Items and their associated tasks here after verification. 
 - Created `src/` (components, pages, hooks, services, types, report), `src-tauri/` (commands, parser, config, tests), `prompts/`, `assets/`, and `tests/app/fixtures/` with `.gitkeep` placeholders, plus `.env.example`, `.vscode/` settings and recommended extensions, the tracked `CLAUDE.md` instruction file, and `node_modules/` in `.gitignore`.
 - Differences from the PRD layout: `src-tauri/pdf` is replaced by `src/report` (`adr-005`), and `storage/` and `reports/` are runtime data outside the repository.
 - Verification: the structure matches `docs/PRODUCT.md` section 6 and `.sdd/constitution.md` paths; no application source files exist.
+
+### WI-005 — Set up the system environment (TASK-013, TASK-014)
+
+- Set up the approved host-only environment: installed pnpm 12, Rust stable 1.100.1 and gitleaks 8.30.1, pinned Node 22.23.5 per project (`node@runtime`), and added `package.json`, `pnpm-workspace.yaml`, `.nvmrc`, `tsconfig.json`, `vitest.config.ts`, `eslint.config.js`, `.prettierrc`, `commitlint.config.js`, `.gitleaks.toml`, `rust-toolchain.toml`, `rustfmt.toml`, a Cargo manifest with an empty library, and the husky `pre-commit` and `commit-msg` hooks.
+- Documented the prerequisites and baseline checks in `docs/DEVELOPMENT.md`.
+- Verification: `pnpm test`, `pnpm test:ci`, `pnpm lint`, `pnpm format:check`, `pnpm tsc --noEmit`, `cargo fmt --check`, `cargo clippy`, `cargo test`, and `gitleaks dir .` pass; the commit-msg hook rejects a subject without the traceability suffix, and the secret scan blocks a staged fake credential.
 
