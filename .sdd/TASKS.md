@@ -157,3 +157,307 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Depends on:** TASK-015
 - **Acceptance criteria:** AC-FR001-06
 - **Action:** Re-run initialization, verify actionable failures, and document the recovery/reproduction procedure for contributors.
+
+## WI-007 — Application shell and API key validation
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-017 — Scaffold the application shell
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** WI-006 (complete)
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Files: modify `src-tauri/Cargo.toml` (add `tauri`), create `src-tauri/tauri.conf.json`, `src-tauri/src/main.rs`, `index.html`, `vite.config.ts`, `src/main.tsx`, `src/pages/Home.tsx`; move the placeholder folders `src-tauri/commands`, `src-tauri/parser`, `src-tauri/config` to `src-tauri/src/commands`, `src-tauri/src/parser`, `src-tauri/src/config`. Test: `tests/app/pages/Home.test.tsx` named `home_shows_the_application_title` asserts the text `Research Evaluation Assistant`. Verify: `pnpm test` and `pnpm tauri build --debug` succeed. Tauri, React, Tailwind and shadcn/ui are already approved by adr-001.
+
+### TASK-018 — Add the LlmProvider trait and the DeepSeek key check
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** TASK-017
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Files: create `src-tauri/src/llm/mod.rs` and `src-tauri/src/llm/deepseek.rs`. Interface: `trait LlmProvider { async fn validate_key(&self, key: &str) -> Result<(), LlmError>; }` and `DeepSeekProvider::new(base_url: String)`; `LlmError` has `Unauthorized`, `Unreachable`, `Other(String)`. Tests with a mock HTTP server: `deepseek_rejects_a_401_key`, `deepseek_accepts_a_200_key`, `deepseek_reports_unreachable_on_network_error`. Adds the dependencies `reqwest` and `wiremock` (dev); ask for approval first.
+
+### TASK-019 — Build the Settings screen and the validate command
+
+- [ ] **Done**
+- **Work Item:** WI-007
+- **Depends on:** TASK-018
+- **Acceptance criteria:** AC-FR002-01
+- **Action:** Files: create `src/pages/Settings.tsx`, `src/services/settings.ts`, `src-tauri/src/commands/settings.rs`. Interface: Tauri command `validate_api_key(key: String) -> Result<(), String>`; the service exposes `validateApiKey(key: string): Promise<void>`. Tests: `tests/app/pages/Settings.test.tsx` named `settings_shows_the_reason_when_validation_fails` and `settings_shows_success_for_a_valid_key`, with the service mocked.
+
+## WI-008 — Encrypted API key storage
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-020 — Add the secret store
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** WI-007 (complete)
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Files: create `src-tauri/src/config/secrets.rs`. Interface: `fn save_api_key(key: &str) -> Result<(), SecretError>`, `fn load_api_key() -> Result<Option<String>, SecretError>`, `fn delete_api_key() -> Result<(), SecretError>`, backed by the `keyring` crate through a `SecretBackend` trait so tests use an in-memory backend. Tests: `secret_round_trips_through_the_backend`, `delete_removes_the_secret`. Adds `keyring`; ask for approval first.
+
+### TASK-021 — Save the key through a command that never returns it
+
+- [ ] **Done**
+- **Work Item:** WI-008
+- **Depends on:** TASK-020
+- **Acceptance criteria:** AC-FR003-01
+- **Action:** Files: modify `src-tauri/src/commands/settings.rs`, `src/pages/Settings.tsx`. Interface: command `save_api_key(key: String) -> Result<(), String>` validates (WI-007) and then stores; command `has_api_key() -> bool`. Tests: `save_requires_validation_first`, `has_api_key_returns_only_a_boolean`, and a test `key_is_not_written_to_the_settings_database` that inspects every table once WI-009 exists.
+
+## WI-009 — SQLite settings and first-run consent
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-022 — Add the SQLite settings store
+
+- [ ] **Done**
+- **Work Item:** WI-009
+- **Depends on:** WI-007 (complete)
+- **Acceptance criteria:** AC-FR017-01
+- **Action:** Files: create `src-tauri/src/config/store.rs`, `src-tauri/migrations/001_settings.sql`. Interface: `Store::open(path: &Path) -> Result<Store, StoreError>`, `Store::get(&self, key: &str) -> Result<Option<String>, StoreError>`, `Store::set(&self, key: &str, value: &str) -> Result<(), StoreError>`; the `settings` table only (schema changes need approval). Tests: `store_returns_none_for_a_missing_key`, `store_persists_across_reopen`. Adds `rusqlite`; ask for approval first.
+
+### TASK-023 — Add the consent gate
+
+- [ ] **Done**
+- **Work Item:** WI-009
+- **Depends on:** TASK-022
+- **Acceptance criteria:** AC-FR017-01
+- **Action:** Files: create `src/components/ConsentDialog.tsx`, `src-tauri/src/commands/consent.rs`. Interface: commands `consent_accepted() -> bool` and `accept_consent() -> Result<(), String>`; the frontend route guard blocks the evaluation screen until true. Tests: `evaluation_is_blocked_until_consent_is_accepted`, `accepted_consent_persists_after_restart`. The notice text names DeepSeek and says document text is sent to it.
+
+## WI-010 — Document parsing and section detection
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-024 — Define the document model
+
+- [ ] **Done**
+- **Work Item:** WI-010
+- **Depends on:** WI-007 (complete)
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: create `src-tauri/src/parser/model.rs`. Interface: `enum SectionKind { Problem, Objectives, LiteratureReview, Methodology, Results, Conclusions, Other }`; `struct Section { kind: SectionKind, title: String, text: String }`; `struct Document { sections: Vec<Section>, paragraphs: Vec<String>, tables: usize, figures: usize, citations: usize, references: usize, pages: Option<usize>, source: FileKind }`; `enum FileKind { Pdf, Docx }`; `fn classify_heading(title: &str) -> SectionKind`. Tests: `classify_heading_maps_known_titles`, `classify_heading_returns_other_for_unknown_titles`. Decision first: which heading languages to recognize (English only, or English and Spanish).
+
+### TASK-025 — Parse DOCX files
+
+- [ ] **Done**
+- **Work Item:** WI-010
+- **Depends on:** TASK-024
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: create `src-tauri/src/parser/docx.rs`, fixtures in `src-tauri/tests/fixtures/`. Interface: `fn parse_docx(path: &Path) -> Result<Document, ParseError>` reading heading styles from the document XML (candidate crates `zip` and `quick-xml`; ask for approval). Tests: `docx_fixture_yields_expected_sections`, `docx_without_headings_yields_no_sections`.
+
+### TASK-026 — Parse PDF files
+
+- [ ] **Done**
+- **Work Item:** WI-010
+- **Depends on:** TASK-025
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: create `src-tauri/src/parser/pdf.rs`. Interface: `fn parse_pdf(path: &Path) -> Result<Document, ParseError>` and `pub fn parse_document(path: &Path) -> Result<Document, ParseError>` dispatching by file kind; heading detection by text patterns (numbered headings, known titles). Candidate crate `pdf-extract` or `lopdf`; spike both on the fixtures and ask for approval. Tests: `pdf_fixture_yields_expected_sections`, `unheaded_pdf_yields_no_sections`, `parse_document_makes_no_network_call`.
+
+## WI-011 — Reject invalid files
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-027 — Validate the file before parsing
+
+- [ ] **Done**
+- **Work Item:** WI-011
+- **Depends on:** WI-010 (complete)
+- **Acceptance criteria:** AC-FR005-01
+- **Action:** Files: create `src-tauri/src/parser/validate.rs`. Interface: `enum ParseError { Unsupported, Corrupt, Encrypted, NoText }` with `Display` giving the user-facing reason; `fn validate_file(path: &Path) -> Result<FileKind, ParseError>` checking magic bytes, not the extension. Tests: `renamed_text_file_is_unsupported`, `truncated_pdf_is_corrupt`, `password_protected_pdf_is_encrypted`, `scanned_pdf_without_text_has_no_text`, `valid_files_return_their_kind`.
+
+### TASK-028 — Show the reason in the UI
+
+- [ ] **Done**
+- **Work Item:** WI-011
+- **Depends on:** TASK-027
+- **Acceptance criteria:** AC-FR005-01
+- **Action:** Files: create `src/components/FileDropZone.tsx`, `src/services/evaluation.ts`. Interface: command `inspect_file(path: String) -> Result<FileKind, String>`. Tests: `tests/app/components/FileDropZone.test.tsx` named `drop_zone_shows_the_reason_for_an_invalid_file` and `drop_zone_starts_nothing_for_an_invalid_file`.
+
+## WI-012 — Local document metrics
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-029 — Compute the metrics
+
+- [ ] **Done**
+- **Work Item:** WI-012
+- **Depends on:** WI-010 (complete)
+- **Acceptance criteria:** AC-FR006-01
+- **Action:** Files: create `src-tauri/src/parser/metrics.rs`. Interface: `struct Metrics { pages, sections, words, paragraphs, tables, figures, citations, references, avg_paragraph_words: f32, headings, approximate: bool }`; `fn compute_metrics(doc: &Document) -> Metrics` with `approximate` true for PDFs. Tests: `metrics_match_the_docx_fixture_counts`, `pdf_metrics_are_flagged_approximate`, `empty_document_has_zero_metrics_without_panicking`.
+
+## WI-013 — Handle missing sections
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-030 — Expose section presence
+
+- [ ] **Done**
+- **Work Item:** WI-013
+- **Depends on:** WI-010 (complete)
+- **Acceptance criteria:** AC-FR009-01
+- **Action:** Files: modify `src-tauri/src/parser/model.rs`. Interface: `enum SectionPresence<'a> { Found(&'a Section), NotFound }` and `Document::section(&self, kind: SectionKind) -> SectionPresence<'_>`. Tests: `missing_objectives_is_not_found`, `duplicate_headings_use_the_first_section`. Decision first: how a Not found section counts in the overall score (excluded with weights renormalized, or scored 0).
+
+## WI-014 — Evaluation skill steps
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-031 — Add completions to the provider
+
+- [ ] **Done**
+- **Work Item:** WI-014
+- **Depends on:** WI-008, WI-013 (complete)
+- **Acceptance criteria:** AC-FR007-01
+- **Action:** Files: modify `src-tauri/src/llm/mod.rs`, `src-tauri/src/llm/deepseek.rs`. Interface: `struct CompletionRequest { system: String, user: String }` (temperature fixed at 0, JSON output requested) and `async fn complete(&self, req: &CompletionRequest) -> Result<String, LlmError>`; the API key is read from the secret store, never passed from the UI. Tests: `complete_sends_temperature_zero_and_the_model_deepseek_chat`, `complete_maps_429_to_rate_limited`.
+
+### TASK-032 — Add the prompts and the result schema
+
+- [ ] **Done**
+- **Work Item:** WI-014
+- **Depends on:** TASK-031
+- **Acceptance criteria:** AC-FR007-01
+- **Action:** Files: create `prompts/problem.md`, `objectives.md`, `literature.md`, `methodology.md`, `results.md`, `conclusions.md`, `consistency.md` (each starting with a `version:` line) and `src-tauri/src/skill/schema.rs`. Interface: `struct StepResult { score: f32, justification: String, evidence: Vec<String>, recommendations: Vec<String> }`; `fn StepResult::parse(json: &str) -> Result<StepResult, SchemaError>`; `fn load_prompt(step: Step) -> Prompt`. Tests: `parse_accepts_a_valid_result`, `parse_rejects_a_score_above_5`, `parse_rejects_a_negative_score`, `parse_rejects_missing_evidence`, `every_step_has_a_versioned_prompt`.
+
+### TASK-033 — Run the steps
+
+- [ ] **Done**
+- **Work Item:** WI-014
+- **Depends on:** TASK-032
+- **Acceptance criteria:** AC-FR007-01
+- **Action:** Files: create `src-tauri/src/skill/run.rs`. Interface: `enum Step { Problem, Objectives, LiteratureReview, Methodology, Results, Conclusions, Consistency }`; `async fn evaluate_document(doc: &Document, provider: &dyn LlmProvider) -> EvaluationRun` where `EvaluationRun { steps: Vec<(Step, Result<StepResult, StepError>)> }`. Tests with a fake provider: `each_step_sends_only_its_own_section`, `a_not_found_section_makes_no_llm_call`, `all_seven_steps_run_for_a_complete_document`. Decision first: the Consistency step receives the other steps' justifications, not full text (proposed).
+
+## WI-015 — Weighted overall score
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-034 — Compute the overall score
+
+- [ ] **Done**
+- **Work Item:** WI-015
+- **Depends on:** WI-014 (complete)
+- **Acceptance criteria:** AC-FR008-01
+- **Action:** Files: create `src-tauri/src/skill/rubric.rs`. Interface: `fn weight(step: Step) -> f32` (Problem 0.20, Objectives 0.20, Literature Review 0.10, Methodology 0.20, Results 0.15, Conclusions 0.10, Consistency 0.05) and `fn overall_score(steps: &[(Step, f32)]) -> f32`. Tests: `all_fives_give_five`, `prd_example_scores_match_the_weighted_sum`, `weights_sum_to_one`, plus the missing-section tests for the decision made in WI-013.
+
+## WI-016 — Retry and failed-step reporting
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-035 — Add bounded retries
+
+- [ ] **Done**
+- **Work Item:** WI-016
+- **Depends on:** WI-014 (complete)
+- **Acceptance criteria:** AC-FR010-01
+- **Action:** Files: create `src-tauri/src/skill/retry.rs`. Interface: `async fn with_retries<T>(max_attempts: u32, op: impl FnMut() -> Fut<T>) -> Result<T, StepError>` with exponential backoff (3 attempts) retrying only timeouts, 429, 5xx and schema errors. Tests with a fake provider: `transient_500_is_retried_then_succeeds`, `malformed_json_is_retried_then_fails_the_step`, `unauthorized_is_not_retried`.
+
+### TASK-036 — Retry only the failed steps
+
+- [ ] **Done**
+- **Work Item:** WI-016
+- **Depends on:** TASK-035
+- **Acceptance criteria:** AC-FR010-01
+- **Action:** Files: modify `src-tauri/src/skill/run.rs`; create command `retry_steps(steps: Vec<Step>)` in `src-tauri/src/commands/evaluation.rs`. Tests: `retry_reruns_only_the_failed_steps`, `partial_run_has_no_overall_score`, `key_revoked_mid_run_fails_remaining_steps_with_unauthorized`.
+
+## WI-017 — Cost estimate and confirmation
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-037 — Estimate the cost
+
+- [ ] **Done**
+- **Work Item:** WI-017
+- **Depends on:** WI-014 (complete)
+- **Acceptance criteria:** AC-FR016-01
+- **Action:** Files: create `src-tauri/src/skill/cost.rs`. Interface: `struct CostEstimate { input_tokens: u64, usd: f64 }`; `fn estimate_cost(doc: &Document) -> CostEstimate`; the cap is the setting `cost_cap_usd` (default 0.50). Tests: `estimate_grows_with_section_length`, `section_over_the_token_limit_is_reported_not_truncated`. Decision first: current DeepSeek prices and context limit, taken from the provider documentation when this task starts.
+
+### TASK-038 — Confirm above the cap
+
+- [ ] **Done**
+- **Work Item:** WI-017
+- **Depends on:** TASK-037
+- **Acceptance criteria:** AC-FR016-01
+- **Action:** Files: create `src/components/CostConfirmDialog.tsx`; modify `src-tauri/src/commands/evaluation.rs`. Interface: command `estimate_evaluation(path: String) -> CostEstimate`. Tests: `estimate_above_the_cap_requires_confirmation`, `declining_makes_no_llm_call`, `estimate_below_the_cap_starts_directly`.
+
+## WI-018 — Progress and cancel
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-039 — Emit progress and support cancel
+
+- [ ] **Done**
+- **Work Item:** WI-018
+- **Depends on:** WI-014 (complete)
+- **Acceptance criteria:** AC-FR011-01
+- **Action:** Files: modify `src-tauri/src/skill/run.rs`, `src-tauri/src/commands/evaluation.rs`. Interface: event `evaluation://progress` with payload `{ step: Step, status: Pending|Running|Done|Failed }`; command `cancel_evaluation()` backed by a cancellation token checked between steps. Tests: `progress_events_follow_step_order`, `cancel_stops_before_the_next_step`.
+
+### TASK-040 — Show progress in the UI
+
+- [ ] **Done**
+- **Work Item:** WI-018
+- **Depends on:** TASK-039
+- **Acceptance criteria:** AC-FR011-01
+- **Action:** Files: create `src/components/EvaluationProgress.tsx`, `src/hooks/useEvaluationProgress.ts`. Tests: `progress_lists_all_steps_with_their_status`, `cancel_button_calls_cancel_evaluation`.
+
+## WI-019 — Results screen
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-041 — Build the results view
+
+- [ ] **Done**
+- **Work Item:** WI-019
+- **Depends on:** WI-015, WI-016, WI-012 (complete)
+- **Acceptance criteria:** AC-FR012-01
+- **Action:** Files: create `src/pages/Results.tsx`, `src/components/ScoreMatrix.tsx`, `src/components/RadarChart.tsx`, `src/types/evaluation.ts`. Interface: `type EvaluationPayload = { overall: number; steps: StepPayload[]; metrics: Metrics; language: string }`. The radar chart uses a charting library chosen by a spike (candidate `recharts`; ask for approval). Tests: `results_show_the_overall_score_out_of_5`, `results_show_one_matrix_row_per_step`, `results_flag_not_found_sections`, `results_label_pdf_metrics_approximate`.
+
+## WI-020 — PDF report export
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-042 — Spike printing HTML to PDF
+
+- [ ] **Done**
+- **Work Item:** WI-020
+- **Depends on:** WI-019 (complete)
+- **Acceptance criteria:** AC-FR013-01
+- **Action:** Files: create `docs/spikes/pdf-printing.md`. Compare the WebView2 print-to-PDF call through the `webview2-com` crate against alternatives on the report page; write the result. If WebView2 cannot do it acceptably, propose a new ADR in `adr.md` and stop for approval before continuing.
+
+### TASK-043 — Build the report and the export command
+
+- [ ] **Done**
+- **Work Item:** WI-020
+- **Depends on:** TASK-042
+- **Acceptance criteria:** AC-FR013-01
+- **Action:** Files: create `src/report/Report.tsx`, `src/report/report.css`, `src-tauri/src/commands/export.rs`. Interface: command `export_report(path: String) -> Result<(), String>`. The report has a cover, executive summary, metrics dashboard, evaluation matrix, detailed assessments, improvement opportunities by priority, and final recommendation. Tests: `report_contains_every_prd_section`, `export_reports_an_unwritable_destination`.
+
+## WI-021 — Report language
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-044 — Apply the language setting
+
+- [ ] **Done**
+- **Work Item:** WI-021
+- **Depends on:** WI-014 (complete)
+- **Acceptance criteria:** AC-FR014-01
+- **Action:** Files: modify `src-tauri/src/skill/run.rs`, `src/pages/Settings.tsx`. Interface: setting `language` (default `English`) appended to every system prompt as `Write the justification and recommendations in <language>.`. Tests: `system_prompt_includes_the_configured_language`, `changing_the_language_changes_later_requests`.
+
+## WI-022 — Optional evaluation persistence
+
+- [ ] **Done** (checked only when every task below is checked)
+
+### TASK-045 — Add the persistence tables and the setting
+
+- [ ] **Done**
+- **Work Item:** WI-022
+- **Depends on:** WI-009, WI-019 (complete)
+- **Acceptance criteria:** AC-FR015-01
+- **Action:** Files: create `src-tauri/migrations/002_evaluations.sql`, `src-tauri/src/config/history.rs`. Interface: `fn save_evaluation(store: &Store, payload: &EvaluationPayload) -> Result<i64, StoreError>`; setting `persist_evaluations` (default false). A schema change needs your approval. Tests: `nothing_is_stored_when_persistence_is_disabled`, `evaluation_is_stored_when_enabled`, `stored_evaluation_excludes_the_document_text`.
+
+### TASK-046 — Add the persistence toggle
+
+- [ ] **Done**
+- **Work Item:** WI-022
+- **Depends on:** TASK-045
+- **Acceptance criteria:** AC-FR015-01
+- **Action:** Files: modify `src/pages/Settings.tsx`. Tests: `toggle_updates_the_persistence_setting`. The history screen stays out of the MVP.
