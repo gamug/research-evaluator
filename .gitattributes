@@ -10,3 +10,6 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 .husky/* text eol=lf
+.prettierrc text eol=lf
+.nvmrc text eol=lf
+.env.example text eol=lf
