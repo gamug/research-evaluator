@@ -12,11 +12,22 @@ The environment is host-only on Windows 10 or 11: the Tauri build needs the Wind
 
 ## Setup
 
+From a clean checkout, run the initialization script in Git Bash:
+
 ```bash
-pnpm install
+scripts/init.sh
 ```
 
-`pnpm install` also installs the Git hooks through husky: `pre-commit` runs `pnpm run precommit` and `commit-msg` runs commitlint.
+It checks the prerequisites, runs `pnpm install --frozen-lockfile` (which also installs the Git hooks through husky: `pre-commit` runs `pnpm run precommit` and `commit-msg` runs commitlint), installs the pinned Rust toolchain, creates `.env` from `.env.example` if it is missing, confirms the hooks, and runs the baseline checks. Use `scripts/init.sh --skip-checks` to stop before the baseline checks.
+
+## Recovery
+
+The script is safe to re-run. It reports every missing prerequisite at once, each with the action that fixes it, and exits with status 1 without changing anything. If a later step fails, it prints the failing command and stops: fix the cause and run it again.
+
+- **A tool is not found after installing it**: open a new terminal so the PATH is reloaded.
+- **The hooks are not active**: run `pnpm exec husky`.
+- **Dependencies are out of sync with the lockfile**: run `pnpm install` once, review the lockfile change, and commit it.
+- **`.env` is wrong**: delete it and run the script again.
 
 ## Configuration variables
 
@@ -32,7 +43,7 @@ pnpm tsc --noEmit
 gitleaks dir . --redact --no-banner
 ```
 
-`pnpm run precommit` runs the fast local gates: lint-staged, the staged secret scan, the type check, and the Rust format and clippy checks.
+`pnpm run precommit` runs the fast local gates: lint-staged, the staged secret scan, the type check, and the Rust format and clippy checks. CI runs the full set in this order: gitleaks, `cargo fmt --check`, `cargo clippy`, `cargo test`, ESLint, Prettier, `tsc --noEmit`, and the frontend tests.
 
 ## Commits
 

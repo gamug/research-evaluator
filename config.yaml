@@ -67,10 +67,12 @@ commands:
 quality:
   ci_file: .github/workflows/validators.yml
   ci_gate_order:
+  - gitleaks
   - cargo fmt --check
   - cargo clippy
   - cargo test
   - ESLint
+  - Prettier
   - tsc --noEmit
   - frontend tests
   commit_hook: commitlint, run by a husky commit-msg hook

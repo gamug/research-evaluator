@@ -362,7 +362,7 @@ Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no
 | `project_structure.config` | {"typescript":"tsconfig.json","eslint":"eslint.config.js","prettier":".prettierrc","rust_toolchain":"rust-toolchain.toml","rust_format":"rustfmt.toml","commits":"commitlint.config.js","secrets":".gitleaks.toml","tauri":"src-tauri/tauri.conf.json"} | user, 2026-12-02 |
 | `project_structure.tests` | {"frontend":"Vitest tests in tests/app mirror src/ and stay hermetic","rust":"unit tests beside the code and integration tests in src-tauri/tests","fixtures":"sample PDF and DOCX fixtures only; DeepSeek is always mocked, never the live API"} | user, 2026-12-02 |
 | `quality.ci_file` | .github/workflows/validators.yml | PRODUCT.md § 8 |
-| `quality.ci_gate_order` | ["cargo fmt --check","cargo clippy","cargo test","ESLint","tsc --noEmit","frontend tests"] | PRODUCT.md § 8 |
+| `quality.ci_gate_order` | ["gitleaks","cargo fmt --check","cargo clippy","cargo test","ESLint","Prettier","tsc --noEmit","frontend tests"] | user, 2026-12-02 |
 | `quality.commit_hook` | commitlint, run by a husky commit-msg hook | user, 2026-12-02 |
 | `quality.secret_scanner` | gitleaks | PRODUCT.md § 8 |
 | `runtime.dependency_manifest` | package.json and src-tauri/Cargo.toml | user, 2026-12-02 |
