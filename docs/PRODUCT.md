@@ -322,3 +322,51 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 - **First approved on**: 2026-12-02
 - **Approved on**: 2026-12-02
 - **Approved content**: sha256:327396749a10630127acf3c842d701f01c03ec88f5d272d559404f10af09ab34
+
+## Configuration Decisions
+
+Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no subsections and whose text contains the value) or `user, YYYY-MM-DD` for values the user decided or confirmed. Lists and maps are recorded as compact JSON; escape `|` as `\|`.
+
+| Key | Value | Source |
+| :--- | :--- | :--- |
+| `agent.destructive_history_boundary` | {"pushed history":"never rewrite history already pushed to master","working tree":"never discard uncommitted changes with checkout or reset without approval"} | user, 2026-12-02 |
+| `agent.init_command_if_missing` | /init | user, 2026-12-02 |
+| `agent.instruction_file` | CLAUDE.md | PRODUCT.md § 8 |
+| `agent.leave_on_pr_branch` | yes | user, 2026-12-02 |
+| `agent.must_exist` | yes | user, 2026-12-02 |
+| `agent.must_reference` | [".sdd/constitution.md",".sdd/SPEC.md"] | PRODUCT.md § 8 |
+| `agent.scope_expansion_requires_approval` | ["New external services or providers","New heavy dependencies","SQLite schema changes","Secret-storage changes"] | user, 2026-12-02 |
+| `agent.tracked` | yes | user, 2026-12-02 |
+| `code_git.direct_commits_to_integration_branch` | no | PRODUCT.md § 8 |
+| `code_git.unrelated_work_on_inflight_pr` | create a new branch after asking the user | user, 2026-12-02 |
+| `commands.ci_test` | pnpm test:ci && cargo test --manifest-path src-tauri/Cargo.toml | user, 2026-12-02 |
+| `commands.dependency_install` | pnpm install | user, 2026-12-02 |
+| `commands.format_check` | pnpm format:check && cargo fmt --manifest-path src-tauri/Cargo.toml --check | user, 2026-12-02 |
+| `commands.lint` | pnpm lint && cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings | user, 2026-12-02 |
+| `commands.pre_commit` | pnpm run precommit | user, 2026-12-02 |
+| `commands.test` | pnpm test && cargo test --manifest-path src-tauri/Cargo.toml | user, 2026-12-02 |
+| `commands.type_check` | pnpm tsc --noEmit | user, 2026-12-02 |
+| `domain_sections` | [{"title":"Document extraction","rules":["Parsing, section detection, and metrics run locally in Rust and never call the LLM (adr-003).","All extraction output goes through one normalized document model of sections, paragraphs, tables, figures, citations, and references.","PDF-derived metrics are heuristic and must be labeled approximate in the UI and the report.","Scanned PDFs without extractable text are rejected with an explicit reason; there is no OCR in the MVP.","A section that cannot be detected is marked Not found, never guessed (FR-009)."]},{"title":"Evaluation and LLM integration","rules":["The application has one evaluation skill whose ordered steps cover the seven rubric dimensions (adr-002).","Each step sends only its detected section to the LLM and uses a versioned prompt from prompts/ with a strict JSON output schema.","LLM calls go through the LlmProvider interface; DeepSeek deepseek-chat is the only MVP provider.","Invalid model output is retried a bounded number of times, then reported per failed step (FR-010).","The estimated cost is shown before the run and confirmed when it exceeds the configured cap (FR-016).","The overall score is the weighted sum of the step scores with the rubric weights (FR-008)."]},{"title":"Security and privacy","rules":["The DeepSeek API key lives only in Windows Credential Manager and is never written to SQLite, logs, or the frontend (adr-004).","The first-run consent notice must be accepted before any evaluation (FR-017).","Document content is never logged, and document persistence is off by default (FR-015).","Communication with DeepSeek uses TLS, and the provider is named in the report.","Tests use a mocked provider and never a real API key."]},{"title":"Report generation","rules":["The PDF report is rendered as HTML and CSS in the webview and printed to PDF (adr-005).","The on-screen Results screen and the report share the same chart components and design tokens.","The report follows the PRD structure: cover, executive summary, metrics dashboard, evaluation matrix, detailed assessments, improvement opportunities, final recommendation (FR-013)."]}] | user, 2026-12-02 |
+| `governance.amendment_log_source` | .sdd/CHANGELOG.md | PRODUCT.md § 8 |
+| `governance.last_amended` | 2026-12-02 | user, 2026-12-02 |
+| `governance.ratified` | 2026-12-02 | user, 2026-12-02 |
+| `governance.version` | 1.0.0 | PRODUCT.md § 8 |
+| `known_constraints` | ["Scanned PDFs are unsupported in the MVP (no OCR).","PDF-derived metrics are approximate.","Evaluation cost is targeted under $0.50 per evaluation.","The application targets Windows 10 and Windows 11 only.","The evaluation history screen is Phase 2."] | user, 2026-12-02 |
+| `naming.mappings` | {"evaluation":"one run over a document","step":"one evaluation dimension inside the evaluation skill","report":"the exported PDF","section":"a detected part of the document in the normalized document model"} | user, 2026-12-02 |
+| `project.excluded_components` | ["Multi-user support","Cloud synchronization","Plagiarism detection","Citation verification","Collaborative review","LMS integrations"] | user, 2026-12-02 |
+| `project.integration_branch` | master | PRODUCT.md § 8 |
+| `project.kind` | Windows desktop application (Tauri, single-user) | user, 2026-12-02 |
+| `project.name` | Research Evaluation Assistant | user, 2026-12-02 |
+| `project.source_dir` | src | user, 2026-12-02 |
+| `project.tests_dir` | tests/app | user, 2026-12-02 |
+| `project_structure.config` | {"typescript":"tsconfig.json","eslint":"eslint.config.js","prettier":".prettierrc","rust_toolchain":"rust-toolchain.toml","rust_format":"rustfmt.toml","commits":"commitlint.config.js","secrets":".gitleaks.toml","tauri":"src-tauri/tauri.conf.json"} | user, 2026-12-02 |
+| `project_structure.tests` | {"frontend":"Vitest tests in tests/app mirror src/ and stay hermetic","rust":"unit tests beside the code and integration tests in src-tauri/tests","fixtures":"sample PDF and DOCX fixtures only; DeepSeek is always mocked, never the live API"} | user, 2026-12-02 |
+| `quality.ci_file` | .github/workflows/validators.yml | PRODUCT.md § 8 |
+| `quality.ci_gate_order` | ["cargo fmt --check","cargo clippy","cargo test","ESLint","tsc --noEmit","frontend tests"] | PRODUCT.md § 8 |
+| `quality.commit_hook` | commitlint, run by a husky commit-msg hook | user, 2026-12-02 |
+| `quality.secret_scanner` | gitleaks | PRODUCT.md § 8 |
+| `runtime.dependency_manifest` | package.json and src-tauri/Cargo.toml | user, 2026-12-02 |
+| `runtime.language` | TypeScript and Rust | user, 2026-12-02 |
+| `runtime.lockfile` | pnpm-lock.yaml | user, 2026-12-02 |
+| `runtime.package_manager` | pnpm | PRODUCT.md § 6 |
+| `runtime.version` | Node 22 LTS, Rust stable | user, 2026-12-02 |

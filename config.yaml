@@ -1,0 +1,119 @@
+# Project configuration. Every value comes from docs\PRODUCT.md; its source
+# is recorded in the 'Configuration Decisions' table there.
+project:
+  name: Research Evaluation Assistant
+  kind: Windows desktop application (Tauri, single-user)
+  excluded_components:
+  - Multi-user support
+  - Cloud synchronization
+  - Plagiarism detection
+  - Citation verification
+  - Collaborative review
+  - LMS integrations
+  source_dir: src
+  tests_dir: tests/app
+  integration_branch: master
+runtime:
+  language: TypeScript and Rust
+  version: Node 22 LTS, Rust stable
+  package_manager: pnpm
+  lockfile: pnpm-lock.yaml
+  dependency_manifest: package.json and src-tauri/Cargo.toml
+project_structure:
+  tests:
+    frontend: Vitest tests in tests/app mirror src/ and stay hermetic
+    rust: unit tests beside the code and integration tests in src-tauri/tests
+    fixtures: sample PDF and DOCX fixtures only; DeepSeek is always mocked, never the live API
+  config:
+    typescript: tsconfig.json
+    eslint: eslint.config.js
+    prettier: .prettierrc
+    rust_toolchain: rust-toolchain.toml
+    rust_format: rustfmt.toml
+    commits: commitlint.config.js
+    secrets: .gitleaks.toml
+    tauri: src-tauri/tauri.conf.json
+naming:
+  mappings:
+    evaluation: one run over a document
+    step: one evaluation dimension inside the evaluation skill
+    report: the exported PDF
+    section: a detected part of the document in the normalized document model
+agent:
+  instruction_file: CLAUDE.md
+  must_exist: 'yes'
+  tracked: 'yes'
+  init_command_if_missing: /init
+  must_reference:
+  - .sdd/constitution.md
+  - .sdd/SPEC.md
+  destructive_history_boundary:
+    pushed history: never rewrite history already pushed to master
+    working tree: never discard uncommitted changes with checkout or reset without approval
+  scope_expansion_requires_approval:
+  - New external services or providers
+  - New heavy dependencies
+  - SQLite schema changes
+  - Secret-storage changes
+  leave_on_pr_branch: 'yes'
+commands:
+  dependency_install: pnpm install
+  test: pnpm test && cargo test --manifest-path src-tauri/Cargo.toml
+  ci_test: pnpm test:ci && cargo test --manifest-path src-tauri/Cargo.toml
+  lint: pnpm lint && cargo clippy --manifest-path src-tauri/Cargo.toml -- -D warnings
+  format_check: pnpm format:check && cargo fmt --manifest-path src-tauri/Cargo.toml --check
+  type_check: pnpm tsc --noEmit
+  pre_commit: pnpm run precommit
+quality:
+  ci_file: .github/workflows/validators.yml
+  ci_gate_order:
+  - cargo fmt --check
+  - cargo clippy
+  - cargo test
+  - ESLint
+  - tsc --noEmit
+  - frontend tests
+  commit_hook: commitlint, run by a husky commit-msg hook
+  secret_scanner: gitleaks
+code_git:
+  direct_commits_to_integration_branch: 'no'
+  unrelated_work_on_inflight_pr: create a new branch after asking the user
+domain_sections:
+- title: Document extraction
+  rules:
+  - Parsing, section detection, and metrics run locally in Rust and never call the LLM (adr-003).
+  - All extraction output goes through one normalized document model of sections, paragraphs, tables, figures, citations, and references.
+  - PDF-derived metrics are heuristic and must be labeled approximate in the UI and the report.
+  - Scanned PDFs without extractable text are rejected with an explicit reason; there is no OCR in the MVP.
+  - A section that cannot be detected is marked Not found, never guessed (FR-009).
+- title: Evaluation and LLM integration
+  rules:
+  - The application has one evaluation skill whose ordered steps cover the seven rubric dimensions (adr-002).
+  - Each step sends only its detected section to the LLM and uses a versioned prompt from prompts/ with a strict JSON output schema.
+  - LLM calls go through the LlmProvider interface; DeepSeek deepseek-chat is the only MVP provider.
+  - Invalid model output is retried a bounded number of times, then reported per failed step (FR-010).
+  - The estimated cost is shown before the run and confirmed when it exceeds the configured cap (FR-016).
+  - The overall score is the weighted sum of the step scores with the rubric weights (FR-008).
+- title: Security and privacy
+  rules:
+  - The DeepSeek API key lives only in Windows Credential Manager and is never written to SQLite, logs, or the frontend (adr-004).
+  - The first-run consent notice must be accepted before any evaluation (FR-017).
+  - Document content is never logged, and document persistence is off by default (FR-015).
+  - Communication with DeepSeek uses TLS, and the provider is named in the report.
+  - Tests use a mocked provider and never a real API key.
+- title: Report generation
+  rules:
+  - The PDF report is rendered as HTML and CSS in the webview and printed to PDF (adr-005).
+  - The on-screen Results screen and the report share the same chart components and design tokens.
+  - 'The report follows the PRD structure: cover, executive summary, metrics dashboard, evaluation matrix, detailed assessments, improvement opportunities, final recommendation (FR-013).'
+known_constraints:
+- Scanned PDFs are unsupported in the MVP (no OCR).
+- PDF-derived metrics are approximate.
+- Evaluation cost is targeted under $0.50 per evaluation.
+- The application targets Windows 10 and Windows 11 only.
+- The evaluation history screen is Phase 2.
+governance:
+  version: 1.0.0
+  ratified: '2026-12-02'
+  last_amended: '2026-12-02'
+  amendment_log_source: .sdd/CHANGELOG.md
