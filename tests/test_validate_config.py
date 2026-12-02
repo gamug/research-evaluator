@@ -216,6 +216,13 @@ class RenderTest(unittest.TestCase):
         self.assertIn("1.10", rendered)
         self.assertEqual(project.run("render", "--verify").returncode, 0)
 
+    def test_domain_section_rules_render_one_per_line(self):
+        project = Project(self)
+        project.set("domain_sections", [{"title": "Models", "rules": ["Pin checkpoints.", "Log versions."]}])
+        self.assertEqual(project.run("render").returncode, 0)
+        rendered = read(os.path.join(project.dir, ".sdd", "constitution.md"))
+        self.assertIn("## Models\n\n- Pin checkpoints.\n- Log versions.\n", rendered)
+
     def test_rendered_constitution_does_not_reference_the_skill(self):
         # The skill only starts the project; what it generates must stand alone.
         project = Project(self)

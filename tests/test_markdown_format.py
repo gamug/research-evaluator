@@ -15,7 +15,7 @@ from unittest import mock
 from fixtures import ROOT
 
 LIST_ITEM = re.compile(r"([-*+]|\d+[.)])\s")
-OPAQUE = re.compile(r"(#|\||<|```|~~~)|([-*_])(\s*\2){2,}$|(=+|-+)$|\[[^\]]+\]:\s")
+OPAQUE = re.compile(r"(#|\||<|```|~~~)|([-*_])(\s*\2){2,}$|(=+|-+)$|\[[^\]]+\]:\s|\{\{[#/][^}]*\}\}$")
 QUOTE = re.compile(r"^\s*>\s?")
 LOWERCASE_ADR = re.compile(r"(?<![\w./-])adrs?(?![\w-]|\.\w)")
 # Must match the ID-prefix list in skills/sdd-init/SKILL.md, where `adr` stays lowercase.
@@ -101,6 +101,7 @@ class MarkdownFormatTest(unittest.TestCase):
         self.assertEqual(wrapped_lines("---\nname: x\ndescription: y\n---\n\nbody\n"), [])
         self.assertEqual(wrapped_lines("{{!--\nline one\nline two\n--}}\n\nbody\n"), [])
         self.assertEqual(wrapped_lines("    code\n    more code\n"), [])
+        self.assertEqual(wrapped_lines("{{#each rules}}\n- {{this}}\n{{/each}}\n\nbody\n"), [])
         self.assertEqual(wrapped_lines("Title\n=====\n\nSub\n---\n"), [])
         self.assertEqual(wrapped_lines("a\n\n* * *\n\nb\n"), [])
         self.assertEqual(wrapped_lines("[x]: http://a\n[y]: http://b\n"), [])

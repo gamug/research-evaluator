@@ -145,27 +145,37 @@ pnpm run precommit             # all local gates
 - Secrets must not be committed; example environment files contain placeholders only.
 - Leave the working tree on the pushed PR branch: yes. Include the complete PR URL in the final handoff.
 
- 
 ## Document extraction
 
-- Parsing, section detection, and metrics run locally in Rust and never call the LLM (adr-003). - All extraction output goes through one normalized document model of sections, paragraphs, tables, figures, citations, and references. - PDF-derived metrics are heuristic and must be labeled approximate in the UI and the report. - Scanned PDFs without extractable text are rejected with an explicit reason; there is no OCR in the MVP. - A section that cannot be detected is marked Not found, never guessed (FR-009). 
-
+- Parsing, section detection, and metrics run locally in Rust and never call the LLM (adr-003).
+- All extraction output goes through one normalized document model of sections, paragraphs, tables, figures, citations, and references.
+- PDF-derived metrics are heuristic and must be labeled approximate in the UI and the report.
+- Scanned PDFs without extractable text are rejected with an explicit reason; there is no OCR in the MVP.
+- A section that cannot be detected is marked Not found, never guessed (FR-009).
 
 ## Evaluation and LLM integration
 
-- The application has one evaluation skill whose ordered steps cover the seven rubric dimensions (adr-002). - Each step sends only its detected section to the LLM and uses a versioned prompt from prompts/ with a strict JSON output schema. - LLM calls go through the LlmProvider interface; DeepSeek deepseek-chat is the only MVP provider. - Invalid model output is retried a bounded number of times, then reported per failed step (FR-010). - The estimated cost is shown before the run and confirmed when it exceeds the configured cap (FR-016). - The overall score is the weighted sum of the step scores with the rubric weights (FR-008). 
-
+- The application has one evaluation skill whose ordered steps cover the seven rubric dimensions (adr-002).
+- Each step sends only its detected section to the LLM and uses a versioned prompt from prompts/ with a strict JSON output schema.
+- LLM calls go through the LlmProvider interface; DeepSeek deepseek-chat is the only MVP provider.
+- Invalid model output is retried a bounded number of times, then reported per failed step (FR-010).
+- The estimated cost is shown before the run and confirmed when it exceeds the configured cap (FR-016).
+- The overall score is the weighted sum of the step scores with the rubric weights (FR-008).
 
 ## Security and privacy
 
-- The DeepSeek API key lives only in Windows Credential Manager and is never written to SQLite, logs, or the frontend (adr-004). - The first-run consent notice must be accepted before any evaluation (FR-017). - Document content is never logged, and document persistence is off by default (FR-015). - Communication with DeepSeek uses TLS, and the provider is named in the report. - Tests use a mocked provider and never a real API key. 
-
+- The DeepSeek API key lives only in Windows Credential Manager and is never written to SQLite, logs, or the frontend (adr-004).
+- The first-run consent notice must be accepted before any evaluation (FR-017).
+- Document content is never logged, and document persistence is off by default (FR-015).
+- Communication with DeepSeek uses TLS, and the provider is named in the report.
+- Tests use a mocked provider and never a real API key.
 
 ## Report generation
 
-- The PDF report is rendered as HTML and CSS in the webview and printed to PDF (adr-005). - The on-screen Results screen and the report share the same chart components and design tokens. - The report follows the PRD structure: cover, executive summary, metrics dashboard, evaluation matrix, detailed assessments, improvement opportunities, final recommendation (FR-013). 
+- The PDF report is rendered as HTML and CSS in the webview and printed to PDF (adr-005).
+- The on-screen Results screen and the report share the same chart components and design tokens.
+- The report follows the PRD structure: cover, executive summary, metrics dashboard, evaluation matrix, detailed assessments, improvement opportunities, final recommendation (FR-013).
 
- 
 ## Project-specific constraints
 
 - Scanned PDFs are unsupported in the MVP (no OCR). - PDF-derived metrics are approximate. - Evaluation cost is targeted under $0.50 per evaluation. - The application targets Windows 10 and Windows 11 only. - The evaluation history screen is Phase 2. 
