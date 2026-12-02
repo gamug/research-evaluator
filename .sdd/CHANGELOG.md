@@ -34,3 +34,11 @@ Record completed Work Items and their associated tasks here after verification. 
 - Documented the prerequisites and baseline checks in `docs/DEVELOPMENT.md`.
 - Verification: `pnpm test`, `pnpm test:ci`, `pnpm lint`, `pnpm format:check`, `pnpm tsc --noEmit`, `cargo fmt --check`, `cargo clippy`, `cargo test`, and `gitleaks dir .` pass; the commit-msg hook rejects a subject without the traceability suffix, and the secret scan blocks a staged fake credential.
 
+### WI-006 — Automate environment reproduction (TASK-015, TASK-016)
+
+- Added `scripts/init.sh`: it checks the prerequisites (reporting every missing one with its fix), installs the locked dependencies and the pinned Rust toolchain, creates `.env`, confirms the husky hooks, and runs the baseline checks; it is safe to re-run.
+- Added a `quality` CI job running the project gates in the order of `config.yaml` (`quality.ci_gate_order`: gitleaks, `cargo fmt --check`, `cargo clippy`, `cargo test`, ESLint, Prettier, `tsc --noEmit`, frontend tests); the gate order was extended with gitleaks and Prettier at the user's request and the constitution was re-rendered.
+- Forced LF line endings for tooling files in `.gitattributes`, found by running the script from a clean Windows clone.
+- Documented the setup and recovery procedure in `docs/DEVELOPMENT.md`.
+- Verification: `scripts/init.sh` succeeds from a clean clone and on a second run, and exits 1 with actionable messages when prerequisites are missing.
+
