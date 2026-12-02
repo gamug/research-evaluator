@@ -123,13 +123,16 @@ Governing principles for **{{project.name}}** under a specification-driven devel
 - Secrets must not be committed; example environment files contain placeholders only.
 - Leave the working tree on the pushed PR branch: {{agent.leave_on_pr_branch}}. Include the complete PR URL in the final handoff.
 
-{{#if domain_sections}} {{#each domain_sections}}
+{{#if domain_sections}}
+{{#each domain_sections}}
 ## {{this.title}}
 
 {{#each this.rules}}
-- {{this}} {{/each}}
+- {{this}}
+{{/each}}
 
-{{/each}} {{/if}}
+{{/each}}
+{{/if}}
 ## Project-specific constraints
 
 {{#each known_constraints}}
