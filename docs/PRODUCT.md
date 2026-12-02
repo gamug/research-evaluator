@@ -87,6 +87,20 @@
 #### Exception Flow `UC-003-EX1`: Destination not writable
 1. At step 3, if the file cannot be written, the system reports the error and asks for another location.
 
+### Use Case `UC-004`: Install the application
+
+- **Primary Actor**: Researcher
+- **Preconditions**: A Windows 10 or Windows 11 computer.
+- **Triggers**: The user runs the Windows installer.
+
+#### Basic Flow (Happy Path)
+1. The Researcher runs the installer.
+2. The system installs the application and creates a Start menu shortcut.
+3. The Researcher launches the application.
+
+#### Exception Flow `UC-004-EX1`: WebView2 runtime missing
+1. At step 2, if the WebView2 runtime is not installed, the installer installs it before continuing.
+
 ### Scope Boundary
 
 - **In scope**: Single-user Windows desktop, PDF/DOCX input, DeepSeek, scoring, PDF report.
@@ -116,6 +130,7 @@
 | `FR-015` | Optional | WHERE document persistence is enabled, the system shall store evaluations and reports locally in SQLite. | Could Have | `UC-002` |
 | `FR-016` | Event-Driven | WHEN the estimated cost of an evaluation exceeds the configured cap, the system shall ask the user to confirm before calling the LLM. | Should Have | `UC-002` |
 | `FR-017` | Event-Driven | WHEN the application is launched for the first time, the system shall show a notice that document text is sent to DeepSeek and require acceptance before any evaluation. | Must Have | `UC-001` |
+| `FR-018` | Ubiquitous | The system shall be distributable as a single Windows installer built from the repository. | Must Have | `UC-004` |
 
 - **MVP Won't Have**: Multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant, evaluation history screen.
 
@@ -298,7 +313,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 
 ### Phased Roadmap
 
-- **MVP**: First-run consent and settings with key storage, local PDF/DOCX extraction with metrics, the single evaluation skill covering all seven dimensions, weighted scoring, Results screen, and PDF export. The PRD's 3-5 week estimate is indicative only, since this is a personal project.
+- **MVP**: First-run consent and settings with key storage, local PDF/DOCX extraction with metrics, the single evaluation skill covering all seven dimensions, weighted scoring, Results screen, and PDF export, and a Windows installer. The PRD's 3-5 week estimate is indicative only, since this is a personal project.
 - **Next phases**: Phase 2 (4-6 weeks per the PRD): evaluation history and persistence, rubric engine, visual analytics, explainable scores. Phase 3: multi-model support, benchmark mode, citation consistency engine.
 
 ---
@@ -321,7 +336,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 - **Approved by**: gamug
 - **First approved on**: 2026-12-02
 - **Approved on**: 2026-12-02
-- **Approved content**: sha256:327396749a10630127acf3c842d701f01c03ec88f5d272d559404f10af09ab34
+- **Approved content**: sha256:cb71ee9e089de9069a7788c76a0c5b5c3e2c8f73de8ddc0bc282f1fc41edc599
 
 ## Configuration Decisions
 

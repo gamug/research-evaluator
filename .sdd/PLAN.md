@@ -2,7 +2,7 @@
 
 ## FR-001 — Discover and initialize the project
 
-FR-001 is the initialization requirement. It is fulfilled by completing WI-001 through WI-006 in order; the product requirements `FR-002` to `FR-017` are planned in the Product delivery plan below. The project remains intentionally undefined until discovery produces `docs/PRODUCT.md`.
+FR-001 is the initialization requirement. It is fulfilled by completing WI-001 through WI-006 in order; the product requirements `FR-002` to `FR-018` are planned in the Product delivery plan below. The project remains intentionally undefined until discovery produces `docs/PRODUCT.md`.
 
 ### Acceptance criteria
 
@@ -82,12 +82,23 @@ Create the automation needed to reproduce the environment setup from a clean che
 
 ## Product delivery plan
 
-This plan implements `FR-002` through `FR-017` from the approved `docs/PRODUCT.md`, specified in [`SPEC.md`](./SPEC.md#product-functional-requirements). Each requirement has exactly one Work Item, and the tasks are in [`TASKS.md`](./TASKS.md). Implementation starts only after the user approves this plan.
+This plan implements `FR-002` through `FR-018` from the approved `docs/PRODUCT.md`, specified in [`SPEC.md`](./SPEC.md#product-functional-requirements). Each requirement has exactly one Work Item, and the tasks are in [`TASKS.md`](./TASKS.md). Implementation starts only after the plan is approved.
 
 **Architecture**: Tauri shell with a React and TypeScript UI; a Rust backend that owns local extraction, the single evaluation skill behind an `LlmProvider` interface (DeepSeek `deepseek-chat`), SQLite settings, and the OS credential store; the report is HTML printed to PDF by the webview (`adr-001` to `adr-005`).
 
+### Plan approval
+
+- **Approved by**: pending (manager review of PR #7)
+- **Approved on**: pending
+- **Gate**: no Work Item from WI-007 starts until both lines above are filled in.
+
+### Execution order
+
+WI-007, then only the PDF printing spike (TASK-043) of WI-020 as soon as WI-007 is done, then the remaining Work Items in dependency order. WI-020 stays open until its second task, which needs WI-019.
+
 ### Global constraints
 
+- CI runs the project gates on Windows (the target platform); the Python template tests stay on Ubuntu.
 - Windows 10 and 11 only; Node 22.23.5, Rust stable, `pnpm`.
 - One LLM call per evaluation step, sending only that step's section; temperature 0; model `deepseek-chat`.
 - Estimated cost per evaluation stays under $0.50 and is confirmed above the cap.
@@ -111,35 +122,49 @@ These cases are implied by the use cases but easy to miss. Each has a test in th
 - The key is revoked or the network drops mid-run, leaving a partial result that is never shown as final (`partial_run_has_no_overall_score`, `key_revoked_mid_run_fails_remaining_steps_with_unauthorized`, WI-016).
 - A section larger than the per-call limit is reported, not silently cut (`section_over_the_token_limit_is_reported_not_truncated`, WI-017).
 
-### Decisions to confirm before the owning Work Item starts
+### Decisions
 
-- Heading languages recognized by section detection: English only, or English and Spanish (WI-010).
-- How a Not found section counts in the overall score: excluded with weights renormalized, or scored 0 (WI-013 and WI-015).
-- The Consistency step input: the other steps' justifications rather than full text (WI-014, proposed).
-- Current DeepSeek prices and context limit (WI-017).
-- Whether WebView2 print-to-PDF is acceptable; otherwise a new ADR (WI-020).
-- Approval of each new dependency: `reqwest`, `wiremock`, `keyring`, `rusqlite`, `zip`, `quick-xml`, a PDF extraction crate, a charting library, `webview2-com`.
+Decided (recorded in `adr.md`):
+
+- Section detection recognizes English and Spanish headings (`adr-006`).
+- A Not found section is excluded from the overall score and the remaining weights are renormalized (`adr-007`).
+
+Still open. Dates follow the schedule once the start date is set; until then the deadline is the start of the named Work Item.
+
+| Decision | Owner | Needed by | Notes |
+| :--- | :--- | :--- | :--- |
+| Consistency step input: the other steps' justifications, not full text | Developer proposes, product owner confirms | Start of WI-014 | Keeps the one-section-per-call rule |
+| Current DeepSeek prices and context limit | Developer | Start of WI-017 | Taken from the provider documentation |
+| WebView2 print-to-PDF acceptable, or a new ADR | Developer, then product owner | End of the spike (two working days after WI-007) | Fallback: propose an ADR |
+| New dependencies: `reqwest`, `wiremock`, `keyring`, `rusqlite`, `zip`, `quick-xml`, a PDF crate, a charting library, `webview2-com` | Product owner approves | Task that adds each one | Each task names its dependency |
+
+### Estimates and MVP cut
+
+Sizes are rough developer-day estimates for one developer who is new to Rust: S is up to 2 days, M is 3 to 4, L is 5 or more. The MVP is every Must Have requirement plus `FR-016` (cost confirmation, which protects the $0.50 target; its Should Have label in PRODUCT.md is unchanged). `FR-011`, `FR-014` and `FR-015` follow the MVP.
+
+Estimated MVP effort is 47.5 developer-days, about 9.5 weeks, against the PRD's 3 to 5 weeks, so the MVP does not fit the PRD estimate as scoped. The work after the MVP is 6 days. Options: accept the longer schedule, drop `FR-016` from the MVP, or drop the installer.
 
 ### Product Work Items
 
-| Requirement | Priority | Work Item |
-| :--- | :--- | :--- |
-| `FR-002` | Must Have | WI-007 |
-| `FR-003` | Must Have | WI-008 |
-| `FR-004` | Must Have | WI-010 |
-| `FR-005` | Must Have | WI-011 |
-| `FR-006` | Must Have | WI-012 |
-| `FR-007` | Must Have | WI-014 |
-| `FR-008` | Must Have | WI-015 |
-| `FR-009` | Must Have | WI-013 |
-| `FR-010` | Must Have | WI-016 |
-| `FR-011` | Should Have | WI-018 |
-| `FR-012` | Must Have | WI-019 |
-| `FR-013` | Must Have | WI-020 |
-| `FR-014` | Should Have | WI-021 |
-| `FR-015` | Could Have | WI-022 |
-| `FR-016` | Should Have | WI-017 |
-| `FR-017` | Must Have | WI-009 |
+| Requirement | Priority | Work Item | Size | In MVP |
+| :--- | :--- | :--- | :--- | :--- |
+| `FR-002` | Must Have | WI-007 | L (5 d) | Yes |
+| `FR-003` | Must Have | WI-008 | S (1.5 d) | Yes |
+| `FR-004` | Must Have | WI-010 | L (8 d) | Yes |
+| `FR-005` | Must Have | WI-011 | S (2 d) | Yes |
+| `FR-006` | Must Have | WI-012 | S (2 d) | Yes |
+| `FR-007` | Must Have | WI-014 | L (6 d) | Yes |
+| `FR-008` | Must Have | WI-015 | S (1 d) | Yes |
+| `FR-009` | Must Have | WI-013 | S (1 d) | Yes |
+| `FR-010` | Must Have | WI-016 | M (3 d) | Yes |
+| `FR-011` | Should Have | WI-018 | M (3 d) | After the MVP |
+| `FR-012` | Must Have | WI-019 | M (4 d) | Yes |
+| `FR-013` | Must Have | WI-020 | L (5 d) | Yes |
+| `FR-014` | Should Have | WI-021 | S (1 d) | After the MVP |
+| `FR-015` | Could Have | WI-022 | S (2 d) | After the MVP |
+| `FR-016` | Should Have | WI-017 | M (3 d) | Yes |
+| `FR-017` | Must Have | WI-009 | M (3 d) | Yes |
+| `FR-018` | Must Have | WI-023 | M (3 d) | Yes |
 
 #### WI-007 — Application shell and API key validation
 
@@ -300,6 +325,16 @@ Make evaluation text follow the configured language.
 Store evaluations and reports only when persistence is enabled.
 
 **Exit criteria:** With persistence off nothing is written; with it on a finished evaluation is stored.
+
+#### WI-023 — Windows installer
+
+**Parent:** FR-018  
+**Depends on:** WI-020  
+**Acceptance criteria:** AC-FR018-01
+
+Build a single Windows installer from the repository and check it installs and launches.
+
+**Exit criteria:** The installer build produces one installer that installs on Windows 10 and 11 and starts the application.
 
 ## Planning rules
 
