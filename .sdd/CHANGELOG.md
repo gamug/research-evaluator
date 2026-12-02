@@ -20,3 +20,10 @@ Record completed Work Items and their associated tasks here after verification. 
 
 - Rendered `.sdd/constitution.md` and created `.sdd/SPEC.md`, `.sdd/PLAN.md`, `.sdd/TASKS.md`, and this changelog from the approved `docs/PRODUCT.md`, adding product requirements `FR-002` to `FR-017` with acceptance criteria.
 - Verification: `validate_config.py render --verify` passes; all `.sdd/` objects agree with `docs/PRODUCT.md`.
+
+### WI-004 — Create folders and non-programmatic dependencies (TASK-011, TASK-012)
+
+- Created `src/` (components, pages, hooks, services, types, report), `src-tauri/` (commands, parser, config, tests), `prompts/`, `assets/`, and `tests/app/fixtures/` with `.gitkeep` placeholders, plus `.env.example`, `.vscode/` settings and recommended extensions, the tracked `CLAUDE.md` instruction file, and `node_modules/` in `.gitignore`.
+- Differences from the PRD layout: `src-tauri/pdf` is replaced by `src/report` (`adr-005`), and `storage/` and `reports/` are runtime data outside the repository.
+- Verification: the structure matches `docs/PRODUCT.md` section 6 and `.sdd/constitution.md` paths; no application source files exist.
+
