@@ -545,11 +545,11 @@ Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-054 — Migration for projects and revisions
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-026
 - **Depends on:** WI-022 (complete)
 - **Acceptance criteria:** AC-FR019-01
-- **Action:** Decision first: do not start until the owner approves the schema and it is recorded as `adr-016`. Files: create `src-tauri/migrations/003_projects.sql` (or the folder `store.rs` uses), modify `src-tauri/src/config/store.rs` to register it. Tables: `projects(id, name UNIQUE, created_at, cloned_from NULL)` and `revisions(id, project_id REFERENCES projects ON DELETE CASCADE, created_at, label, file_name, content_hash, section_hashes, overall, payload)` with an index on `(project_id, content_hash)`. Tests: `migration_003_creates_both_tables`, `migration_runs_once_on_an_existing_database`, `deleting_a_project_removes_its_revisions`.
+- **Action:** Schema approved by gamug on 2026-12-03 (`adr-016`). Files: create `src-tauri/migrations/003_projects.sql` (or the folder `store.rs` uses), modify `src-tauri/src/config/store.rs` to register it. Tables: `projects(id, name UNIQUE, created_at, cloned_from NULL)` and `revisions(id, project_id REFERENCES projects ON DELETE CASCADE, created_at, label, file_name, content_hash, section_hashes, overall, payload)` with an index on `(project_id, content_hash)`. Tests: `migration_003_creates_both_tables`, `migration_runs_once_on_an_existing_database`, `deleting_a_project_removes_its_revisions`.
 
 ### TASK-055 — Project store functions and commands
 

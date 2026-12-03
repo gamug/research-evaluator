@@ -12,6 +12,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 const MIGRATIONS: &[(i32, &str)] = &[
     (1, include_str!("../../migrations/001_settings.sql")),
     (2, include_str!("../../migrations/002_evaluations.sql")),
+    (3, include_str!("../../migrations/003_projects.sql")),
 ];
 
 /// Why a store operation failed.
@@ -59,6 +60,9 @@ impl Store {
         migrations: &[(i32, &str)],
     ) -> Result<Self, StoreError> {
         let mut connection = Connection::open(path)?;
+        // SQLite ignores foreign keys unless this is on, and it is per connection. Deleting a
+        // project relies on it to remove the revisions.
+        connection.pragma_update(None, "foreign_keys", true)?;
         migrate(&mut connection, migrations)?;
         Ok(Self {
             connection: Mutex::new(connection),
@@ -106,6 +110,13 @@ impl Store {
     pub fn evaluation_count(&self) -> Result<i64, StoreError> {
         let connection = self.lock();
         Ok(connection.query_row("SELECT COUNT(*) FROM evaluations", [], |row| row.get(0))?)
+    }
+
+    /// Whether the connection enforces foreign keys. A diagnostic for tests.
+    #[doc(hidden)]
+    pub fn foreign_keys_enabled(&self) -> Result<bool, StoreError> {
+        let connection = self.lock();
+        Ok(connection.query_row("PRAGMA foreign_keys", [], |row| row.get::<_, i64>(0))? == 1)
     }
 
     /// The names of the user tables. A diagnostic for tests, not part of the application API.
