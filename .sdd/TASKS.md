@@ -502,3 +502,37 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Acceptance criteria:** AC-FR004-01, AC-FR012-01, AC-FR013-01
 - **Action:** Added after the product owner saw that the Home screen had no file uploader: the components existed but no screen used them. Files: modify `src/pages/Home.tsx`, `src/pages/Results.tsx`, `src/services/evaluation.ts`. Home shows the file uploader, then estimates the cost, asks for confirmation above the cap, shows progress with a cancel button, shows the results with a PDF export, and offers to retry only the failed steps. Tests: `home_shows_the_file_uploader`, `a_file_below_the_cap_is_evaluated_directly_and_the_results_are_shown`, `a_file_above_the_cap_asks_first_and_declining_starts_nothing`, `a_failed_step_offers_a_retry_of_only_that_step`, `the_report_is_exported_to_the_typed_path_and_a_failure_is_shown`.
 
+## WI-025 — File dialogs and report file names
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK-052, which needs no new dependency; TASK-051 and TASK-053 wait for the dialog plugin to be approved.
+
+### TASK-052 — Report file name rules and a unique suggested name
+
+- [ ] **Done**
+- **Work Item:** WI-025
+- **Depends on:** WI-020 (complete)
+- **Acceptance criteria:** AC-FR013-01
+- **Action:** Files: create `src-tauri/src/commands/report_name.rs`; modify `src-tauri/src/commands/export.rs`, `src-tauri/src/lib.rs`, `src/services/evaluation.ts`. Behavior and interface:
+  - `normalize_report_name(name: &str) -> Result<String, String>`: trims the name; refuses an empty name; adds `.pdf` when the name does not end in it (any case) and does not add it twice (`Thesis` becomes `Thesis.pdf`, `Thesis.PDF` keeps a single `.pdf`, `notes.docx` becomes `notes.docx.pdf`); refuses the characters `< > : " / \ | ? *` and control characters, a path in the name (the folder is chosen separately), the reserved Windows names (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, with or without an extension), a name ending in a dot or a space, and a name longer than 120 characters; each refusal says why.
+  - `suggest_report_name(folder: &Path, year: i32, month: u32, day: u32) -> String`: `report_YYYY_MM_DD.pdf`, and when that file already exists in the folder `report_YYYY_MM_DD_2.pdf`, `_3` and so on, so the suggestion never collides. The date comes from the frontend (the user's local date); there is no date library.
+  - Commands `default_report_folder() -> String` (the user's Documents folder from Tauri's path resolver, or the home folder when there is none) and `suggest_report_name(folder, year, month, day) -> String`.
+  - `export_report(folder: String, file_name: String, overwrite: bool)` replaces `export_report(path)`: it normalizes the name, joins it to the folder and, when the file exists and `overwrite` is false, refuses with the message `The file already exists.` so the interface can ask the user. The atomic write and the destination checks of TASK-044 stay.
+  - Tests: `default_name_has_the_date`, `suggested_name_skips_existing_files`, `a_missing_pdf_extension_is_added`, `an_existing_pdf_extension_is_not_added_twice`, `another_extension_is_kept_and_pdf_added`, `invalid_characters_and_paths_are_refused`, `reserved_windows_names_are_refused`, `a_long_name_is_refused`, `export_refuses_to_replace_a_file_unless_told`, `export_replaces_a_file_when_told`, `export_adds_the_extension_to_the_saved_file`.
+
+### TASK-051 — Choose the file with a native picker
+
+- [ ] **Done**
+- **Work Item:** WI-025
+- **Depends on:** WI-024 (complete)
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Decision first: do not start until the dependency is approved and recorded in `adr.md` as `adr-015`. Recommendation: the official `tauri-plugin-dialog` (Rust) and `@tauri-apps/plugin-dialog` (npm), both maintained by the Tauri project, using the Windows common dialogs. Alternatives to record: the `rfd` crate behind our own command (the same dialogs, more code to own), and the Windows file dialog through the `windows` crate that is already a dependency (no new crate, the most code and the most `unsafe`). Files: modify `src-tauri/Cargo.toml`, `package.json`, `pnpm-lock.yaml`, `src-tauri/src/lib.rs` (register the plugin) and `src-tauri/capabilities/default.json` (only the open and save permissions, and only for the main window, not for the hidden report window); create `src/services/dialogs.ts` with `pickDocument(): Promise<string | null>` (filter `PDF and Word documents`: `pdf`, `docx`; `null` when the user cancels); modify `src/components/FileDropZone.tsx`: a `Browse…` button beside the drop area that opens the picker. The typed path stays for keyboard and assistive-technology users, and so does the drop. A picked file goes through the same `inspect_file` check as a dropped one, so the picker adds no new trust. Tests: `browse_opens_the_picker_with_pdf_and_word_filters`, `a_cancelled_picker_changes_nothing`, `a_picked_file_goes_through_the_same_check_as_a_dropped_one`, `a_picker_failure_is_shown`. Manual check in the real window: pick a PDF and a Word file, cancel the picker, pick a scanned PDF and read the reason.
+
+### TASK-053 — Export panel with a folder choice and a generated name
+
+- [ ] **Done**
+- **Work Item:** WI-025
+- **Depends on:** TASK-051, TASK-052
+- **Acceptance criteria:** AC-FR013-01
+- **Action:** Files: create `src/components/ExportPanel.tsx`; modify `src/pages/Home.tsx` (replace the typed-path export form), `src/services/evaluation.ts`, `src/services/dialogs.ts` (add `pickFolder(start?: string): Promise<string | null>`). The panel shows: the folder (Documents by default, from `default_report_folder`) with a `Choose folder…` button that opens the folder picker; a `File name` field already filled with the suggested name (`report_YYYY_MM_DD.pdf`, unique in that folder, asked again whenever the folder changes) that the user can replace with a name of their own; a line `Will be saved as: <folder>\<name>.pdf` that updates as they type and shows the `.pdf` that will be added when they leave it out; and the `Export PDF` button. A name the rules refuse shows the reason and disables the button. When the file already exists the panel asks `A file with this name already exists. Replace it?` with `Replace` and `Choose another name`; nothing is overwritten without that answer. Success shows the saved path; a failure shows the reason. Tests: `the_name_starts_as_a_report_name_with_todays_date`, `a_custom_name_is_kept`, `the_preview_adds_the_pdf_extension`, `choose_folder_changes_the_destination_and_the_suggestion`, `a_cancelled_folder_picker_changes_nothing`, `a_refused_name_shows_why_and_disables_export`, `an_existing_file_asks_before_replacing`, `export_sends_the_folder_the_name_and_the_overwrite_flag`. Manual check in the real window: export with the suggested name, with a custom name without `.pdf`, into another folder, and over an existing file (decline, then replace).
