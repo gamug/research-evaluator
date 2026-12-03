@@ -180,7 +180,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-019 — Add the LlmProvider trait and the DeepSeek key check
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-018
 - **Acceptance criteria:** AC-FR002-01
@@ -192,7 +192,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-007
 - **Depends on:** TASK-019
 - **Acceptance criteria:** AC-FR002-01
-- **Action:** Files: create `src/pages/Settings.tsx`, `src/services/settings.ts`, `src-tauri/src/commands/settings.rs`. Interface: Tauri command `validate_api_key(key: String) -> Result<(), String>`; the service exposes `validateApiKey(key: string): Promise<void>`. Tests: `tests/app/pages/Settings.test.tsx` named `settings_shows_the_reason_when_validation_fails` and `settings_shows_success_for_a_valid_key`, with the service mocked.
+- **Action:** The command trims surrounding whitespace from the pasted key before calling the provider, which rejects a key that is empty or has invalid characters without altering it. Files: create `src/pages/Settings.tsx`, `src/services/settings.ts`, `src-tauri/src/commands/settings.rs`. Interface: Tauri command `validate_api_key(key: String) -> Result<(), String>`; the service exposes `validateApiKey(key: string): Promise<void>`. Tests: `tests/app/pages/Settings.test.tsx` named `settings_shows_the_reason_when_validation_fails` and `settings_shows_success_for_a_valid_key`, with the service mocked.
 
 ## WI-008 — Encrypted API key storage
 
