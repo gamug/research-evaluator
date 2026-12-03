@@ -1,5 +1,7 @@
 //! The DeepSeek provider validates an API key against a mock HTTP server.
 
+use std::time::Duration;
+
 use research_evaluator_lib::llm::{DeepSeekProvider, LlmError, LlmProvider};
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -49,4 +51,46 @@ async fn deepseek_reports_other_errors_with_the_status() {
     let provider = DeepSeekProvider::new(server.uri());
     let error = provider.validate_key("sk-test").await.unwrap_err();
     assert!(matches!(&error, LlmError::Other(reason) if reason.contains("500")));
+    assert!(
+        !error.to_string().contains("sk-test"),
+        "the key must not leak"
+    );
+}
+
+#[tokio::test]
+async fn deepseek_refuses_to_send_a_key_over_plain_http_to_a_remote_host() {
+    let provider = DeepSeekProvider::new("http://api.example.com".to_owned());
+    let error = provider.validate_key("sk-test").await.unwrap_err();
+    assert!(matches!(&error, LlmError::Other(reason) if reason.contains("HTTPS")));
+    assert!(
+        !error.to_string().contains("sk-test"),
+        "the key must not leak"
+    );
+}
+
+#[tokio::test]
+async fn deepseek_reports_a_tls_failure_as_a_secure_connection_error() {
+    // The mock server speaks plain HTTP, so the TLS handshake on the same port fails.
+    let server = server_answering(200).await;
+    let address = server.uri().replace("http://", "https://");
+    let provider = DeepSeekProvider::new(address);
+    let error = provider.validate_key("sk-test").await.unwrap_err();
+    assert!(
+        matches!(&error, LlmError::Other(reason) if reason.contains("secure connection")),
+        "got {error:?}"
+    );
+}
+
+#[tokio::test]
+async fn deepseek_reports_unreachable_on_timeout() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_delay(Duration::from_millis(600)))
+        .mount(&server)
+        .await;
+    let provider = DeepSeekProvider::with_timeout(server.uri(), Duration::from_millis(100));
+    assert_eq!(
+        provider.validate_key("sk-test").await,
+        Err(LlmError::Unreachable)
+    );
 }

@@ -176,3 +176,29 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Score 0: pushes users to complete the document, but rates a partial document badly.
 - **Traceability**: `FR-008`, `FR-009`, `UC-002`
 - **External Docs**: N/A
+
+### `adr-008`: Use reqwest with the native TLS stack for provider calls, and wiremock and tokio for tests
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-002` validates the DeepSeek key over HTTPS from the Rust backend, and the evaluation skill calls the same provider. CLAUDE.md requires approval before adding a heavy dependency.
+- **Decision Drivers**: One maintained HTTP client; no extra C toolchain on the Windows build; tests must run without the network or a real key.
+- **Considered Options**: `reqwest` with its default TLS; `reqwest` with a different TLS backend that needs a C toolchain; `ureq` (blocking); hand-rolled HTTP.
+- **Decision**: Use `reqwest` with its default features for the `LlmProvider` implementations. Use `wiremock` and `tokio` (macros, rt) as dev-dependencies only, so the provider tests run against a local mock server. The provider sends the key only over HTTPS; plain HTTP is allowed for loopback hosts so tests can use the mock server.
+- **Consequences (Positive)**: Async calls with timeouts, one client for all providers, deterministic tests, no key in test traffic.
+- **Consequences (Trade-offs)**: A larger dependency tree and longer cold builds; mitigated by the CI Rust cache.
+- **Mitigation**: The CI `quality` job caches the Rust build.
+- **Rejected Options**: `ureq`: blocking calls would need a thread per request. Hand-rolled HTTP: more code and more security risk than the dependency.
+- **Traceability**: `FR-002`, `FR-010`
+- **External Docs**: N/A
+
