@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-dialogs",
+  "description": "The native file and folder pickers, for the main window only (not the hidden report window)",
+  "windows": ["main"],
+  "permissions": ["dialog:allow-open"]
+}

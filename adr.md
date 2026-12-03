@@ -352,3 +352,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Traceability**: `FR-015`, `UC-002`, `TASK-046`
 - **External Docs**: N/A
 
+
+### `adr-015`: Use the Tauri dialog plugin for the file and folder pickers
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The owner found that a file can only be chosen by dragging it or typing its path, and that the export destination is a typed path. `FR-004` and `FR-013` need the native Windows open and folder dialogs.
+- **Decision Drivers**: Maintained by the Tauri project; uses the Windows common dialogs; small; permissions can be limited to the main window.
+- **Considered Options**: `tauri-plugin-dialog` with `@tauri-apps/plugin-dialog`; the `rfd` crate behind our own command; the Windows file dialog through the `windows` crate that is already a dependency.
+- **Decision**: Add `tauri-plugin-dialog` (Rust) and `@tauri-apps/plugin-dialog` (npm). A separate capability grants only `dialog:allow-open` to the `main` window; the hidden `report` window gets no dialog permission. The picked path goes through the same `inspect_file` check as a dropped file, so the plugin adds no new trust.
+- **Consequences (Positive)**: Native pickers with little code and no `unsafe` of our own.
+- **Consequences (Trade-offs)**: One more Rust crate tree and one npm package; the plugin's `fs` scope is not enabled, so it only returns paths.
+- **Mitigation**: The permission list is minimal and tested by reading the capability file.
+- **Rejected Options**: `rfd` behind our own command: the same dialogs with more code to own. Raw `windows` dialog: most code and most `unsafe`.
+- **Traceability**: `FR-004`, `FR-013`, `WI-025`, `TASK-051`
+- **External Docs**: https://v2.tauri.app/plugin/dialog/
