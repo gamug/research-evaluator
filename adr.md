@@ -403,3 +403,107 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: MySQL: needs a server and breaks the installer. Copying files: puts document text on disk without a consent decision.
 - **Traceability**: `FR-019` to `FR-025`, `UC-005`
 - **External Docs**: N/A
+
+
+### `adr-017`: Keep the text of each revision as chunks in SQLite, indexed in the background
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: `adr-016` (in part: the no-text rule for revisions)
+- **Superseded By**: N/A
+- **Context**: The owner wants a chat with each revision and per-section change reports. Both need the document text, which `adr-016` chose not to store. The owner decided on 2026-12-03 to store chunks per revision, written at the very end of the revision process in the background so the user's experience is not affected.
+- **Decision Drivers**: Chat and text comparison need text; single-file installer; one SQLite file for backup and clone; the evaluation must not wait for indexing; the user must keep control of what leaves the computer.
+- **Considered Options**: Do not store text (current `adr-016`); store chunks for every revision; store only where the user opts in per project; re-read the file on demand.
+- **Decision**: Migration `004_revision_text.sql` adds `revision_chunks` (paragraph-aligned, non-overlapping chunks that never cross a section, so a section's text is its chunks joined) and `revision_index` (state `none`, `pending`, `indexing`, `ready`, `failed`). After a revision is saved and its evaluation returned, one background worker chunks, embeds and stores in one transaction; a failure writes nothing and marks `failed`. Chunks are deleted with the revision and copied by a clone. Evidence quotes in the stored evaluation stay removed (`adr-014`). `adr-016`'s rule "no document text in the database" no longer holds for revisions; the persistence toggle of `FR-015` is unchanged.
+- **Consequences (Positive)**: Chat and a real text diff become possible; one file holds everything; deleting a revision removes its text.
+- **Consequences (Trade-offs)**: The database now contains document text, so a copy of the file exposes the document; older revisions have no text until the user adds it; storage grows by about the size of the text plus the vectors.
+- **Mitigation**: The text stays on the computer and is sent to the LLM only after confirmation (`adr-020`); `WI-038` adds text to older revisions by matching the fingerprint; the Settings screen should say that revision text is stored (checked in `TASK-070`'s review).
+- **Rejected Options**: Opt-in per project: two code paths and a surprise when chat is off. Re-reading the file: breaks when the file moves and cannot diff what changed.
+- **Traceability**: `FR-026` to `FR-031`, `UC-006`, `UC-007`, `WI-034`, `WI-037`
+- **External Docs**: N/A
+
+
+### `adr-018`: Store vectors with sqlite-vec in the same SQLite file
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Chat needs nearest-neighbour search over chunk vectors. `adr-017` keeps chunks in SQLite.
+- **Decision Drivers**: Small; same file and same cascade and clone rules; Windows build; one document per revision means hundreds of chunks, not millions.
+- **Considered Options**: `sqlite-vec` extension; plain BLOB vectors with cosine in Rust; a separate embedded store such as LanceDB.
+- **Decision**: Add the `sqlite-vec` crate, register it for every connection when the store opens, and create a `vec0` table `chunk_vectors` with `revision_id` as the partition key so a search covers one revision only. Virtual tables do not cascade, so deleting a revision, a project and cloning delete or copy vectors explicitly in the same transaction (`TASK-076`). The vector size comes from the embedding model (`adr-019`) and is stored in `revision_index`, so a different model means a re-index.
+- **Consequences (Positive)**: One file, one backup, no second service; fast enough with room to grow.
+- **Consequences (Trade-offs)**: A C extension compiled at build time, and a virtual table that needs explicit cleanup; the vector size is fixed per model.
+- **Mitigation**: The Windows CI build proves the C compile; tests assert that deletes and clones leave no orphan vectors.
+- **Rejected Options**: Plain BLOBs: no new dependency and enough speed today, but we would own the search code; revisit if the extension fails to build. LanceDB: a second data folder and a heavier crate tree.
+- **Traceability**: `FR-028`, `WI-036`
+- **External Docs**: https://github.com/asg017/sqlite-vec
+
+
+### `adr-019`: Embed text with a local ONNX model shipped in the installer
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Retrieval needs a vector for each chunk and each question. DeepSeek offers no embeddings endpoint that we use, and sending the whole document to a second provider would widen the privacy boundary.
+- **Decision Drivers**: Indexing must not send the document anywhere; no second API key; works offline; must not freeze the interface; documents may be in more than one language.
+- **Considered Options**: A local ONNX sentence model run in Rust; a hosted embeddings API; keyword search only (FTS5).
+- **Decision**: Run a small multilingual sentence-embedding model (a 384-dimension e5 or MiniLM class model, chosen in the spike `TASK-073`) through the `ort` crate with `tokenizers`, on the CPU with two threads, behind an `Embedder` trait. The model file is fetched once at build time by `scripts/fetch-model.mjs`, verified by SHA-256 and shipped as an installer resource; the program never downloads it. The spike records size, load time and time to embed a 30-page document here before the owner confirms the exact crates and model. Tests use a deterministic fake.
+- **Consequences (Positive)**: The document text never leaves the computer for indexing; works offline; no extra key.
+- **Consequences (Trade-offs)**: The installer grows by the model size (about 100 MB or more) and by the ONNX runtime; the build needs one network download; indexing a long document takes seconds to minutes of CPU in the background.
+- **Mitigation**: Two-thread limit and the background worker keep the interface responsive; the checksum protects the supply chain; the fake embedder keeps CI fast and offline.
+- **Rejected Options**: Hosted embeddings: a second third party sees the text and a second key must be stored. Keyword search only: not the vector retrieval the owner asked for.
+- **Traceability**: `FR-028`, `WI-035`
+- **External Docs**: https://onnxruntime.ai/
+
+
+### `adr-020`: Send changed sections and retrieved excerpts to DeepSeek, only after confirmation
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: `adr-003` (in part: what may be sent)
+- **Superseded By**: N/A
+- **Context**: Until now the LLM received each section for one evaluation step (`adr-003`). Change reports send two versions of a changed section; the chat sends retrieved excerpts and recent turns.
+- **Decision Drivers**: The user must know and approve what leaves the computer; cost must stay visible; the LLM must not be used where local code is enough.
+- **Considered Options**: Send nothing new (local rules only); send only on confirmation with an estimate; send always.
+- **Decision**: Change reports show a call count and an estimated cost and need a confirmation (`FR-027`); one call per changed section, none for an unchanged one; reports are stored so reopening is free. The chat asks once per session, names what is sent (the question, at most a few excerpts of that revision and the last three exchanges, never the whole file), and answers locally with no call when nothing relevant is found (`FR-029`). Retrieval, embedding, diffing and finding matching are local. Prompts are versioned files; the key never enters a prompt; tests use the mock provider.
+- **Consequences (Positive)**: The user sees and approves every new kind of transmission; cost stays predictable.
+- **Consequences (Trade-offs)**: The LLM now sees text of two document versions and excerpts, which is more than one section at a time; a mistaken answer is possible when retrieval misses the right chunk.
+- **Mitigation**: The answer names its sections so the user can check it; the prompt says to answer only from the excerpts and to admit when they do not answer.
+- **Rejected Options**: No confirmation: hides cost and transmission. Local rules only for the reports: cheap but not the readable summaries the owner asked for.
+- **Traceability**: `FR-027`, `FR-029`, `WI-040`, `WI-042`
+- **External Docs**: N/A

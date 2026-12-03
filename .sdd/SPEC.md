@@ -190,6 +190,50 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 
 **MVP Won't Have**: multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant, evaluation history screen.
 
+> **Proposed and approved by gamug on 2026-12-03 (approval of `UC-006`, `UC-007`, `adr-017` to `adr-020`, and the dependencies they name; the exact crates and model are still confirmed after the spike in `TASK-073`).** `FR-026` to `FR-031` make the comparison deeper and add a chat with each revision. They keep the text of a revision (the owner chose this on 2026-12-03), which replaces the no-text rule of `adr-016`. The gate in `PLAN.md` is cleared for the schema changes and the design.
+
+### FR-026 — Compare revisions in depth
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-006`
+- **Statement**: WHEN the user compares two revisions, the system shall also show locally, for each changed section, the paragraphs added, removed and kept and the change in word count, and for each step the findings resolved, new and remaining, and shall refuse a comparison that cannot be made (the same revision twice, revisions of two projects, an unknown revision) instead of showing a wrong one.
+
+### FR-027 — Report the changes of each section
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-006`
+- **Statement**: WHEN the user confirms the estimated cost, the system shall write, for each changed section, a report of the changes and improvements between the two revisions using one LLM call per changed section, make no call for an unchanged section, keep the reports with the comparison, and keep the reports that succeeded when another section fails.
+
+### FR-028 — Keep the text of a revision and index it in the background
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-007`
+- **Statement**: WHEN a revision is saved, the system shall return the evaluation to the user first and then, in the background, split the document text into pieces, compute a vector for each piece with a model that runs on the computer, and store the pieces and vectors in SQLite with the revision, without blocking the interface and without an LLM call.
+
+### FR-029 — Chat with a revision
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-007`
+- **Statement**: WHEN the user asks a question in the Chat tab of a revision whose index is ready, the system shall retrieve the most relevant pieces of that revision only, send those pieces and the question to the LLM after the user has confirmed once, and show the answer with the sections it used; IF no piece is relevant, THEN the system shall say that the document does not answer it and make no LLM call.
+
+### FR-030 — Keep the chat of each revision
+
+- **Pattern**: Ubiquitous
+- **Priority**: Could Have
+- **Traceability**: `UC-007`
+- **Statement**: The system shall keep the messages of each revision's chat with that revision, reload them when the revision is opened, let the user clear them after confirming, and delete them with the revision.
+
+### FR-031 — Add the text to a revision saved before text was kept
+
+- **Pattern**: Event-Driven
+- **Priority**: Could Have
+- **Traceability**: `UC-006`, `UC-007`
+- **Statement**: WHEN the user chooses a file for a revision that has no stored text, the system shall accept it only if its content fingerprint equals the revision's, then keep and index its text; otherwise it shall refuse and say the file is not that revision.
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -509,6 +553,74 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND changes to the clone do not affect the source
   ```
 
+- **AC-FR026-01:**
+
+  ```gherkin
+  SCENARIO: Compare two revisions in depth
+    GIVEN two revisions of a project whose text was kept
+    WHEN the user compares them
+    THEN each changed section shows the paragraphs added, removed and kept and the word count change
+    AND each step shows its findings as resolved, new or remaining
+    AND comparing a revision with itself, or revisions of two projects, is refused with the reason
+    AND a revision without text gives the hash-based comparison and says why
+  ```
+
+- **AC-FR027-01:**
+
+  ```gherkin
+  SCENARIO: Write the change report of each section
+    GIVEN two revisions with three changed sections and two unchanged sections
+    WHEN the user confirms the estimate
+    THEN three LLM calls are made, one per changed section
+    AND each changed section shows a report of its changes and improvements
+    AND a failed section keeps the other reports and offers a retry
+    AND reopening the comparison shows the reports with no new call
+  ```
+
+- **AC-FR028-01:**
+
+  ```gherkin
+  SCENARIO: Index a revision in the background
+    GIVEN an evaluation finishes in a project
+    WHEN the revision is saved
+    THEN the evaluation is shown before indexing ends
+    AND the text pieces and their vectors are stored with the revision
+    AND no LLM call is made for indexing
+    AND a failed indexing leaves the evaluation intact and can be retried
+  ```
+
+- **AC-FR029-01:**
+
+  ```gherkin
+  SCENARIO: Ask a question about a revision
+    GIVEN a revision whose index is ready
+    WHEN the user asks a question in its Chat tab and has confirmed once
+    THEN only the most relevant pieces of that revision and the question are sent to the LLM
+    AND the answer is shown with the sections it used
+    AND a question with no relevant piece is answered locally as not found
+  ```
+
+- **AC-FR030-01:**
+
+  ```gherkin
+  SCENARIO: Keep the chat with the revision
+    GIVEN a revision with a chat
+    WHEN the user reopens the revision
+    THEN the earlier messages are shown
+    AND clearing the chat after confirmation removes them
+    AND deleting the revision removes its chat
+  ```
+
+- **AC-FR031-01:**
+
+  ```gherkin
+  SCENARIO: Add text to an older revision
+    GIVEN a revision with no stored text
+    WHEN the user chooses the file it came from
+    THEN its text is kept and indexed
+    AND a different file is refused with a message
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -517,5 +629,5 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - Every task must identify exactly one parent WI.
 - Every task must reference the acceptance-criteria ID it implements.
 - No task may exist without a WI, and no WI may exist without FR-001.
-- Each product requirement `FR-002` through `FR-025` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
+- Each product requirement `FR-002` through `FR-031` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
 - Work Items and tasks for the product requirements are added to `PLAN.md` and `TASKS.md` before implementation starts, each with one parent FR.

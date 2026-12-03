@@ -719,3 +719,291 @@ Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 - **Depends on:** TASK-068, TASK-060
 - **Acceptance criteria:** AC-FR025-01
 - **Action:** Files: modify `src/pages/Projects.tsx`, `src/services/projects.ts`. A `Clone` action that asks for the new name (prefilled `<name> copy`). Tests: `clone_asks_for_a_name_and_adds_the_project`, `a_refused_name_shows_why`.
+
+
+# Comparison reports and revision chat (approved 2026-12-03; the crate and model choice waits for the TASK-073 spike)
+
+
+## WI-034 — Revision text storage
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-070 — Migration 004 and the chunk store
+
+- [ ] **Done**
+- **Work Item:** WI-034
+- **Depends on:** WI-026
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: create `src-tauri/migrations/004_revision_text.sql`; modify `config/store.rs`. Tables `revision_chunks(id, revision_id REFERENCES revisions ON DELETE CASCADE, ordinal, section, text)` and `revision_index(revision_id PRIMARY KEY REFERENCES revisions ON DELETE CASCADE, state, model, error, updated_at)`; store functions to write the chunks of a revision in one transaction, read them in order, read the text of a section, and set the state. Schema version becomes 4 (update `tests/settings_store.rs`). Gate: `adr-017` and the schema change approved. Tests: `migration_004_applies_once_on_an_existing_database`, `existing_revisions_are_untouched`, `deleting_a_revision_removes_its_chunks_and_index_row`, `a_section_text_is_its_chunks_joined_in_order`, `chunks_are_written_in_one_transaction`.
+
+### TASK-071 — Chunker
+
+- [ ] **Done**
+- **Work Item:** WI-034
+- **Depends on:** TASK-070
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: create `src-tauri/src/parser/chunk.rs`; modify `parser/mod.rs`. `chunk(document) -> Vec<Chunk { section, ordinal, text }>` keeps paragraphs whole, targets about 900 characters, never crosses a section, splits a longer paragraph at sentence ends, and does not overlap, so joining a section's chunks gives its text. Tests: `chunks_never_cross_a_section`, `joining_the_chunks_gives_the_section_text`, `a_long_paragraph_is_split_at_sentence_ends`, `a_document_with_no_text_gives_no_chunks`, `the_same_document_gives_the_same_chunks`.
+
+
+## WI-035 — Local embedder
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-072 — Embedder trait and the fake embedder
+
+- [ ] **Done**
+- **Work Item:** WI-035
+- **Depends on:** TASK-071
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: create `src-tauri/src/embed/mod.rs` and `embed/fake.rs`; modify `lib.rs`. `trait Embedder { fn dimension(&self) -> usize; fn model_id(&self) -> &str; fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError>; }` and a deterministic fake (hashed word counts, normalized) for every other test. Tests: `the_same_text_gives_the_same_vector`, `vectors_are_normalized_and_have_the_stated_dimension`, `related_texts_are_closer_than_unrelated_ones`.
+
+### TASK-073 — ONNX embedder (spike, then implementation)
+
+- [ ] **Done**
+- **Work Item:** WI-035
+- **Depends on:** TASK-072
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: modify `src-tauri/Cargo.toml`; create `src-tauri/src/embed/onnx.rs`. First a short spike: try a small multilingual sentence model (candidate: a 384-dimension multilingual e5 or MiniLM model in ONNX) with the `ort` crate and `tokenizers`, measure the size, the load time and the time to embed a 30-page document on a laptop CPU, and record the numbers in `adr-019`. Then stop for the owner to confirm the crates, the model and the installer size (gate). Then implement `OnnxEmbedder` (batching, mean pooling, normalization, intra-op threads limited to 2 so the interface stays responsive). The model file is not committed. Tests: `a_missing_model_file_gives_a_clear_error`, `a_model_with_a_wrong_checksum_is_refused`, and one `#[ignore]` test `embeds_a_sentence_to_the_model_dimension` that runs only where the model is present.
+
+### TASK-074 — Ship the model in the installer
+
+- [ ] **Done**
+- **Work Item:** WI-035
+- **Depends on:** TASK-073
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: create `scripts/fetch-model.mjs`; modify `src-tauri/tauri.conf.json`, `.github/workflows/ci.yml`, `.gitignore`. The script downloads the model once at build time, verifies its SHA-256 against a value in the repository and writes it to `src-tauri/resources/models/` (ignored by git); `tauri.conf.json` lists it as a resource; the `bundle` job runs the script before building. The runtime never downloads anything. Tests: `the_script_rejects_a_wrong_checksum`, `the_resource_list_includes_the_model`.
+
+
+## WI-036 — Vector store
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-075 — sqlite-vec and migration 005
+
+- [ ] **Done**
+- **Work Item:** WI-036
+- **Depends on:** TASK-073, TASK-070
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: modify `src-tauri/Cargo.toml`, `config/store.rs`; create `migrations/005_vectors.sql` and `src-tauri/src/config/vectors.rs`. Register `sqlite-vec` for every connection when the store opens, create `chunk_vectors` as a `vec0` table (`chunk_id`, `revision_id` as partition key, `embedding float[N]` with N from `adr-019`), and add `put_vectors` and `nearest(revision_id, vector, k)`. Gate: `adr-018` and the crate approved; check the C build on the Windows CI image. Tests: `the_extension_loads_when_the_store_opens`, `nearest_returns_the_closest_chunks_first`, `search_is_limited_to_one_revision`, `a_vector_of_the_wrong_size_is_refused`.
+
+### TASK-076 — Delete and clone chunks and vectors
+
+- [ ] **Done**
+- **Work Item:** WI-036
+- **Depends on:** TASK-075
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: modify `config/projects.rs`. `delete_revision` and `delete_project` also delete the vectors (virtual tables have no cascade); `clone_project` copies chunks, vectors and index state in the same transaction. Tests: `deleting_a_revision_removes_its_vectors`, `deleting_a_project_removes_all_its_vectors`, `a_clone_carries_chunks_vectors_and_state`, `a_failed_clone_leaves_no_vectors_behind`.
+
+
+## WI-037 — Background indexing
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-077 — Index a revision
+
+- [ ] **Done**
+- **Work Item:** WI-037
+- **Depends on:** TASK-071, TASK-072, TASK-076
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: create `src-tauri/src/config/indexing.rs`. `index_revision(store, embedder, revision_id, document)` sets `indexing`, chunks, embeds in batches, writes chunks and vectors in one transaction, sets `ready`; on any error it writes nothing and sets `failed` with the message. No LLM call. Tests: `a_ready_index_has_a_vector_for_every_chunk`, `an_embedder_failure_leaves_no_partial_rows_and_marks_failed`, `indexing_again_replaces_the_old_chunks`, `indexing_makes_no_llm_call`.
+
+### TASK-078 — Background worker
+
+- [ ] **Done**
+- **Work Item:** WI-037
+- **Depends on:** TASK-077, TASK-058
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: create `src-tauri/src/config/index_worker.rs`; modify `commands/evaluation.rs`, `lib.rs`. After the revision row is saved and the evaluation result is returned, enqueue the revision (state `pending`, document held in memory) to one worker thread that runs `index_revision` at low priority and emits an `index-state` event. At startup, `pending` and `indexing` rows with no document are marked `failed: interrupted` so the user can retry through `WI-038`; a retry from the same session reuses the held document. Deleting a revision cancels its job. Tests: `the_evaluation_returns_before_indexing_finishes` (an embedder that waits for a signal), `a_failed_index_does_not_fail_the_evaluation`, `deleting_a_revision_cancels_its_job`, `an_interrupted_index_is_marked_at_startup`, `jobs_run_one_at_a_time`.
+
+### TASK-079 — Index status in the revision list
+
+- [ ] **Done**
+- **Work Item:** WI-037
+- **Depends on:** TASK-078, TASK-061
+- **Acceptance criteria:** AC-FR028-01
+- **Action:** Files: modify `src/pages/ProjectDetail.tsx`, `src/services/projects.ts`; create `src/components/IndexStatus.tsx`. Show `Indexing…`, `Ready for chat` or `Indexing failed — Retry` beside each revision, updated by the `index-state` event, never blocking any other action. Tests: `the_status_follows_the_event`, `a_failed_index_offers_retry`, `nothing_else_is_disabled_while_indexing`. Manual check in the real window.
+
+
+## WI-038 — Add text to an older revision
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-031. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-080 — Add text to an older revision (backend)
+
+- [ ] **Done**
+- **Work Item:** WI-038
+- **Depends on:** TASK-077
+- **Acceptance criteria:** AC-FR031-01
+- **Action:** Files: modify `commands/projects.rs`, `config/indexing.rs`. `index_revision_from_file(revision_id, path)` extracts the file with the existing parser, computes the fingerprint and accepts it only if the whole-text hash equals the revision's, then enqueues indexing; otherwise `This file is not the one this revision was made from.` Tests: `the_matching_file_is_indexed`, `a_different_file_is_refused_with_a_message`, `a_revision_that_already_has_text_is_not_indexed_twice`.
+
+### TASK-081 — Add text to an older revision (screen)
+
+- [ ] **Done**
+- **Work Item:** WI-038
+- **Depends on:** TASK-080, TASK-079
+- **Acceptance criteria:** AC-FR031-01
+- **Action:** Files: modify `src/pages/ProjectDetail.tsx`. A revision with no text shows `Add text from the file…`, which opens the file picker. Tests: `the_action_appears_only_for_a_revision_without_text`, `a_refused_file_shows_the_reason`.
+
+
+## WI-039 — Deeper local comparison
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-082 — Section text diff
+
+- [ ] **Done**
+- **Work Item:** WI-039
+- **Depends on:** TASK-070, TASK-064
+- **Acceptance criteria:** AC-FR026-01
+- **Action:** Files: create `src-tauri/src/config/section_diff.rs`; modify `config/compare.rs`. For each changed section, a paragraph-level diff of the two revisions' section texts (longest common subsequence on normalized paragraphs): paragraphs added, removed and kept, words in each revision and the change, and the added and removed paragraphs themselves (the view shows a bounded number). Tests: `an_added_paragraph_is_reported_as_added`, `a_removed_paragraph_is_reported_as_removed`, `an_unchanged_section_has_no_diff`, `word_counts_are_per_revision_and_the_delta_is_b_minus_a`, `a_very_long_section_is_diffed_within_a_time_bound`.
+
+### TASK-083 — Finding changes between revisions
+
+- [ ] **Done**
+- **Work Item:** WI-039
+- **Depends on:** TASK-064
+- **Acceptance criteria:** AC-FR026-01
+- **Action:** Files: create `src-tauri/src/config/finding_match.rs`; modify `config/compare.rs`. For each step, match the findings of the stored evaluations of the two revisions by normalized word overlap above a fixed threshold: `resolved` (only in the older), `new` (only in the newer), `remaining` (in both). No LLM. Tests: `a_finding_present_only_in_the_older_revision_is_resolved`, `a_finding_present_only_in_the_newer_revision_is_new`, `a_reworded_finding_is_matched_as_remaining`, `swapping_the_revisions_swaps_resolved_and_new`, `a_step_without_findings_in_both_has_no_changes`.
+
+### TASK-084 — Comparison guards and the no-text fallback
+
+- [ ] **Done**
+- **Work Item:** WI-039
+- **Depends on:** TASK-082, TASK-083
+- **Acceptance criteria:** AC-FR026-01
+- **Action:** Files: modify `config/compare.rs`, `commands/projects.rs`. Refuse the same revision twice, revisions of two projects, and an unknown revision, each with its reason; when either revision has no stored text return the hash-based result with `text_available: false` and a reason; handle sections that exist in only one revision, moved sections, and revisions with different sets of steps. The result is the same whatever order the two are given apart from the signs. Tests: `the_same_revision_twice_is_refused`, `revisions_of_two_projects_are_refused`, `an_unknown_revision_is_reported`, `a_revision_without_text_falls_back_to_hashes_and_says_why`, `a_section_present_in_only_one_revision_is_added_or_removed`, `a_moved_section_is_not_reported_as_changed`, `the_order_only_flips_the_signs`.
+
+### TASK-085 — Comparison view: text changes and findings
+
+- [ ] **Done**
+- **Work Item:** WI-039
+- **Depends on:** TASK-084, TASK-065
+- **Acceptance criteria:** AC-FR026-01
+- **Action:** Files: modify `src/components/CompareView.tsx`, `src/services/projects.ts`. Under each changed section show the counts and the added and removed paragraphs (collapsed, marked by symbol and text as well as colour), and for each step the resolved, new and remaining findings; show the fallback reason when text is not available. Tests: `a_changed_section_lists_added_and_removed_paragraphs`, `findings_are_grouped_as_resolved_new_and_remaining`, `the_fallback_reason_is_shown_when_text_is_missing`, `marks_are_not_only_colour`.
+
+
+## WI-040 — Change report of each section (backend)
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-086 — Section change report: skill and schema
+
+- [ ] **Done**
+- **Work Item:** WI-040
+- **Depends on:** TASK-084, TASK-033
+- **Acceptance criteria:** AC-FR027-01
+- **Action:** Files: create `prompts/compare-section.md` (with a `version:` line, like the step prompts) and `src-tauri/src/config/change_report.rs`. One call takes the two versions of one section and the two step evaluations of that section and returns JSON `{ summary, improvements[], regressions[], open_issues[] }`, validated like the step answers (malformed JSON retried once, then the section fails). The prompt contains only that section. Tests with the mock provider: `a_valid_answer_is_parsed`, `malformed_json_is_retried_then_fails_the_section`, `the_prompt_contains_only_the_two_versions_of_that_section`, `an_empty_improvements_list_is_accepted`, `the_api_key_is_never_in_the_prompt`.
+
+### TASK-087 — Change reports: estimate, run and storage
+
+- [ ] **Done**
+- **Work Item:** WI-040
+- **Depends on:** TASK-086, TASK-084
+- **Acceptance criteria:** AC-FR027-01
+- **Action:** Files: create `migrations/006_comparison_reports.sql`; modify `config/change_report.rs`, `commands/projects.rs`, `lib.rs`. Table `comparison_reports(revision_a, revision_b, section, report, created_at)` with both revisions `ON DELETE CASCADE`. `estimate_change_reports(a, b)` returns the number of calls, tokens and cost; `write_change_reports(a, b, confirmed)` refuses without confirmation, calls once per changed section, none for unchanged, keeps successes when a section fails, reuses stored reports, and emits progress. Gate: the schema change approved. Tests: `three_changed_and_two_unchanged_sections_make_three_calls`, `nothing_is_called_without_confirmation`, `a_failed_section_does_not_lose_the_others`, `a_stored_report_is_reused_with_no_call`, `deleting_a_revision_deletes_its_reports`, `a_revision_without_text_is_refused_for_reports`, `a_retry_calls_only_the_failed_section`.
+
+
+## WI-041 — Change report of each section (screen)
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-088 — Change reports in the comparison view
+
+- [ ] **Done**
+- **Work Item:** WI-041
+- **Depends on:** TASK-087, TASK-085
+- **Acceptance criteria:** AC-FR027-01
+- **Action:** Files: modify `src/components/CompareView.tsx`, `src/services/projects.ts`. A `Write change reports` button shows the estimate and asks for confirmation; each changed section then shows its report (summary, improvements, regressions, open issues) as it arrives, a spinner while pending, and `Retry` on a failed one; stored reports are shown on open without any button. Tests: `the_button_shows_the_estimate_before_any_call`, `cancelling_makes_no_call`, `reports_appear_section_by_section`, `a_failed_section_offers_retry_and_keeps_the_others`, `stored_reports_are_shown_on_open`. Manual check in the real window.
+
+
+## WI-042 — Retrieval and answering (backend)
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-089 — Retrieve the chunks for a question
+
+- [ ] **Done**
+- **Work Item:** WI-042
+- **Depends on:** TASK-077
+- **Acceptance criteria:** AC-FR029-01
+- **Action:** Files: create `src-tauri/src/config/rag.rs`. `retrieve(store, embedder, revision_id, question, k)` embeds the question, takes the nearest chunks of that revision, drops those below a similarity threshold and returns them with section and position. Tests: `the_nearest_chunks_of_that_revision_only_are_returned`, `a_question_with_no_close_chunk_returns_nothing`, `the_number_of_chunks_is_bounded_by_k`, `an_index_that_is_not_ready_is_refused_with_the_reason`.
+
+### TASK-090 — Answer a question about a revision
+
+- [ ] **Done**
+- **Work Item:** WI-042
+- **Depends on:** TASK-089, TASK-032
+- **Acceptance criteria:** AC-FR029-01
+- **Action:** Files: modify `config/rag.rs`, `commands/projects.rs`, `lib.rs`. `ask_revision(revision_id, question, confirmed)` builds the prompt (answer only from the excerpts, name the section, say when the excerpts do not answer), sends only the retrieved chunks and the question through the provider, and returns `{ answer, sources: [section] }`. With no relevant chunk it answers `The document does not answer this.` locally with no call. Without `confirmed` it asks for confirmation first. Tests with the mock provider: `only_the_retrieved_excerpts_and_the_question_are_sent`, `the_whole_document_is_never_sent`, `an_unrelated_question_makes_no_call`, `the_answer_carries_its_sections`, `a_provider_error_is_reported`, `no_call_without_confirmation`, `the_api_key_is_never_in_the_prompt`.
+
+
+## WI-043 — Chat tab
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-091 — Chat tab
+
+- [ ] **Done**
+- **Work Item:** WI-043
+- **Depends on:** TASK-090, TASK-063
+- **Acceptance criteria:** AC-FR029-01
+- **Action:** Files: create `src/components/RevisionChat.tsx`; modify `src/pages/ProjectDetail.tsx`, `src/services/projects.ts`. A revision shows tabs `Evaluation` and `Chat`; the chat has a message list, an input sent with Enter, a busy state, the sections under each answer, and a disabled state that explains `Indexing…`, `Indexing failed` or `No text stored` and links to the action that fixes it. Tests: `a_question_shows_the_answer_and_its_sections`, `the_input_is_disabled_with_the_reason_while_indexing`, `enter_sends_and_shift_enter_adds_a_line`, `the_tab_for_a_revision_without_text_explains_how_to_add_it`. Manual check in the real window.
+
+### TASK-092 — Chat consent notice and errors
+
+- [ ] **Done**
+- **Work Item:** WI-043
+- **Depends on:** TASK-091
+- **Acceptance criteria:** AC-FR029-01
+- **Action:** Files: modify `src/components/RevisionChat.tsx`. The first question of a session shows what is sent (the question and a few excerpts, never the whole file) and the DeepSeek name, and asks once; errors (no key, network, provider) show the reason with a `Retry` that resends the same question. Tests: `the_first_question_asks_for_confirmation_once`, `cancelling_sends_nothing`, `an_error_shows_the_reason_and_retry_resends_the_question`.
+
+
+## WI-044 — Keep the chat with the revision
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
+
+### TASK-093 — Store the chat
+
+- [ ] **Done**
+- **Work Item:** WI-044
+- **Depends on:** TASK-090, TASK-070
+- **Acceptance criteria:** AC-FR030-01
+- **Action:** Files: create `migrations/007_chat.sql`; modify `config/rag.rs`, `commands/projects.rs`. Table `chat_messages(id, revision_id REFERENCES revisions ON DELETE CASCADE, role, content, sources JSON, created_at)`; `chat_history(revision_id)` and `clear_chat(revision_id)`; every question and answer is stored; `clone_project` does not copy chat. Gate: the schema change approved. Tests: `history_is_per_revision`, `history_survives_a_restart`, `clearing_removes_only_that_revisions_messages`, `deleting_a_revision_removes_its_chat`, `a_clone_starts_with_no_chat`.
+
+### TASK-094 — Recent turns as context
+
+- [ ] **Done**
+- **Work Item:** WI-044
+- **Depends on:** TASK-093
+- **Acceptance criteria:** AC-FR030-01
+- **Action:** Files: modify `config/rag.rs`. A follow-up question is sent with the last three exchanges, bounded by a token budget, and retrieval uses the follow-up joined with the previous question so "and the second one?" finds the right chunks. Tests: `a_follow_up_carries_the_last_three_exchanges`, `the_history_is_trimmed_to_the_budget`, `retrieval_for_a_follow_up_uses_the_previous_question`, `an_empty_history_sends_only_the_question`.
+
+### TASK-095 — Reload and clear the chat
+
+- [ ] **Done**
+- **Work Item:** WI-044
+- **Depends on:** TASK-093, TASK-091
+- **Acceptance criteria:** AC-FR030-01
+- **Action:** Files: modify `src/components/RevisionChat.tsx`, `src/services/projects.ts`. Open the revision, see its earlier messages; `Clear chat` asks first and then empties it. Tests: `earlier_messages_are_shown_when_the_revision_opens`, `clear_chat_asks_first`, `clearing_empties_the_list`, `cancelling_keeps_the_messages`.
