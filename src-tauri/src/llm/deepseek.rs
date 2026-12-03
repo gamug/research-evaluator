@@ -23,6 +23,8 @@ impl DeepSeekProvider {
     pub fn with_timeout(base_url: String, timeout: Duration) -> Self {
         let client = reqwest::Client::builder()
             .timeout(timeout)
+            // The key may only go to the configured address: never follow a redirect.
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .expect("the HTTP client configuration is valid");
         Self {
@@ -45,12 +47,23 @@ fn allows_sending_a_key(base_url: &str) -> bool {
     }
 }
 
+/// A key is sent as `Authorization: Bearer <key>`, so it must be non-empty and a valid header
+/// value (no newline or control characters). The provider never trims or alters the key.
+fn is_valid_key(key: &str) -> bool {
+    !key.is_empty() && reqwest::header::HeaderValue::from_str(&format!("Bearer {key}")).is_ok()
+}
+
 impl LlmProvider for DeepSeekProvider {
     /// Lists the models with the key: the call is authenticated but costs no tokens.
     async fn validate_key(&self, key: &str) -> Result<(), LlmError> {
         if !allows_sending_a_key(&self.base_url) {
             return Err(LlmError::Other(
                 "The key is only sent over HTTPS, so the provider address was refused.".to_owned(),
+            ));
+        }
+        if !is_valid_key(key) {
+            return Err(LlmError::Other(
+                "The key is empty or contains characters that are not allowed.".to_owned(),
             ));
         }
         let response = self

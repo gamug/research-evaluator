@@ -94,3 +94,38 @@ async fn deepseek_reports_unreachable_on_timeout() {
         Err(LlmError::Unreachable)
     );
 }
+
+#[tokio::test]
+async fn deepseek_does_not_follow_redirects() {
+    let target = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .mount(&target)
+        .await;
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .respond_with(
+            ResponseTemplate::new(302)
+                .insert_header("location", format!("{}/models", target.uri())),
+        )
+        .mount(&server)
+        .await;
+    let provider = DeepSeekProvider::new(server.uri());
+    let error = provider.validate_key("sk-test").await.unwrap_err();
+    assert!(matches!(&error, LlmError::Other(reason) if reason.contains("302")));
+    assert!(target.received_requests().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn deepseek_reports_a_key_with_invalid_characters() {
+    let server = server_answering(200).await;
+    let provider = DeepSeekProvider::new(server.uri());
+    for key in ["sk-test\n", "sk-test\u{7f}", ""] {
+        let error = provider.validate_key(key).await.unwrap_err();
+        assert!(
+            matches!(&error, LlmError::Other(reason) if reason.contains("characters")),
+            "key {key:?} gave {error:?}"
+        );
+    }
+    assert!(server.received_requests().await.unwrap().is_empty());
+}
