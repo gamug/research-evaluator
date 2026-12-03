@@ -476,7 +476,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-048 — Configure the installer build
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-023
 - **Depends on:** WI-020 (complete)
 - **Acceptance criteria:** AC-FR018-01
