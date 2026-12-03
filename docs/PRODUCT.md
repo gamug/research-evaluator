@@ -310,11 +310,12 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 | `RSK-005` | Rust ecosystem lacks mature DOCX and PDF parsing, slowing the MVP. | Medium (2) | High (3) | **6** | Spike parsing in week 1; report generation avoids Rust via `adr-005`; if the spike fails, move extraction to a bundled sidecar (open question in section 4). |
 | `RSK-006` | The DeepSeek API changes, is rate-limited, or is unavailable in the user's region. | Medium (2) | Medium (2) | **4** | Provider interface (`adr-002`), bounded retries, and clear error reporting. |
 | `RSK-007` | No prior Rust experience slows development of the backend. | Medium (2) | High (3) | **6** | Keep Rust glue thin, build the UI and prompts first, use a tutorial project first, and rely on the coding agent with the project's tests. |
+| `RSK-008` | The Windows installer is unsigned, so SmartScreen warns users; the WebView2 bootstrapper needs internet access on first install; and the installer may behave differently on Windows 10 and Windows 11. | Medium (2) | High (3) | **6** | Ship unsigned in the MVP and document the SmartScreen warning in the README; document the internet requirement of the WebView2 bootstrapper; test the installer on a Windows 10 and a Windows 11 virtual machine; code signing becomes a Phase 2 item. |
 
 ### Phased Roadmap
 
-- **MVP**: First-run consent and settings with key storage, local PDF/DOCX extraction with metrics, the single evaluation skill covering all seven dimensions, weighted scoring, Results screen, and PDF export, and a Windows installer. The PRD's 3-5 week estimate is indicative only, since this is a personal project.
-- **Next phases**: Phase 2 (4-6 weeks per the PRD): evaluation history and persistence, rubric engine, visual analytics, explainable scores. Phase 3: multi-model support, benchmark mode, citation consistency engine.
+- **MVP**: First-run consent and settings with key storage, local PDF/DOCX extraction with metrics, the single evaluation skill covering all seven dimensions, weighted scoring, cost confirmation above a configurable cap, Results screen, PDF export, and a Windows installer. The PRD's 3-5 week estimate is indicative only, since this is a personal project.
+- **Next phases**: Phase 2 (4-6 weeks per the PRD): code signing, evaluation history and persistence, rubric engine, visual analytics, explainable scores. Phase 3: multi-model support, benchmark mode, citation consistency engine.
 
 ---
 
@@ -336,7 +337,7 @@ Impact and Probability use 1 (Low) to 3 (High); Score = Impact × Probability. A
 - **Approved by**: gamug
 - **First approved on**: 2026-12-02
 - **Approved on**: 2026-12-02
-- **Approved content**: sha256:cb71ee9e089de9069a7788c76a0c5b5c3e2c8f73de8ddc0bc282f1fc41edc599
+- **Approved content**: sha256:9500715dcc7f0d9e8d393f8d610c9b8b6cacfba7e7b40793d83aaf2529b6a5ee
 
 ## Configuration Decisions
 

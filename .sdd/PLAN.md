@@ -96,6 +96,8 @@ This plan implements `FR-002` through `FR-018` from the approved `docs/PRODUCT.m
 
 WI-007, then only the PDF printing spike (TASK-043) of WI-020 as soon as WI-007 is done, then the remaining Work Items in dependency order. WI-020 stays open until its second task, which needs WI-019.
 
+Rule: a Work Item may be started early only for a task whose own `Depends on` line is already satisfied, and its header then lists each dependency with the task it applies to. WI-020 is the only Work Item written this way.
+
 ### Global constraints
 
 - CI runs the project gates on Windows (the target platform); the Python template tests stay on Ubuntu.
@@ -142,29 +144,42 @@ Still open. Dates follow the schedule once the start date is set; until then the
 
 Sizes are rough developer-day estimates for one developer who is new to Rust: S is up to 2 days, M is 3 to 4, L is 5 or more. The MVP is every Must Have requirement plus `FR-016` (cost confirmation, which protects the $0.50 target; its Should Have label in PRODUCT.md is unchanged). `FR-011`, `FR-014` and `FR-015` follow the MVP.
 
-Estimated MVP effort is 47.5 developer-days, about 9.5 weeks, against the PRD's 3 to 5 weeks, so the MVP does not fit the PRD estimate as scoped. The work after the MVP is 6 days. Options: accept the longer schedule, drop `FR-016` from the MVP, or drop the installer.
+MVP effort in developer-days: best 38.5, likely 47.5, worst 66. Best is 80 percent of likely; worst is 150 percent of likely for the least certain items (WI-007, WI-010, WI-014, WI-020) and 125 percent for the rest. On top of the likely figure there is a contingency of 3.8 days, 20 percent of the likely effort of WI-010, WI-014 and WI-020, covering parser library surprises, prompt tuning and the PDF printing outcome. Likely plus contingency is 51.3 days, about 10.3 weeks at 5 days a week, against the PRD's 3 to 5 weeks, so the MVP does not fit the PRD estimate as scoped. The work after the MVP is 6 days.
+
+Options for fitting the PRD estimate, in the order I would cut: the installer (WI-023, 3 days) before the cost confirmation (WI-017, 3 days), because the confirmation protects the only success metric. Cutting both still leaves 41.5 likely days, about 8.3 weeks, so the PRD's 3 to 5 weeks is not reachable either way. Both are in the approved MVP in PRODUCT.md, so cutting either needs a re-approval.
+
+### Milestones
+
+Cumulative likely days, using the execution order above, with the PDF spike's 2 days counted in M1.
+
+| Milestone | Work Items | Cumulative days | Demo |
+| :--- | :--- | :--- | :--- |
+| M1 | WI-007, WI-008, WI-009, PDF spike | 11.5 | The app opens, accepts and stores a key, shows the consent notice, and the spike result is written. |
+| M2 | WI-010 to WI-013 | 24.5 | A PDF and a DOCX are parsed with sections and metrics; invalid files are rejected with a reason. |
+| M3 | WI-014 to WI-017 | 37.5 | A document is evaluated end to end with the cost confirmation and a failed step can be retried. |
+| M4 | WI-019, WI-020, WI-023 | 47.5 | The Results screen, the PDF report, and the Windows installer. |
 
 ### Product Work Items
 
-| Requirement | Priority | Work Item | Size | In MVP |
-| :--- | :--- | :--- | :--- | :--- |
-| `FR-002` | Must Have | WI-007 | L (5 d) | Yes |
-| `FR-003` | Must Have | WI-008 | S (1.5 d) | Yes |
-| `FR-004` | Must Have | WI-010 | L (8 d) | Yes |
-| `FR-005` | Must Have | WI-011 | S (2 d) | Yes |
-| `FR-006` | Must Have | WI-012 | S (2 d) | Yes |
-| `FR-007` | Must Have | WI-014 | L (6 d) | Yes |
-| `FR-008` | Must Have | WI-015 | S (1 d) | Yes |
-| `FR-009` | Must Have | WI-013 | S (1 d) | Yes |
-| `FR-010` | Must Have | WI-016 | M (3 d) | Yes |
-| `FR-011` | Should Have | WI-018 | M (3 d) | After the MVP |
-| `FR-012` | Must Have | WI-019 | M (4 d) | Yes |
-| `FR-013` | Must Have | WI-020 | L (5 d) | Yes |
-| `FR-014` | Should Have | WI-021 | S (1 d) | After the MVP |
-| `FR-015` | Could Have | WI-022 | S (2 d) | After the MVP |
-| `FR-016` | Should Have | WI-017 | M (3 d) | Yes |
-| `FR-017` | Must Have | WI-009 | M (3 d) | Yes |
-| `FR-018` | Must Have | WI-023 | M (3 d) | Yes |
+| Requirement | Priority | Work Item | Size | Best / likely / worst (days) | In MVP |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `FR-002` | Must Have | WI-007 | L | 4 / 5 / 7.5 | Yes |
+| `FR-003` | Must Have | WI-008 | S | 1 / 1.5 / 2 | Yes |
+| `FR-004` | Must Have | WI-010 | L | 6.5 / 8 / 12 | Yes |
+| `FR-005` | Must Have | WI-011 | S | 1.5 / 2 / 2.5 | Yes |
+| `FR-006` | Must Have | WI-012 | S | 1.5 / 2 / 2.5 | Yes |
+| `FR-007` | Must Have | WI-014 | L | 5 / 6 / 9 | Yes |
+| `FR-008` | Must Have | WI-015 | S | 1 / 1 / 1 | Yes |
+| `FR-009` | Must Have | WI-013 | S | 1 / 1 / 1 | Yes |
+| `FR-010` | Must Have | WI-016 | M | 2.5 / 3 / 4 | Yes |
+| `FR-011` | Should Have | WI-018 | M | 2.5 / 3 / 4 | After the MVP |
+| `FR-012` | Must Have | WI-019 | M | 3 / 4 / 5 | Yes |
+| `FR-013` | Must Have | WI-020 | L | 4 / 5 / 7.5 | Yes |
+| `FR-014` | Should Have | WI-021 | S | 1 / 1 / 1 | After the MVP |
+| `FR-015` | Could Have | WI-022 | S | 1.5 / 2 / 2.5 | After the MVP |
+| `FR-016` | Should Have | WI-017 | M | 2.5 / 3 / 4 | Yes |
+| `FR-017` | Must Have | WI-009 | M | 2.5 / 3 / 4 | Yes |
+| `FR-018` | Must Have | WI-023 | M | 2.5 / 3 / 4 | Yes |
 
 #### WI-007 — Application shell and API key validation
 
@@ -299,7 +314,7 @@ Show the overall score, radar chart, score matrix, metrics and recommendations.
 #### WI-020 — PDF report export
 
 **Parent:** FR-013  
-**Depends on:** WI-019  
+**Depends on:** WI-007 (spike task), WI-019 (export task)  
 **Acceptance criteria:** AC-FR013-01
 
 Render the report as HTML in the webview and print it to PDF.

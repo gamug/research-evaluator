@@ -332,7 +332,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-014
 - **Depends on:** TASK-033
 - **Acceptance criteria:** AC-FR007-01
-- **Action:** Files: create `src-tauri/src/skill/run.rs`. Interface: `enum Step { Problem, Objectives, LiteratureReview, Methodology, Results, Conclusions, Consistency }`; `async fn evaluate_document(doc: &Document, provider: &dyn LlmProvider) -> EvaluationRun` where `EvaluationRun { steps: Vec<(Step, Result<StepResult, StepError>)> }`. Tests with a fake provider: `each_step_sends_only_its_own_section`, `a_not_found_section_makes_no_llm_call`, `all_seven_steps_run_for_a_complete_document`. Decision first: the Consistency step receives the other steps' justifications, not full text (proposed).
+- **Action:** Files: create `src-tauri/src/skill/run.rs`. Interface: `enum Step { Problem, Objectives, LiteratureReview, Methodology, Results, Conclusions, Consistency }`; `async fn evaluate_document(doc: &Document, provider: &dyn LlmProvider) -> EvaluationRun` where `EvaluationRun { steps: Vec<(Step, Result<StepResult, StepError>)> }`. Tests with a fake provider: `each_step_sends_only_its_own_section`, `a_not_found_section_makes_no_llm_call`, `all_seven_steps_run_for_a_complete_document`. Decision first: the Consistency step receives the other steps' justifications, not full text (proposed). The product owner confirms it; do not start this task until the decision is recorded in `adr.md`.
 
 ## WI-015 — Weighted overall score
 
@@ -480,7 +480,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-023
 - **Depends on:** WI-020 (complete)
 - **Acceptance criteria:** AC-FR018-01
-- **Action:** Files: modify `src-tauri/tauri.conf.json` (bundle target `nsis`, WebView2 bootstrapper, Start menu shortcut), create `scripts/build-installer.sh`. Interface: `scripts/build-installer.sh` runs `pnpm tauri build` and prints the installer path and size in MB; the size is reported against the 20 MB aspiration, not enforced. Tests: `scripts/check-installer.sh` named `installer_exists_and_reports_its_size` run in a manual verification step on a clean Windows machine: install, find the Start menu shortcut, launch, and uninstall.
+- **Action:** Files: modify `src-tauri/tauri.conf.json` (bundle target `nsis`, WebView2 bootstrapper, Start menu shortcut), create `scripts/build-installer.sh` and `scripts/check-installer.sh`. `scripts/build-installer.sh` runs `pnpm tauri build` and prints the installer path. `scripts/check-installer.sh` exits 1 if the installer is missing and prints its size in MB; above 20 MB it prints a warning (the figure is an aspiration, not a gate) and the warning is reported in the task's completion note to the product owner. Manual verification, recorded per target in the task: on a Windows 10 virtual machine and on a Windows 11 virtual machine, install, find the Start menu shortcut, launch, and uninstall; note the SmartScreen prompt (the installer is unsigned in the MVP, `RSK-008`) and that the WebView2 bootstrapper needs internet access on first install.
 
 ### TASK-049 — Build the installer in CI
 
@@ -488,4 +488,4 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-023
 - **Depends on:** TASK-048
 - **Acceptance criteria:** AC-FR018-01
-- **Action:** Files: modify `.github/workflows/validators.yml`: a `bundle` job on `windows-latest` that runs `scripts/build-installer.sh` on release tags and uploads the installer as an artifact; it is not part of the pull request gate order. Verify: a test tag produces the artifact.
+- **Action:** Files: modify `.github/workflows/validators.yml`: a `bundle` job on `windows-latest` that runs `scripts/build-installer.sh` when a tag `vX.Y.Z` is pushed and uploads the installer as a workflow artifact; it is not part of the pull request gate order. Release procedure (also written in `docs/DEVELOPMENT.md` under Releases): set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` in one pull request, merge it into `master`, then push the tag `vX.Y.Z` on `master`; the installer is the artifact of the `bundle` run. Test: `tests/app/release/versions.test.ts` named `versions_agree_across_manifests` fails when the three versions differ; it runs in the normal test gate. Verify: a test tag produces the artifact.
