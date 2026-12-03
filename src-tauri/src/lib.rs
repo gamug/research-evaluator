@@ -6,6 +6,7 @@ use tauri::Manager;
 pub mod commands;
 pub mod config;
 pub mod llm;
+pub mod parser;
 
 /// Builds and runs the Tauri application.
 pub fn run() {
