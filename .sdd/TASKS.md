@@ -452,7 +452,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-022 — Optional evaluation persistence
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-046 — Add the persistence tables and the setting
 
@@ -464,7 +464,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-047 — Add the persistence toggle
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-022
 - **Depends on:** TASK-046
 - **Acceptance criteria:** AC-FR015-01
