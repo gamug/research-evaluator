@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { checkStoredApiKey, hasApiKey, saveApiKey } from '../services/settings';
+import {
+  checkStoredApiKey,
+  getCostCap,
+  hasApiKey,
+  saveApiKey,
+  setCostCap,
+} from '../services/settings';
 
 type Status =
   | { kind: 'idle' }
@@ -18,6 +24,8 @@ export default function Settings() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   // True while a save is in flight: the field and the button are locked so saves cannot race.
   const [saving, setSaving] = useState(false);
+  const [cap, setCap] = useState('');
+  const [capStatus, setCapStatus] = useState<{ ok: boolean; text: string } | null>(null);
   // Identifies the latest check, so a result for a key that was since edited is ignored.
   const latestCheck = useRef(0);
 
@@ -42,6 +50,28 @@ export default function Settings() {
       latestCheck.current++;
     };
   }, []);
+
+  // The saved cap fills the field when Settings opens.
+  useEffect(() => {
+    getCostCap()
+      .then((value) => setCap(String(value)))
+      .catch(() => setCap(''));
+  }, []);
+
+  async function onSaveCap(event: FormEvent) {
+    event.preventDefault();
+    const value = Number(cap);
+    if (cap.trim() === '' || !Number.isFinite(value) || value < 0) {
+      setCapStatus({ ok: false, text: 'Enter an amount in dollars, zero or more.' });
+      return;
+    }
+    try {
+      await setCostCap(value);
+      setCapStatus({ ok: true, text: 'The cost cap was saved.' });
+    } catch (error) {
+      setCapStatus({ ok: false, text: reasonOf(error) });
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -101,6 +131,37 @@ export default function Settings() {
       {status.kind === 'invalid' && (
         <p role="alert" className="text-sm text-red-700">
           {status.reason}
+        </p>
+      )}
+      <form className="flex flex-col gap-3" onSubmit={onSaveCap} noValidate>
+        <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="cost-cap">
+          Ask before an evaluation that may cost more than (US dollars)
+          <input
+            id="cost-cap"
+            type="number"
+            min="0"
+            step="0.01"
+            className="rounded-md border border-border px-3 py-2 font-normal"
+            value={cap}
+            onChange={(event) => {
+              setCap(event.target.value);
+              setCapStatus(null);
+            }}
+          />
+        </label>
+        <button
+          type="submit"
+          className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-white"
+        >
+          Save cost cap
+        </button>
+      </form>
+      {capStatus && (
+        <p
+          role={capStatus.ok ? 'status' : 'alert'}
+          className={capStatus.ok ? 'text-sm' : 'text-sm text-red-700'}
+        >
+          {capStatus.text}
         </p>
       )}
     </main>

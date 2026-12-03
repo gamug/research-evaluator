@@ -35,3 +35,17 @@ export async function checkStoredApiKey(): Promise<void> {
     throw reasonOf(reason);
   }
 }
+
+/** The cost above which an evaluation asks for confirmation, in US dollars. */
+export async function getCostCap(): Promise<number> {
+  return invoke<number>('get_cost_cap');
+}
+
+/** Saves the cost cap. Rejects with the reason to show. */
+export async function setCostCap(capUsd: number): Promise<void> {
+  try {
+    await invoke<void>('set_cost_cap', { capUsd });
+  } catch (reason) {
+    throw new Error(typeof reason === 'string' ? reason : 'The cap could not be saved.');
+  }
+}

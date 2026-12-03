@@ -33,6 +33,15 @@ pub enum ReportLanguage {
 }
 
 impl ReportLanguage {
+    /// The language for a code from the settings or the frontend: `en` or `es`.
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            "en" => Some(Self::En),
+            "es" => Some(Self::Es),
+            _ => None,
+        }
+    }
+
     /// The code the prompts and the contract use.
     pub fn code(self) -> &'static str {
         match self {

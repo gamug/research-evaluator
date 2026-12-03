@@ -6,6 +6,8 @@ vi.mock('../../src/services/settings', () => ({
   saveApiKey: () => Promise.resolve(),
   hasApiKey: () => Promise.resolve(false),
   checkStoredApiKey: () => Promise.resolve(),
+  getCostCap: () => Promise.resolve(0.5),
+  setCostCap: () => Promise.resolve(),
 }));
 
 const consent = vi.hoisted(() => ({ accepted: true }));

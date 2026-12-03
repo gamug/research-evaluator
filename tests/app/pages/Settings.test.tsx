@@ -8,6 +8,9 @@ const service = vi.hoisted(() => ({
   save: (() => Promise.resolve()) as () => Promise<void>,
   hasKey: (() => Promise.resolve(false)) as () => Promise<boolean>,
   checkStored: (() => Promise.resolve()) as () => Promise<void>,
+  cap: 0.5,
+  savedCaps: [] as number[],
+  saveCap: (() => Promise.resolve()) as () => Promise<void>,
 }));
 
 vi.mock('../../../src/services/settings', () => ({
@@ -17,6 +20,11 @@ vi.mock('../../../src/services/settings', () => ({
   },
   hasApiKey: () => service.hasKey(),
   checkStoredApiKey: () => service.checkStored(),
+  getCostCap: () => Promise.resolve(service.cap),
+  setCostCap: (value: number) => {
+    service.savedCaps.push(value);
+    return service.saveCap();
+  },
 }));
 
 beforeEach(() => {
@@ -24,6 +32,9 @@ beforeEach(() => {
   service.save = () => Promise.resolve();
   service.hasKey = () => Promise.resolve(false);
   service.checkStored = () => Promise.resolve();
+  service.cap = 0.5;
+  service.savedCaps.length = 0;
+  service.saveCap = () => Promise.resolve();
 });
 afterEach(cleanup);
 
@@ -108,4 +119,36 @@ test('settings_keeps_the_empty_key_message_when_the_open_check_finishes_late', a
   answer(false);
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(screen.getByRole('alert').textContent).toBe('Enter the API key first.');
+});
+
+test('settings_shows_the_saved_cost_cap_and_saves_a_new_one', async () => {
+  service.cap = 1.25;
+  render(<Settings />);
+  const field = (await screen.findByDisplayValue('1.25')) as HTMLInputElement;
+  fireEvent.change(field, { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save cost cap' }));
+  expect(await screen.findByText('The cost cap was saved.')).toBeTruthy();
+  expect(service.savedCaps).toEqual([2]);
+});
+
+test('settings_refuses_a_negative_or_empty_cost_cap_without_saving', async () => {
+  render(<Settings />);
+  const field = await screen.findByDisplayValue('0.5');
+  for (const value of ['-1', '']) {
+    fireEvent.change(field, { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save cost cap' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Enter an amount in dollars, zero or more.',
+    );
+  }
+  expect(service.savedCaps).toEqual([]);
+});
+
+test('settings_shows_why_a_cost_cap_was_not_saved', async () => {
+  service.saveCap = () =>
+    Promise.reject(new Error('The cost cap must be a number from 0 to 1000 dollars.'));
+  render(<Settings />);
+  await screen.findByDisplayValue('0.5');
+  fireEvent.click(screen.getByRole('button', { name: 'Save cost cap' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('from 0 to 1000');
 });
