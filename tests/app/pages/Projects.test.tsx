@@ -70,14 +70,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test('the_page_lists_projects_with_count_and_latest_score', async () => {
-  render(<Projects />);
+  render(<Projects onOpen={() => {}} />);
   expect(await screen.findByText('Thesis')).toBeTruthy();
   expect(screen.getByText(/3 revisions · last 2026-02-01 · latest score 4\.3 \/ 5/)).toBeTruthy();
   expect(screen.getByText(/0 revisions · last no revisions yet/)).toBeTruthy();
 });
 
 test('creating_a_project_adds_it_to_the_list', async () => {
-  render(<Projects />);
+  render(<Projects onOpen={() => {}} />);
   await screen.findByText('Thesis');
   fireEvent.change(screen.getByLabelText('New project name'), { target: { value: 'Chapter 2' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -87,7 +87,7 @@ test('creating_a_project_adds_it_to_the_list', async () => {
 
 test('a_refused_name_shows_why', async () => {
   state.createError = 'A project named "Thesis" already exists.';
-  render(<Projects />);
+  render(<Projects onOpen={() => {}} />);
   await screen.findByText('Thesis');
   fireEvent.change(screen.getByLabelText('New project name'), { target: { value: 'Thesis' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -96,7 +96,7 @@ test('a_refused_name_shows_why', async () => {
 });
 
 test('deleting_asks_for_confirmation_first', async () => {
-  render(<Projects />);
+  render(<Projects onOpen={() => {}} />);
   await screen.findByText('Thesis');
   fireEvent.click(screen.getByRole('button', { name: 'Delete Thesis' }));
   expect(screen.getByRole('alertdialog').textContent).toContain('3 revisions');
@@ -111,7 +111,7 @@ test('deleting_asks_for_confirmation_first', async () => {
 });
 
 test('renaming_changes_the_name', async () => {
-  render(<Projects />);
+  render(<Projects onOpen={() => {}} />);
   await screen.findByText('Thesis');
   fireEvent.click(screen.getByRole('button', { name: 'Rename Thesis' }));
   fireEvent.change(screen.getByLabelText('New name for Thesis'), {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import ConsentGate from './components/ConsentGate';
 import { cn } from './lib/utils';
 import Home from './pages/Home';
+import ProjectDetail from './pages/ProjectDetail';
 import Projects from './pages/Projects';
 import Settings from './pages/Settings';
 
@@ -15,6 +16,14 @@ const PAGES: { id: Page; label: string }[] = [
 
 export default function App() {
   const [page, setPage] = useState<Page>('home');
+  // The project open in the project page, and the project Home starts with.
+  const [openProject, setOpenProject] = useState<number | null>(null);
+  const [homeProject, setHomeProject] = useState<number | null>(null);
+  const go = (next: Page) => {
+    setPage(next);
+    setOpenProject(null);
+    setHomeProject(null);
+  };
   return (
     <>
       <nav className="flex gap-2 border-b border-border p-2">
@@ -23,7 +32,7 @@ export default function App() {
             key={id}
             aria-current={page === id ? 'page' : undefined}
             className={cn('rounded px-3 py-1 text-sm', page === id && 'bg-primary text-white')}
-            onClick={() => setPage(id)}
+            onClick={() => go(id)}
           >
             {label}
           </button>
@@ -31,10 +40,22 @@ export default function App() {
       </nav>
       {page === 'home' ? (
         <ConsentGate>
-          <Home />
+          <Home initialProjectId={homeProject} />
         </ConsentGate>
       ) : page === 'projects' ? (
-        <Projects />
+        openProject === null ? (
+          <Projects onOpen={setOpenProject} />
+        ) : (
+          <ProjectDetail
+            projectId={openProject}
+            onBack={() => setOpenProject(null)}
+            onNewRevision={(id) => {
+              setHomeProject(id);
+              setOpenProject(null);
+              setPage('home');
+            }}
+          />
+        )
       ) : (
         <Settings />
       )}

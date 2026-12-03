@@ -47,3 +47,20 @@ export async function deleteProject(id: number): Promise<void> {
     throw reasonOf(reason, 'The project could not be deleted.');
   }
 }
+
+export type TimelinePoint = {
+  revision_id: number;
+  created_at: string;
+  label: string | null;
+  file_name: string | null;
+  overall: number | null;
+};
+
+/** The revisions of a project, oldest first. */
+export async function projectTimeline(projectId: number): Promise<TimelinePoint[]> {
+  try {
+    return await invoke<TimelinePoint[]>('project_timeline', { projectId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The revisions could not be loaded.');
+  }
+}
