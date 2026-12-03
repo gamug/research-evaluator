@@ -58,9 +58,10 @@ impl Document {
 }
 
 /// The recognized headings, normalized (lowercase, no accents, words separated by one space).
-/// A heading matches when it equals one of these phrases or starts with one followed by more
-/// whole words, so "Methodology and Study Design" is Methodology but "Resulting Effects" is not
-/// Results.
+/// A heading matches when it equals one of these phrases, or starts with one followed by a
+/// connector word and more words, so "Methodology and Study Design" is Methodology but
+/// "Problem Solving Strategies" and "Resulting Effects" are not. Precision matters more than
+/// recall: a missed heading is reported as Not found, a wrong match scores the wrong text.
 const HEADINGS: &[(SectionKind, &[&str])] = &[
     (
         SectionKind::Problem,
@@ -159,6 +160,9 @@ const HEADINGS: &[(SectionKind, &[&str])] = &[
 /// Words that introduce a number and are dropped with it: "Chapter 3", "Capítulo II".
 const NUMBER_PREFIXES: &[&str] = &["chapter", "capitulo", "section", "seccion", "part", "parte"];
 
+/// Words that may join a known phrase to a longer heading: "objectives of the study".
+const CONNECTORS: &[&str] = &["and", "y", "e", "of", "de", "del", "for"];
+
 const ROMAN: &[&str] = &["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
 
 /// Maps a heading to its section kind, or `Other` when it is not recognized.
@@ -173,33 +177,40 @@ pub fn classify_heading(title: &str) -> SectionKind {
         .find(|(_, phrases)| {
             phrases.iter().any(|phrase| {
                 let phrase_words: Vec<&str> = phrase.split(' ').collect();
-                words.len() >= phrase_words.len()
+                let n = phrase_words.len();
+                words.len() >= n
                     && words
                         .iter()
                         .zip(&phrase_words)
                         .all(|(word, expected)| word == expected)
+                    && (words.len() == n
+                        || (words.len() > n + 1 && CONNECTORS.contains(&words[n].as_str())))
             })
         })
         .map(|(kind, _)| *kind)
         .unwrap_or(SectionKind::Other)
 }
 
-/// Lowercases the title, removes accents and splits it into alphanumeric words.
+/// Lowercases the title, removes accents (precomposed or combining) and splits it into
+/// alphanumeric words. `&` and `/` count as "and".
 fn words_of(title: &str) -> Vec<String> {
-    let folded: String = title
-        .chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'á' | 'à' | 'ä' | 'â' => 'a',
-            'é' | 'è' | 'ë' | 'ê' => 'e',
-            'í' | 'ì' | 'ï' | 'î' => 'i',
-            'ó' | 'ò' | 'ö' | 'ô' => 'o',
-            'ú' | 'ù' | 'ü' | 'û' => 'u',
-            'ñ' => 'n',
-            other => other,
-        })
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect();
+    let mut folded = String::with_capacity(title.len());
+    for c in title.chars().flat_map(char::to_lowercase) {
+        match c {
+            // Combining marks, such as the accent in a decomposed "e" + U+0301, are dropped so
+            // they do not split the word.
+            '\u{300}'..='\u{36f}' => {}
+            '&' | '/' => folded.push_str(" and "),
+            'á' | 'à' | 'ä' | 'â' => folded.push('a'),
+            'é' | 'è' | 'ë' | 'ê' => folded.push('e'),
+            'í' | 'ì' | 'ï' | 'î' => folded.push('i'),
+            'ó' | 'ò' | 'ö' | 'ô' => folded.push('o'),
+            'ú' | 'ù' | 'ü' | 'û' => folded.push('u'),
+            'ñ' => folded.push('n'),
+            other if other.is_alphanumeric() => folded.push(other),
+            _ => folded.push(' '),
+        }
+    }
     folded.split_whitespace().map(str::to_owned).collect()
 }
 

@@ -144,3 +144,71 @@ fn a_new_document_starts_empty_with_its_source() {
     );
     assert_eq!(document.pages, None);
 }
+
+#[test]
+fn classify_heading_rejects_generic_words_followed_by_a_topic() {
+    for title in [
+        "Problem Solving Strategies",
+        "Introduction to Neural Networks",
+        "Background Noise Removal",
+        "Method Validation Checklist",
+        "Goals Gradient Hypothesis",
+    ] {
+        assert_eq!(classify_heading(title), SectionKind::Other, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_allows_a_longer_heading_after_a_connector() {
+    let cases = [
+        ("Methodology and Study Design", SectionKind::Methodology),
+        ("Objectives of the Study", SectionKind::Objectives),
+        ("Resultados y discusión", SectionKind::Results),
+        (
+            "Planteamiento del Problema de Investigación",
+            SectionKind::Problem,
+        ),
+        ("Objetivos de la investigación", SectionKind::Objectives),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_treats_ampersand_and_slash_as_and() {
+    let cases = [
+        ("Materials & Methods", SectionKind::Methodology),
+        ("Results/Discussion", SectionKind::Results),
+        ("Results & Discussion", SectionKind::Results),
+        ("Objectives / Objetivos", SectionKind::Objectives),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_handles_decomposed_accents() {
+    // Word, macOS and many PDF extractors write an accent as a letter plus a combining mark.
+    let cases = [
+        ("Marco teo\u{301}rico", SectionKind::LiteratureReview),
+        ("Metodologi\u{301}a", SectionKind::Methodology),
+        ("Introduccio\u{301}n", SectionKind::Problem),
+        (
+            "Disen\u{303}o metodolo\u{301}gico",
+            SectionKind::Methodology,
+        ),
+        ("Conclusio\u{301}nes", SectionKind::Conclusions),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title:?}");
+    }
+}
+
+#[test]
+fn a_lone_numeral_is_not_stripped_to_nothing() {
+    assert_eq!(classify_heading("X"), SectionKind::Other);
+    assert_eq!(classify_heading("I"), SectionKind::Other);
+    assert_eq!(classify_heading("2"), SectionKind::Other);
+}
