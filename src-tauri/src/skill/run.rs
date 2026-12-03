@@ -300,6 +300,21 @@ fn metrics_json(metrics: &Metrics) -> serde_json::Value {
     })
 }
 
+/// The instructions for `step`: its versioned prompt with the trusted values filled in, and the
+/// configured language stated once more at the end so it is the last thing the model reads.
+pub fn system_prompt(step: Step, language: ReportLanguage) -> String {
+    let body = load_prompt(step)
+        .body
+        .replace("{report_language}", language.code())
+        .replace("{document_language_hint}", "unknown");
+    format!(
+        "{body}
+
+Write the justification and recommendations in {}.",
+        language.name()
+    )
+}
+
 /// Sends one step. The instructions carry only trusted values (the language); everything that
 /// comes from the document travels inside the JSON payload of the user message, so it cannot
 /// add to the instructions.
@@ -310,10 +325,7 @@ async fn run_step<P: LlmProvider>(
     payload: &serde_json::Value,
     base_delay: Duration,
 ) -> Result<StepResult, StepError> {
-    let system = load_prompt(step)
-        .body
-        .replace("{report_language}", language.code())
-        .replace("{document_language_hint}", "unknown");
+    let system = system_prompt(step, language);
     let request = CompletionRequest {
         system,
         user: payload.to_string(),

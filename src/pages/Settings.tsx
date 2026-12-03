@@ -2,9 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   checkStoredApiKey,
   getCostCap,
+  getReportLanguage,
   hasApiKey,
   saveApiKey,
   setCostCap,
+  setReportLanguage,
+  type ReportLanguage,
 } from '../services/settings';
 
 type Status =
@@ -24,6 +27,8 @@ export default function Settings() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   // True while a save is in flight: the field and the button are locked so saves cannot race.
   const [saving, setSaving] = useState(false);
+  const [language, setLanguage] = useState<ReportLanguage>('en');
+  const [languageStatus, setLanguageStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [cap, setCap] = useState('');
   const [capStatus, setCapStatus] = useState<{ ok: boolean; text: string } | null>(null);
   // Identifies the latest check, so a result for a key that was since edited is ignored.
@@ -57,6 +62,26 @@ export default function Settings() {
       .then((value) => setCap(String(value)))
       .catch(() => setCap(''));
   }, []);
+
+  useEffect(() => {
+    getReportLanguage()
+      .then(setLanguage)
+      .catch(() => setLanguage('en'));
+  }, []);
+
+  async function onChangeLanguage(next: ReportLanguage) {
+    const previous = language;
+    setLanguage(next);
+    setLanguageStatus(null);
+    try {
+      await setReportLanguage(next);
+      setLanguageStatus({ ok: true, text: 'The report language was saved.' });
+    } catch (error) {
+      // Show what is really saved, not what was picked.
+      setLanguage(previous);
+      setLanguageStatus({ ok: false, text: reasonOf(error) });
+    }
+  }
 
   async function onSaveCap(event: FormEvent) {
     event.preventDefault();
@@ -133,6 +158,28 @@ export default function Settings() {
           {status.reason}
         </p>
       )}
+      <div className="flex flex-col gap-1">
+        <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="report-language">
+          Language of the evaluation
+          <select
+            id="report-language"
+            className="rounded-md border border-border px-3 py-2 font-normal"
+            value={language}
+            onChange={(event) => void onChangeLanguage(event.target.value as ReportLanguage)}
+          >
+            <option value="en">English</option>
+            <option value="es">Español</option>
+          </select>
+        </label>
+        {languageStatus && (
+          <p
+            role={languageStatus.ok ? 'status' : 'alert'}
+            className={languageStatus.ok ? 'text-sm' : 'text-sm text-red-700'}
+          >
+            {languageStatus.text}
+          </p>
+        )}
+      </div>
       <form className="flex flex-col gap-3" onSubmit={onSaveCap} noValidate>
         <label className="flex flex-col gap-1 text-sm font-medium" htmlFor="cost-cap">
           Ask before an evaluation that may cost more than (US dollars)

@@ -35,6 +35,8 @@ pub fn run() {
             commands::evaluation::get_cost_cap,
             commands::evaluation::set_cost_cap,
             commands::evaluation::cancel_evaluation,
+            commands::evaluation::get_report_language,
+            commands::evaluation::set_report_language,
             commands::export::get_report_data,
             commands::export::export_report
         ])

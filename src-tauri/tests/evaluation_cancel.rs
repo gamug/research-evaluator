@@ -11,7 +11,7 @@ use research_evaluator_lib::config::store::Store;
 use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 use research_evaluator_lib::parser::model::{Document, FileKind, Section, SectionKind};
 use research_evaluator_lib::skill::progress::{Progress, StepStatus};
-use research_evaluator_lib::skill::{ReportLanguage, Step};
+use research_evaluator_lib::skill::Step;
 
 /// Asks the session to cancel while it is answering `cancel_on`.
 struct Fake {
@@ -81,7 +81,6 @@ async fn cancelling_stops_the_run_and_the_rest_can_be_retried() {
         &session,
         &provider,
         document(),
-        ReportLanguage::En,
         false,
         &|progress| events.lock().unwrap().push(progress),
     )
@@ -131,17 +130,10 @@ async fn a_stale_cancel_does_not_stop_the_next_run() {
     let session = Arc::new(EvaluationSession::default());
     assert_eq!(cancel_evaluation_with(&store, &session), Ok(false));
     let provider = fake(&session, None);
-    let report = start_evaluation_observed_with(
-        &store,
-        &session,
-        &provider,
-        document(),
-        ReportLanguage::En,
-        false,
-        &|_| {},
-    )
-    .await
-    .unwrap();
+    let report =
+        start_evaluation_observed_with(&store, &session, &provider, document(), false, &|_| {})
+            .await
+            .unwrap();
     assert!(report.overall.is_some());
     assert_eq!(provider.calls.lock().unwrap().len(), 4);
 }

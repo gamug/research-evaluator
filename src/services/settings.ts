@@ -49,3 +49,19 @@ export async function setCostCap(capUsd: number): Promise<void> {
     throw new Error(typeof reason === 'string' ? reason : 'The cap could not be saved.');
   }
 }
+
+export type ReportLanguage = 'en' | 'es';
+
+/** The language evaluations are written in. */
+export async function getReportLanguage(): Promise<ReportLanguage> {
+  return invoke<ReportLanguage>('get_report_language');
+}
+
+/** Saves the language evaluations are written in. Rejects with the reason to show. */
+export async function setReportLanguage(language: ReportLanguage): Promise<void> {
+  try {
+    await invoke<void>('set_report_language', { language });
+  } catch (reason) {
+    throw new Error(typeof reason === 'string' ? reason : 'The language could not be saved.');
+  }
+}
