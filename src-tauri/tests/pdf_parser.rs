@@ -170,3 +170,49 @@ fn parse_document_makes_no_network_call() {
         }
     }
 }
+
+#[test]
+fn tight_author_year_references_are_counted_separately() {
+    let document = parse_pdf(&fixture("tight_layout.pdf")).unwrap();
+    // Lee, Smith, Wu (which wraps onto a second line) and Jones.
+    assert_eq!(document.references, 4);
+}
+
+#[test]
+fn page_numbers_are_not_text() {
+    let document = parse_pdf(&fixture("tight_layout.pdf")).unwrap();
+    assert!(document
+        .paragraphs
+        .iter()
+        .all(|p| p != "12" && !p.contains(" 12 ")));
+}
+
+#[test]
+fn a_wrapped_sentence_that_starts_with_a_number_is_not_a_heading() {
+    let document = parse_pdf(&fixture("tight_layout.pdf")).unwrap();
+    let titles: Vec<&str> = document.sections.iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        vec!["1. Introduction", "2. Methodology", "References"]
+    );
+    assert!(document.sections[1]
+        .text
+        .contains("3. Participants were recruited from the local university and signed up."));
+}
+
+#[test]
+fn a_numbered_list_item_out_of_sequence_stays_text() {
+    let document = parse_pdf(&fixture("tight_layout.pdf")).unwrap();
+    assert!(document.sections[1]
+        .text
+        .contains("1. Open the settings window"));
+}
+
+#[test]
+fn numbered_subsections_stay_inside_their_section() {
+    let document = parse_pdf(&fixture("subsections.pdf")).unwrap();
+    let titles: Vec<&str> = document.sections.iter().map(|s| s.title.as_str()).collect();
+    assert_eq!(titles, vec!["1. Introduction", "2. Methodology"]);
+    assert!(document.sections[0].text.contains("1.1 Background"));
+    assert!(document.sections[1].text.contains("2.1 Participants"));
+}

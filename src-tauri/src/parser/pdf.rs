@@ -52,29 +52,43 @@ pub fn parse_pdf(path: &Path) -> Result<Document, ParseError> {
 }
 
 /// Groups the extracted lines into headings and paragraphs. A blank line ends a paragraph, a
-/// heading ends one too, and inside the reference list a line that starts with `[1]` begins a
-/// new entry, because extracted entries often run together.
+/// heading ends one too, and a line that is only a page number is dropped. Inside the reference
+/// list a line that begins a new entry starts a new paragraph, because extracted entries often
+/// run together when the lines are tightly spaced.
 fn blocks(text: &str) -> Vec<Block> {
+    let lines: Vec<String> = text
+        .lines()
+        .map(|raw| raw.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|line| !is_page_number(line))
+        .collect();
+
     let mut blocks = Vec::new();
     let mut paragraph = String::new();
     let mut in_references = false;
+    // The number of the last numbered heading, such as `[2, 1]` for `2.1`.
+    let mut last_number: Vec<u32> = Vec::new();
 
-    for raw in text.lines() {
-        let line = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    for (index, line) in lines.iter().enumerate() {
         if line.is_empty() {
             flush(&mut paragraph, &mut blocks);
-        } else if let Some(level) = heading_level(&line) {
+            continue;
+        }
+        let next = lines[index + 1..].iter().find(|next| !next.is_empty());
+        if let Some((level, number)) = heading(line, next.map(String::as_str), &last_number) {
             flush(&mut paragraph, &mut blocks);
-            in_references = is_references_heading(&line);
-            blocks.push(Block::Heading(level, line));
+            in_references = is_references_heading(line);
+            if !number.is_empty() {
+                last_number = number;
+            }
+            blocks.push(Block::Heading(level, line.clone()));
         } else {
-            if in_references && starts_numbered_entry(&line) {
+            if in_references && starts_reference_entry(&paragraph, line) {
                 flush(&mut paragraph, &mut blocks);
             }
             if !paragraph.is_empty() {
                 paragraph.push(' ');
             }
-            paragraph.push_str(&line);
+            paragraph.push_str(line);
         }
     }
     flush(&mut paragraph, &mut blocks);
@@ -87,44 +101,127 @@ fn flush(paragraph: &mut String, blocks: &mut Vec<Block>) {
     }
 }
 
-/// `[12] Smith...` starts a numbered reference entry.
-fn starts_numbered_entry(line: &str) -> bool {
-    line.strip_prefix('[')
-        .and_then(|rest| rest.split_once(']'))
-        .is_some_and(|(digits, _)| !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()))
+/// A line of one to four digits is a page number (or a stray table cell), not text.
+fn is_page_number(line: &str) -> bool {
+    (1..=4).contains(&line.len()) && line.chars().all(|c| c.is_ascii_digit())
 }
 
-/// The heading level of a line, or `None` when it is not a heading. A numbered heading's level
-/// is the number of parts in its number (`2.1` is level 2); a title without a number is level 1.
-///
-/// A line is a heading when it is short, does not end like a sentence, and either names a known
-/// section or starts with a section number (`1.`, `2.1`, or a bare number before a known title).
-fn heading_level(line: &str) -> Option<u8> {
-    if line.split_whitespace().count() > MAX_HEADING_WORDS
-        || line.ends_with(['.', ',', ';', ':', '?', '!'])
-    {
-        return None;
+/// Whether `line` begins a new reference entry, given the entry collected so far: a `[12]` or
+/// `12.` number, or a line that starts with a capital and has a year near its start, after an
+/// entry that ended with a full stop (`Lee, K. (2018). Naps and recall.`).
+fn starts_reference_entry(entry: &str, line: &str) -> bool {
+    if entry.is_empty() {
+        return false;
     }
-    let known = classify_heading(line) != SectionKind::Other || is_references_heading(line);
-
-    if let Some((number, title)) = line.split_once(' ') {
-        let dotted = number.trim_end_matches('.');
-        let parts: Vec<&str> = dotted.split('.').collect();
-        let numeric = !parts.is_empty()
-            && parts.iter().all(|part| {
-                (1..=2).contains(&part.len()) && part.chars().all(|c| c.is_ascii_digit())
-            });
-        let starts_like_a_title = title.chars().next().is_some_and(char::is_uppercase);
-        if numeric && starts_like_a_title {
-            // `1. Introduction` and `2.1 Prior Work` are headings; a bare `3 Related Work` only
-            // when it names a known section, so `5 Apples` stays text.
-            let marked = number.ends_with('.') || parts.len() > 1;
-            if marked || known {
-                return Some(parts.len() as u8);
+    if let Some(rest) = line.strip_prefix('[') {
+        if let Some((digits, _)) = rest.split_once(']') {
+            if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+                return true;
             }
         }
     }
-    known.then_some(1)
+    if let Some((number, rest)) = line.split_once(". ") {
+        if (1..=3).contains(&number.len())
+            && number.chars().all(|c| c.is_ascii_digit())
+            && rest.chars().next().is_some_and(char::is_uppercase)
+        {
+            return true;
+        }
+    }
+    entry.ends_with('.')
+        && line.chars().next().is_some_and(char::is_uppercase)
+        && has_year(&line.chars().take(60).collect::<String>())
+}
+
+/// Whether the text holds a four-digit year from 1900 to 2099.
+fn has_year(text: &str) -> bool {
+    text.as_bytes().windows(4).any(|window| {
+        window.iter().all(u8::is_ascii_digit)
+            && (window.starts_with(b"19") || window.starts_with(b"20"))
+    })
+}
+
+/// Words a title does not end with, in English and Spanish: a line that ends with one is a
+/// sentence cut at the end of a line.
+const DANGLING_WORDS: &[&str] = &[
+    "a", "an", "the", "of", "from", "to", "in", "on", "at", "by", "for", "with", "and", "or",
+    "that", "which", "were", "was", "is", "are", "de", "del", "la", "las", "el", "los", "en",
+    "con", "por", "para", "y", "o", "que", "se", "un", "una",
+];
+
+/// A heading's level and, when it starts with a section number, that number; `None` when the
+/// line is not a heading. A numbered heading's level is the number of parts (`2.1` is level 2);
+/// a title without a number is level 1.
+///
+/// A line is a heading when it is short, does not end like a sentence, and either names a known
+/// section (adr-006), or starts with a section number and reads like a title: it is the next
+/// number in sequence after the previous numbered heading, it does not end on a word like `from`,
+/// and the next line does not continue it in lower case. That keeps `1. Introduction` and
+/// `2.1 Prior Work` and rejects a numbered list item or a wrapped sentence. A bare number
+/// (`3 Related Work`) counts only before a known title.
+fn heading(line: &str, next: Option<&str>, last: &[u32]) -> Option<(u8, Vec<u32>)> {
+    let words: Vec<&str> = line.split_whitespace().collect();
+    if words.len() > MAX_HEADING_WORDS || line.ends_with(['.', ',', ';', ':', '?', '!']) {
+        return None;
+    }
+    let known = classify_heading(line) != SectionKind::Other || is_references_heading(line);
+    let numbered = section_number(line);
+
+    match numbered {
+        Some((number, dotted, title)) => {
+            if known {
+                return Some((number.len() as u8, number));
+            }
+            let continues =
+                next.is_some_and(|next| next.chars().next().is_some_and(char::is_lowercase));
+            let dangling = words
+                .last()
+                .is_some_and(|word| DANGLING_WORDS.contains(&word.to_lowercase().as_str()));
+            let title_like = title.chars().next().is_some_and(char::is_uppercase)
+                && words.len() <= 9
+                && !dangling
+                && !continues;
+            if dotted && title_like && is_next_number(last, &number) {
+                return Some((number.len() as u8, number));
+            }
+            None
+        }
+        None => known.then(|| (1, Vec::new())),
+    }
+}
+
+/// Splits `2.1 Prior Work` into its number `[2, 1]`, whether it is written with a dot (`1.` or
+/// `2.1`) and the title.
+fn section_number(line: &str) -> Option<(Vec<u32>, bool, &str)> {
+    let (number, title) = line.split_once(' ')?;
+    let trimmed = number.trim_end_matches('.');
+    let parts: Option<Vec<u32>> = trimmed
+        .split('.')
+        .map(|part| {
+            (1..=2)
+                .contains(&part.len())
+                .then(|| part.parse::<u32>().ok())
+                .flatten()
+        })
+        .collect();
+    let dotted = number.ends_with('.') || trimmed.contains('.');
+    Some((parts?, dotted, title))
+}
+
+/// Whether `number` follows the previous numbered heading: `3` after `2` or `2.4`, `2.2` after
+/// `2.1`, `2.1` right after `2`, and `1` when there has been none.
+fn is_next_number(last: &[u32], number: &[u32]) -> bool {
+    let Some((own, parent)) = number.split_last() else {
+        return false;
+    };
+    if parent.is_empty() {
+        return *own == last.first().map_or(1, |previous| previous + 1);
+    }
+    if !last.starts_with(parent) {
+        return false;
+    }
+    let previous = last.get(parent.len()).copied().unwrap_or(0);
+    *own == previous + 1
 }
 
 /// Counts distinct table and figure captions such as `Table 1: ...` or `Figura 2.`

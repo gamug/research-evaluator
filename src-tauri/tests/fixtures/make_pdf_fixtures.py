@@ -17,8 +17,10 @@ def esc(text):
     return text.replace(bs, bs + bs).replace("(", bs + "(").replace(")", bs + ")")
 
 
-def build(pages):
-    """`pages` is a list of pages; a page is a list of (font_size, text) lines."""
+def build(pages, leading=8):
+    """`pages` is a list of pages; a page is a list of (font_size, text) lines. `leading` is the gap
+    added to the font size between lines; a small one (2) is how most real papers are set, and
+    makes the extractor emit no blank lines."""
     objects = []  # index 0 is object 1
 
     def add(body):
@@ -34,7 +36,7 @@ def build(pages):
         for size, text in lines:
             ops.append(f"/F1 {size} Tf")
             ops.append(f"({esc(text)}) Tj")
-            ops.append(f"0 -{size + 8} Td")
+            ops.append(f"0 -{size + leading} Td")
         ops.append("ET")
         stream = "\n".join(ops).encode("cp1252")
         content = add(b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream")
@@ -122,6 +124,46 @@ write(
             (B, "Notes from a meeting about the project schedule."),
             (B, "We agreed to meet again next week and review the open items."),
             (B, "Nobody wrote a heading anywhere in this file."),
+        ]
+    ],
+)
+
+# Tightly spaced lines, as in most real papers: no blank lines come out of the extractor.
+write_tight = build(
+    [
+        [
+            (H, "1. Introduction"),
+            (B, "Sleep supports memory (Walker, 2017)."),
+            (H, "2. Methodology"),
+            (B, "1. Open the settings window"),
+            (B, "3. Participants were recruited from"),
+            (B, "the local university and signed up."),
+            (H, "References"),
+            (B, "Lee, K. (2018). Naps and recall. Journal of Sleep, 4(2), 1-9."),
+            (B, "Smith, J. (2019). Memory and rest. Sleep Review, 7, 22-30."),
+            (B, "Wu, T. (2020). Dreams and the way they are kept in the long"),
+            (B, "term. Brain, 3, 5-8."),
+            (B, "12"),
+            (B, "Jones, A. (2017). More work. Mind, 1, 1-2."),
+        ]
+    ],
+    leading=2,
+)
+(OUT / "tight_layout.pdf").write_bytes(write_tight)
+print("wrote tight_layout.pdf")
+
+# Numbered subsections stay inside their section.
+write(
+    "subsections.pdf",
+    [
+        [
+            (H, "1. Introduction"),
+            (B, "Opening words."),
+            (H, "1.1 Background"),
+            (B, "Earlier work."),
+            (H, "2. Methodology"),
+            (H, "2.1 Participants"),
+            (B, "Forty adults."),
         ]
     ],
 )
