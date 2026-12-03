@@ -160,7 +160,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-007 — Application shell and API key validation
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-017 — Add the Tauri crate, relocate the Rust folders, and make CI run on Windows
 
@@ -188,7 +188,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-020 — Build the Settings screen and the validate command
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-019
 - **Acceptance criteria:** AC-FR002-01

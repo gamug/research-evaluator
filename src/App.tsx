@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { cn } from './lib/utils';
+import Home from './pages/Home';
+import Settings from './pages/Settings';
+
+type Page = 'home' | 'settings';
+
+const PAGES: { id: Page; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'settings', label: 'Settings' },
+];
+
+export default function App() {
+  const [page, setPage] = useState<Page>('home');
+  return (
+    <>
+      <nav className="flex gap-2 border-b border-border p-2">
+        {PAGES.map(({ id, label }) => (
+          <button
+            key={id}
+            aria-current={page === id ? 'page' : undefined}
+            className={cn('rounded px-3 py-1 text-sm', page === id && 'bg-primary text-white')}
+            onClick={() => setPage(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {page === 'home' ? <Home /> : <Settings />}
+    </>
+  );
+}

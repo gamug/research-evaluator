@@ -129,3 +129,15 @@ async fn deepseek_reports_a_key_with_invalid_characters() {
     }
     assert!(server.received_requests().await.unwrap().is_empty());
 }
+
+/// Calls the real DeepSeek endpoint with an obviously fake key. It needs the network but no real
+/// key, so it is skipped by default: run it with `cargo test -- --ignored`.
+#[tokio::test]
+#[ignore = "calls the real DeepSeek API"]
+async fn deepseek_real_endpoint_rejects_a_fake_key() {
+    let provider = DeepSeekProvider::new(research_evaluator_lib::llm::DEEPSEEK_BASE_URL.to_owned());
+    assert_eq!(
+        provider.validate_key("sk-this-is-a-fake-key-0000").await,
+        Err(LlmError::Unauthorized)
+    );
+}
