@@ -254,3 +254,24 @@ fn the_event_name_and_the_payload_are_what_the_frontend_listens_for() {
         serde_json::json!({"step": "literature", "status": "running"})
     );
 }
+
+#[tokio::test]
+async fn the_report_carries_the_metrics_and_the_language() {
+    let token = CancelToken::default();
+    let provider = Fake::new(&token);
+    let doc = document(&ALL_SECTIONS);
+    let run = evaluate_document_observed(
+        &doc,
+        &provider,
+        ReportLanguage::Es,
+        Duration::ZERO,
+        &Observer::silent(),
+    )
+    .await;
+    let json = serde_json::to_value(run.report(&doc, ReportLanguage::Es)).unwrap();
+    assert_eq!(json["language"], "es");
+    assert_eq!(json["metrics"]["sections"], 6);
+    assert_eq!(json["metrics"]["approximate"], false);
+    assert_eq!(json["steps"][2]["step"], "literature");
+    assert_eq!(json["overall"], 4.0);
+}
