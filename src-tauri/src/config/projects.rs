@@ -247,3 +247,17 @@ pub fn get_revision(store: &Store, revision_id: i64) -> Result<serde_json::Value
     let payload = payload.ok_or_else(|| "The revision does not exist.".to_owned())?;
     serde_json::from_str(&payload).map_err(|_| "The stored revision could not be read.".to_owned())
 }
+
+/// Deletes one revision. The other revisions of the project stay, and the content of the deleted
+/// one can be evaluated again, because the duplicate check reads only stored revisions.
+pub fn delete_revision(store: &Store, revision_id: i64) -> Result<(), String> {
+    let changed = store
+        .with_connection(|connection| {
+            connection.execute("DELETE FROM revisions WHERE id = ?1", [revision_id])
+        })
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("The revision does not exist.".to_owned());
+    }
+    Ok(())
+}
