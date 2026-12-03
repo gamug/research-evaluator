@@ -531,7 +531,7 @@ Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK
 
 ### TASK-053 — Export panel with a folder choice and a generated name
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-025
 - **Depends on:** TASK-051, TASK-052
 - **Acceptance criteria:** AC-FR013-01

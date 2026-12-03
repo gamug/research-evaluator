@@ -25,6 +25,10 @@ vi.mock('../../src/services/evaluation', () => ({
   retrySteps: () => Promise.reject(new Error('not used')),
   exportReport: () => Promise.reject(new Error('not used')),
   cancelEvaluation: () => Promise.resolve(false),
+  FILE_EXISTS_MESSAGE: 'The file already exists.',
+  defaultReportFolder: () => Promise.resolve('C:\\Docs'),
+  suggestReportName: () => Promise.resolve('report.pdf'),
+  checkReportName: (n: string) => Promise.resolve(n),
 }));
 
 const consent = vi.hoisted(() => ({ accepted: true }));

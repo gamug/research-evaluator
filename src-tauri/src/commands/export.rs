@@ -12,7 +12,9 @@ use serde::Serialize;
 use tauri::{Listener, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 use super::evaluation::EvaluationSession;
-use super::report_name::{resolve_destination, suggest_report_name as suggest_in};
+use super::report_name::{
+    normalize_report_name, resolve_destination, suggest_report_name as suggest_in,
+};
 use crate::skill::run::RunReport;
 
 /// The label of the hidden window that shows the report.
@@ -128,6 +130,13 @@ pub fn default_report_folder(app: tauri::AppHandle) -> Result<String, String> {
         .or_else(|_| paths.home_dir())
         .map(|folder| folder.to_string_lossy().into_owned())
         .map_err(|_| "No default folder is available; choose one.".to_owned())
+}
+
+/// The name as it will be saved (with `.pdf` added when missing), or why it is refused. The
+/// interface asks while the user types, so the rules live only in the backend.
+#[tauri::command]
+pub fn check_report_name(name: String) -> Result<String, String> {
+    normalize_report_name(&name)
 }
 
 /// A report name for today that is not yet used in `folder`: `report_YYYY_MM_DD.pdf`, then

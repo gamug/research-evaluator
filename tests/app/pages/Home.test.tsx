@@ -32,6 +32,14 @@ vi.mock('../../../src/services/evaluation', () => ({
     return mocks.exportReport(f, n, o);
   },
   cancelEvaluation: () => Promise.resolve(true),
+  FILE_EXISTS_MESSAGE: 'The file already exists.',
+  defaultReportFolder: () => Promise.resolve('C:\\Docs'),
+  suggestReportName: () => Promise.resolve('report_2026_12_03.pdf'),
+  checkReportName: (n: string) => Promise.resolve(n.endsWith('.pdf') ? n : `${n}.pdf`),
+}));
+vi.mock('../../../src/services/dialogs', () => ({
+  pickDocument: () => Promise.resolve(null),
+  pickFolder: () => Promise.resolve(null),
 }));
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({ onDragDropEvent: () => Promise.resolve(() => {}) }),
@@ -163,15 +171,14 @@ test('an_error_from_the_start_returns_to_the_uploader_with_the_reason', async ()
   expect(screen.getByRole('region', { name: 'Choose a file' })).toBeTruthy();
 });
 
-test('the_report_is_exported_to_the_typed_path_and_a_failure_is_shown', async () => {
+test('the_report_is_exported_with_the_suggested_name_and_a_failure_is_shown', async () => {
   render(<Home />);
   await chooseFile();
   await screen.findByText('Evaluation results', {}, { timeout: 3000 });
-  fireEvent.change(screen.getByLabelText('Save the report as a PDF at'), {
-    target: { value: 'C:/out/report.pdf' },
-  });
+  await screen.findByText(/Will be saved as: C:\\Docs\\report_2026_12_03.pdf/);
   fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
-  expect(await screen.findByText(/was saved to C:\/out\/report.pdf/)).toBeTruthy();
+  expect(await screen.findByText(/was saved to C:\\Docs\\report_2026_12_03.pdf/)).toBeTruthy();
+  expect(mocks.calls).toContain('export C:\\Docs|report_2026_12_03.pdf|false');
 
   mocks.exportReport = () => Promise.reject(new Error('The folder C:/out does not exist.'));
   fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
