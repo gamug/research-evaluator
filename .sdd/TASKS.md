@@ -504,7 +504,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-025 — File dialogs and report file names
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK-052, which needs no new dependency; TASK-051 and TASK-053 wait for the dialog plugin to be approved.
 
@@ -539,7 +539,7 @@ Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK
 
 ## WI-026 — Project storage and store API
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
@@ -562,7 +562,7 @@ Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-027 — Content fingerprint and duplicate refusal
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-021. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
@@ -585,7 +585,7 @@ Parent: FR-021. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-028 — Save revisions from the evaluation flow
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-020. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
