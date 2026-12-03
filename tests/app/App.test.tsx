@@ -8,11 +8,23 @@ vi.mock('../../src/services/settings', () => ({
   checkStoredApiKey: () => Promise.resolve(),
 }));
 
-afterEach(cleanup);
+const consent = vi.hoisted(() => ({ accepted: true }));
 
-test('app_opens_the_settings_page_from_the_navigation', () => {
+vi.mock('../../src/services/consent', () => ({
+  consentAccepted: () => Promise.resolve(consent.accepted),
+  acceptConsent: () => Promise.resolve(),
+}));
+
+afterEach(() => {
+  cleanup();
+  consent.accepted = true;
+});
+
+test('app_opens_the_settings_page_from_the_navigation', async () => {
   render(<App />);
-  expect(screen.getByRole('heading', { name: 'Research Evaluation Assistant' })).toBeTruthy();
+  expect(
+    await screen.findByRole('heading', { name: 'Research Evaluation Assistant' }),
+  ).toBeTruthy();
   expect(screen.queryByLabelText('DeepSeek API key')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(screen.getByLabelText('DeepSeek API key')).toBeTruthy();
@@ -26,4 +38,15 @@ test('app_marks_the_current_page_in_the_navigation', () => {
     'page',
   );
   expect(screen.getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
+});
+
+test('app_blocks_the_home_page_until_consent_is_accepted', async () => {
+  consent.accepted = false;
+  render(<App />);
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Research Evaluation Assistant' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'I understand and accept' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Research Evaluation Assistant' }),
+  ).toBeTruthy();
 });

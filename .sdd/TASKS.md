@@ -216,7 +216,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-009 — SQLite settings and first-run consent
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-023 — Add the SQLite settings store
 
@@ -228,7 +228,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-024 — Add the consent gate
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-009
 - **Depends on:** TASK-023
 - **Acceptance criteria:** AC-FR017-01
