@@ -112,6 +112,15 @@ impl Store {
         Ok(connection.query_row("SELECT COUNT(*) FROM evaluations", [], |row| row.get(0))?)
     }
 
+    /// Runs `work` on the connection. For the modules that own a table, such as `config::projects`.
+    pub(super) fn with_connection<T>(
+        &self,
+        work: impl FnOnce(&mut Connection) -> Result<T, rusqlite::Error>,
+    ) -> Result<T, StoreError> {
+        let mut connection = self.lock();
+        Ok(work(&mut connection)?)
+    }
+
     /// Whether the connection enforces foreign keys. A diagnostic for tests.
     #[doc(hidden)]
     pub fn foreign_keys_enabled(&self) -> Result<bool, StoreError> {

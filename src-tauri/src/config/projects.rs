@@ -1,0 +1,149 @@
+//! Projects: named groups of revisions of one document (FR-019, adr-016). Projects always live
+//! in SQLite, independent of the `persist_evaluations` setting.
+
+use rusqlite::{params, OptionalExtension};
+use serde::Serialize;
+
+use super::store::Store;
+
+/// The longest project name, in characters.
+pub const MAX_NAME_CHARS: usize = 120;
+
+/// A project as the project manager lists it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProjectSummary {
+    pub id: i64,
+    pub name: String,
+    pub created_at: String,
+    pub revision_count: i64,
+    /// The date of the newest revision, `None` for a project without revisions.
+    pub last_revision_at: Option<String>,
+    /// The overall score of the newest revision, `None` when there is none or it has no score.
+    pub latest_overall: Option<f64>,
+}
+
+/// Trims a project name and checks it. The error is a sentence for the user.
+pub fn normalize_project_name(name: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Enter a project name.".to_owned());
+    }
+    if name.chars().count() > MAX_NAME_CHARS {
+        return Err(format!(
+            "A project name can have at most {MAX_NAME_CHARS} characters."
+        ));
+    }
+    Ok(name.to_owned())
+}
+
+fn name_taken(name: &str) -> String {
+    format!("A project named \"{name}\" already exists.")
+}
+
+/// Whether another project (not `except`) already has this name. The store lock is held by the
+/// caller, so the check and the write that follows cannot be separated by another writer.
+fn name_in_use(
+    connection: &rusqlite::Connection,
+    name: &str,
+    except: Option<i64>,
+) -> Result<bool, rusqlite::Error> {
+    let found: Option<i64> = connection
+        .query_row(
+            "SELECT id FROM projects WHERE name = ?1 AND id IS NOT ?2",
+            params![name, except],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(found.is_some())
+}
+
+/// Creates a project and returns its id.
+pub fn create_project(store: &Store, name: &str) -> Result<i64, String> {
+    let name = normalize_project_name(name)?;
+    store
+        .with_connection(|connection| {
+            if name_in_use(connection, &name, None)? {
+                return Ok(Err(name_taken(&name)));
+            }
+            connection.execute("INSERT INTO projects (name) VALUES (?1)", [&name])?;
+            Ok(Ok(connection.last_insert_rowid()))
+        })
+        .map_err(|error| error.to_string())?
+}
+
+/// The projects, newest first.
+pub fn list_projects(store: &Store) -> Result<Vec<ProjectSummary>, String> {
+    store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT p.id, p.name, p.created_at,
+                        (SELECT COUNT(*) FROM revisions r WHERE r.project_id = p.id),
+                        (SELECT r.created_at FROM revisions r WHERE r.project_id = p.id
+                           ORDER BY r.created_at DESC, r.id DESC LIMIT 1),
+                        (SELECT r.overall FROM revisions r WHERE r.project_id = p.id
+                           ORDER BY r.created_at DESC, r.id DESC LIMIT 1)
+                 FROM projects p ORDER BY p.created_at DESC, p.id DESC",
+            )?;
+            let rows = statement
+                .query_map([], |row| {
+                    Ok(ProjectSummary {
+                        id: row.get(0)?,
+                        name: row.get(1)?,
+                        created_at: row.get(2)?,
+                        revision_count: row.get(3)?,
+                        last_revision_at: row.get(4)?,
+                        latest_overall: row.get(5)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// Renames a project. Its revisions stay with it.
+pub fn rename_project(store: &Store, id: i64, name: &str) -> Result<(), String> {
+    let name = normalize_project_name(name)?;
+    store
+        .with_connection(|connection| {
+            if name_in_use(connection, &name, Some(id))? {
+                return Ok(Err(name_taken(&name)));
+            }
+            let changed = connection.execute(
+                "UPDATE projects SET name = ?1 WHERE id = ?2",
+                params![name, id],
+            )?;
+            Ok(if changed == 0 {
+                Err("The project does not exist.".to_owned())
+            } else {
+                Ok(())
+            })
+        })
+        .map_err(|error| error.to_string())?
+}
+
+/// Deletes a project and, through the foreign key, all its revisions.
+pub fn delete_project(store: &Store, id: i64) -> Result<(), String> {
+    let changed = store
+        .with_connection(|connection| {
+            connection.execute("DELETE FROM projects WHERE id = ?1", [id])
+        })
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("The project does not exist.".to_owned());
+    }
+    Ok(())
+}
+
+/// The id of the project with this name, if any.
+pub fn find_project(store: &Store, name: &str) -> Result<Option<i64>, String> {
+    store
+        .with_connection(|connection| {
+            connection
+                .query_row("SELECT id FROM projects WHERE name = ?1", [name], |row| {
+                    row.get(0)
+                })
+                .optional()
+        })
+        .map_err(|error| error.to_string())
+}
