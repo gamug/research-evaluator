@@ -59,3 +59,13 @@ pub fn compare_revisions(store: State<'_, Store>, a: i64, b: i64) -> Result<Comp
 pub fn delete_revision(store: State<'_, Store>, revision_id: i64) -> Result<(), String> {
     projects::delete_revision(&store, revision_id)
 }
+
+/// Clones a project with all its revisions under a new name; returns the new project's id.
+#[tauri::command]
+pub fn clone_project(
+    store: State<'_, Store>,
+    source_id: i64,
+    new_name: String,
+) -> Result<i64, String> {
+    projects::clone_project(&store, source_id, &new_name)
+}
