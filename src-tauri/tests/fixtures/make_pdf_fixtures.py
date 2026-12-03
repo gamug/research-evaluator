@@ -172,3 +172,14 @@ write(
 (OUT / "not_a_pdf.pdf").write_bytes(b"This is plain text, not a PDF.\n")
 (OUT / "truncated.pdf").write_bytes(build([[(B, "Cut short.")]])[:120])
 print("wrote not_a_pdf.pdf, truncated.pdf")
+
+# A scanned paper has pages but no text layer, and an encrypted one names an /Encrypt dictionary
+# in its trailer.
+(OUT / "scanned.pdf").write_bytes(build([[(B, "")], [(B, "")]]))
+(OUT / "encrypted.pdf").write_bytes(
+    build([[(B, "Secret.")]]).replace(b"/Root 1 0 R", b"/Root 1 0 R /Encrypt 99 0 R")
+)
+print("wrote scanned.pdf, encrypted.pdf")
+
+# A readable paper that only talks about the /Encrypt entry must not look encrypted.
+write("mentions_encrypt.pdf", [[(14, "1. Introduction"), (11, "The /Encrypt entry marks a protected PDF.")]])
