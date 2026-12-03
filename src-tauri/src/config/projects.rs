@@ -195,3 +195,55 @@ pub fn find_duplicate(
         })
         .map_err(|error| error.to_string())
 }
+
+/// One point of a project's timeline: no stored report, only what a point shows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TimelinePoint {
+    pub revision_id: i64,
+    pub created_at: String,
+    pub label: Option<String>,
+    pub file_name: Option<String>,
+    pub overall: Option<f64>,
+}
+
+/// The revisions of a project, oldest first. The payload is not read.
+pub fn project_timeline(store: &Store, project_id: i64) -> Result<Vec<TimelinePoint>, String> {
+    store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT id, created_at, label, file_name, overall FROM revisions
+                 WHERE project_id = ?1 ORDER BY created_at ASC, id ASC",
+            )?;
+            let rows = statement
+                .query_map([project_id], |row| {
+                    Ok(TimelinePoint {
+                        revision_id: row.get(0)?,
+                        created_at: row.get(1)?,
+                        label: row.get(2)?,
+                        file_name: row.get(3)?,
+                        overall: row.get(4)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// The stored report of a revision, as the JSON the evaluation produced (without the verbatim
+/// quotes, which are never stored).
+pub fn get_revision(store: &Store, revision_id: i64) -> Result<serde_json::Value, String> {
+    let payload: Option<String> = store
+        .with_connection(|connection| {
+            connection
+                .query_row(
+                    "SELECT payload FROM revisions WHERE id = ?1",
+                    [revision_id],
+                    |row| row.get(0),
+                )
+                .optional()
+        })
+        .map_err(|error| error.to_string())?;
+    let payload = payload.ok_or_else(|| "The revision does not exist.".to_owned())?;
+    serde_json::from_str(&payload).map_err(|_| "The stored revision could not be read.".to_owned())
+}
