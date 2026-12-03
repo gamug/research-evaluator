@@ -553,7 +553,7 @@ Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-055 — Project store functions and commands
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-026
 - **Depends on:** TASK-054
 - **Acceptance criteria:** AC-FR019-01

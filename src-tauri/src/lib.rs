@@ -44,7 +44,11 @@ pub fn run() {
             commands::export::export_report,
             commands::export::default_report_folder,
             commands::export::check_report_name,
-            commands::export::suggest_report_name
+            commands::export::suggest_report_name,
+            commands::projects::create_project,
+            commands::projects::list_projects,
+            commands::projects::rename_project,
+            commands::projects::delete_project
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");
