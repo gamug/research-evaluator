@@ -13,9 +13,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 keyring = { version = "4.2.0", default-features = false, features = ["v1", "windows-native-keyring-store"] }
+quick-xml = "0.42.0"
 reqwest = "0.13.5"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 tauri = { version = "2", features = [] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 [dev-dependencies]
 serde_json = "1.0.154"
