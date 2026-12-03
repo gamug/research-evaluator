@@ -43,3 +43,22 @@ fn placeholder_folders_moved_under_src() {
         );
     }
 }
+
+#[test]
+fn tauri_config_restricts_the_content_security_policy() {
+    let config = config();
+    let csp = config["app"]["security"]["csp"]
+        .as_str()
+        .expect("app.security.csp must be a restrictive policy, not null");
+    assert!(csp.contains("default-src 'self'"));
+    assert!(!csp.contains("unsafe-eval"));
+}
+
+#[test]
+fn frontend_placeholder_page_exists() {
+    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/index.html");
+    assert!(
+        page.is_file(),
+        "assets/index.html must exist until TASK-018"
+    );
+}
