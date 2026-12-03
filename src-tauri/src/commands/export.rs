@@ -12,6 +12,7 @@ use serde::Serialize;
 use tauri::{Listener, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
 use super::evaluation::EvaluationSession;
+use super::report_name::{resolve_destination, suggest_report_name as suggest_in};
 use crate::skill::run::RunReport;
 
 /// The label of the hidden window that shows the report.
@@ -98,19 +99,42 @@ pub fn get_report_data(session: State<'_, EvaluationSession>) -> Result<ReportDa
     report_data_with(&session)
 }
 
-/// Saves the report of the current evaluation as a PDF at `path`.
+/// Saves the report of the current evaluation as a PDF named `file_name` in `folder`. The name
+/// gets `.pdf` when it lacks it. An existing file is replaced only when `overwrite` is true;
+/// otherwise the answer is `The file already exists.` and nothing is written.
 #[tauri::command]
 pub async fn export_report(
     app: tauri::AppHandle,
     session: State<'_, EvaluationSession>,
-    path: String,
+    folder: String,
+    file_name: String,
+    overwrite: bool,
 ) -> Result<(), String> {
-    // Fail before any window is opened when there is nothing to export.
+    // Fail before any window is opened when there is nothing to export or the name is refused.
     report_data_with(&session)?;
-    let destination = PathBuf::from(path);
+    let destination = resolve_destination(Path::new(&folder), &file_name, overwrite)?;
     tauri::async_runtime::spawn_blocking(move || print_report(&app, &destination))
         .await
         .map_err(|_| "The export was interrupted.".to_owned())?
+}
+
+/// The folder a report is offered in: the user's Documents folder, or the home folder when the
+/// system has none.
+#[tauri::command]
+pub fn default_report_folder(app: tauri::AppHandle) -> Result<String, String> {
+    let paths = app.path();
+    paths
+        .document_dir()
+        .or_else(|_| paths.home_dir())
+        .map(|folder| folder.to_string_lossy().into_owned())
+        .map_err(|_| "No default folder is available; choose one.".to_owned())
+}
+
+/// A report name for today that is not yet used in `folder`: `report_YYYY_MM_DD.pdf`, then
+/// `_2`, `_3`. The date is the user's local date, sent by the interface.
+#[tauri::command]
+pub fn suggest_report_name(folder: String, year: i32, month: u32, day: u32) -> String {
+    suggest_in(Path::new(&folder), year, month, day)
 }
 
 fn print_report(app: &tauri::AppHandle, destination: &Path) -> Result<(), String> {

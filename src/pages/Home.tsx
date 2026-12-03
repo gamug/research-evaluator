@@ -173,7 +173,10 @@ function ExportReport() {
     setBusy(true);
     setStatus(null);
     try {
-      await exportReport(path.trim());
+      const typed = path.trim();
+      const cut = Math.max(typed.lastIndexOf('\\'), typed.lastIndexOf('/'));
+      // Until the folder and name are separate fields (TASK-053), split the typed path.
+      await exportReport(typed.slice(0, cut + 1) || '.', typed.slice(cut + 1), true);
       setStatus({ ok: true, text: `The report was saved to ${path.trim()}.` });
     } catch (reason) {
       setStatus({ ok: false, text: messageOf(reason, 'The report could not be exported.') });

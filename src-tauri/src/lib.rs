@@ -40,7 +40,9 @@ pub fn run() {
             commands::evaluation::get_persist_evaluations,
             commands::evaluation::set_persist_evaluations,
             commands::export::get_report_data,
-            commands::export::export_report
+            commands::export::export_report,
+            commands::export::default_report_folder,
+            commands::export::suggest_report_name
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   estimate: (() => Promise.resolve({})) as (p: string) => Promise<unknown>,
   start: (() => Promise.resolve({})) as (p: string, c: boolean) => Promise<unknown>,
   retry: (() => Promise.resolve({})) as (s: string[]) => Promise<unknown>,
-  exportReport: (() => Promise.resolve()) as (p: string) => Promise<void>,
+  exportReport: (() => Promise.resolve()) as (f: string, n: string, o: boolean) => Promise<void>,
 }));
 
 vi.mock('../../../src/services/evaluation', () => ({
@@ -27,9 +27,9 @@ vi.mock('../../../src/services/evaluation', () => ({
     mocks.calls.push(`retry ${s.join(',')}`);
     return mocks.retry(s);
   },
-  exportReport: (p: string) => {
-    mocks.calls.push(`export ${p}`);
-    return mocks.exportReport(p);
+  exportReport: (f: string, n: string, o: boolean) => {
+    mocks.calls.push(`export ${f}|${n}|${String(o)}`);
+    return mocks.exportReport(f, n, o);
   },
   cancelEvaluation: () => Promise.resolve(true),
 }));
