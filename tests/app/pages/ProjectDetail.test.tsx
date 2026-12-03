@@ -5,6 +5,7 @@ import ProjectDetail from '../../../src/pages/ProjectDetail';
 const state = vi.hoisted(() => ({
   points: [] as unknown[],
   fail: false,
+  requested: [] as number[],
 }));
 
 vi.mock('../../../src/services/projects', () => ({
@@ -22,10 +23,32 @@ vi.mock('../../../src/services/projects', () => ({
           },
         ]),
   projectTimeline: () => Promise.resolve(state.points),
+  getRevision: (id: number) => {
+    state.requested.push(id);
+    return Promise.resolve({
+      overall: 3.25,
+      steps: [],
+      metrics: {
+        pages: 1,
+        sections: 6,
+        words: 10,
+        paragraphs: 1,
+        tables: 0,
+        figures: 0,
+        citations: 0,
+        references: 0,
+        avg_paragraph_words: 10,
+        headings: 6,
+        approximate: false,
+      },
+      language: 'en',
+    });
+  },
 }));
 
 beforeEach(() => {
   state.fail = false;
+  state.requested = [];
   state.points = [
     {
       revision_id: 1,
@@ -82,4 +105,26 @@ test('a_load_failure_is_shown', async () => {
 test('an_unknown_project_is_reported', async () => {
   render(<ProjectDetail projectId={99} onBack={() => {}} onNewRevision={() => {}} />);
   expect(await screen.findByText('This project does not exist.')).toBeTruthy();
+});
+
+test('selecting_a_point_shows_its_evaluation', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^first draft,/ }));
+  expect(await screen.findByText('Evaluation results')).toBeTruthy();
+  expect(state.requested).toEqual([1]);
+  // Choosing it again clears the evaluation.
+  fireEvent.click(screen.getByRole('button', { name: /^first draft,/ }));
+  expect(screen.queryByText('Evaluation results')).toBeNull();
+});
+
+test('selecting_two_points_enables_compare', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  const compare = await screen.findByRole('button', { name: 'Compare' });
+  expect((compare as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^first draft,/ }));
+  expect((compare as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /^Revision #2,/ }));
+  expect((compare as HTMLButtonElement).disabled).toBe(false);
+  // Two chosen revisions show no single evaluation.
+  expect(screen.queryByText('Evaluation results')).toBeNull();
 });

@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
+import Results from './Results';
+import Timeline from '../components/Timeline';
+import type { EvaluationPayload } from '../types/evaluation';
 import {
+  getRevision,
   listProjects,
   projectTimeline,
   type ProjectSummary,
@@ -21,6 +25,30 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [project, setProject] = useState<ProjectSummary | null | undefined>(undefined);
   const [points, setPoints] = useState<TimelinePoint[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [shown, setShown] = useState<EvaluationPayload | null>(null);
+  const [comparing, setComparing] = useState<[number, number] | null>(null);
+
+  // One chosen revision shows its evaluation; a third choice drops the oldest choice.
+  const toggle = (id: number) => {
+    setComparing(null);
+    setSelected((now) => (now.includes(id) ? now.filter((n) => n !== id) : [...now, id].slice(-2)));
+  };
+
+  useEffect(() => {
+    setShown(null);
+    const [only, other] = selected;
+    if (only === undefined || other !== undefined) return;
+    let active = true;
+    getRevision(only)
+      .then((report) => active && setShown(report))
+      .catch(
+        (reason) => active && setError(messageOf(reason, 'The revision could not be loaded.')),
+      );
+    return () => {
+      active = false;
+    };
+  }, [selected]);
 
   useEffect(() => {
     let active = true;
@@ -62,25 +90,45 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
           {points.length === 0 ? (
             <p className="text-sm">No revisions yet.</p>
           ) : (
-            <ol aria-label="Revisions" className="flex flex-col gap-2">
-              {points.map((point) => (
-                <li
-                  key={point.revision_id}
-                  className="flex items-center gap-3 rounded border border-border p-3 text-sm"
-                >
-                  <span className="flex-1 font-medium">
-                    {point.label?.trim() || `Revision #${point.revision_id}`}
-                  </span>
-                  <span className="text-muted-foreground">
-                    {point.created_at.slice(0, 10)}
-                    {point.file_name && ` · ${point.file_name}`}
-                  </span>
-                  <span>
-                    {point.overall === null ? 'no score' : `${point.overall.toFixed(1)} / 5`}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <>
+              <Timeline points={points} selected={selected} onToggle={toggle} />
+              <p className="text-sm text-muted-foreground">
+                Choose a revision to see its evaluation, or two to compare them.
+              </p>
+              <button
+                type="button"
+                disabled={selected.length !== 2}
+                onClick={() => selected.length === 2 && setComparing([selected[0]!, selected[1]!])}
+                className="self-start rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-50"
+              >
+                Compare
+              </button>
+              {comparing && (
+                <p role="status" className="text-sm">
+                  Comparing revisions #{comparing[0]} and #{comparing[1]}.
+                </p>
+              )}
+              {shown && <Results payload={shown} embedded />}
+              <ol aria-label="Revisions" className="flex flex-col gap-2">
+                {points.map((point) => (
+                  <li
+                    key={point.revision_id}
+                    className="flex items-center gap-3 rounded border border-border p-3 text-sm"
+                  >
+                    <span className="flex-1 font-medium">
+                      {point.label?.trim() || `Revision #${point.revision_id}`}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {point.created_at.slice(0, 10)}
+                      {point.file_name && ` · ${point.file_name}`}
+                    </span>
+                    <span>
+                      {point.overall === null ? 'no score' : `${point.overall.toFixed(1)} / 5`}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </>
           )}
         </>
       )}

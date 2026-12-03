@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { EvaluationPayload } from '../types/evaluation';
 
 export type ProjectSummary = {
   id: number;
@@ -62,5 +63,14 @@ export async function projectTimeline(projectId: number): Promise<TimelinePoint[
     return await invoke<TimelinePoint[]>('project_timeline', { projectId });
   } catch (reason) {
     throw reasonOf(reason, 'The revisions could not be loaded.');
+  }
+}
+
+/** The stored report of one revision, in the shape of an evaluation result. */
+export async function getRevision(revisionId: number): Promise<EvaluationPayload> {
+  try {
+    return await invoke<EvaluationPayload>('get_revision', { revisionId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The revision could not be loaded.');
   }
 }

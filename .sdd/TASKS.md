@@ -631,7 +631,7 @@ Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-030 — Revision history timeline
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-022. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
@@ -645,7 +645,7 @@ Parent: FR-022. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-063 — Timeline component
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-030
 - **Depends on:** TASK-062, TASK-061
 - **Acceptance criteria:** AC-FR022-01
