@@ -6,8 +6,10 @@ use std::sync::Mutex;
 
 use rusqlite::{params, Connection, OptionalExtension};
 
-/// The only migration so far; it creates the `settings` table.
-const MIGRATION_001: &str = include_str!("../../migrations/001_settings.sql");
+/// The migrations in order, each with its version. The database remembers the last applied
+/// version in `PRAGMA user_version`. A new migration is a new file and a new entry; an applied
+/// one is never edited.
+const MIGRATIONS: &[(i32, &str)] = &[(1, include_str!("../../migrations/001_settings.sql"))];
 
 /// Why a store operation failed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,8 +38,18 @@ impl Store {
     /// Opens the database at `path`, creating the file and the `settings` table if needed. The
     /// parent folder must exist.
     pub fn open(path: &Path) -> Result<Self, StoreError> {
-        let connection = Connection::open(path)?;
-        connection.execute_batch(MIGRATION_001)?;
+        Self::open_with_migrations(path, MIGRATIONS)
+    }
+
+    /// Like [`Store::open`] with an explicit migration list, so tests can exercise upgrades.
+    /// Not part of the application API.
+    #[doc(hidden)]
+    pub fn open_with_migrations(
+        path: &Path,
+        migrations: &[(i32, &str)],
+    ) -> Result<Self, StoreError> {
+        let mut connection = Connection::open(path)?;
+        migrate(&mut connection, migrations)?;
         Ok(Self {
             connection: Mutex::new(connection),
         })
@@ -62,7 +74,8 @@ impl Store {
         Ok(())
     }
 
-    /// The names of the user tables, for diagnostics and tests.
+    /// The names of the user tables. A diagnostic for tests, not part of the application API.
+    #[doc(hidden)]
     pub fn table_names(&self) -> Result<Vec<String>, StoreError> {
         let connection = self.lock();
         let mut statement = connection.prepare(
@@ -76,7 +89,8 @@ impl Store {
     }
 
     /// Every schema statement and every setting as one text, so tests can prove that a secret is
-    /// nowhere in the database.
+    /// nowhere in the database. Not part of the application API.
+    #[doc(hidden)]
     pub fn dump_text(&self) -> Result<String, StoreError> {
         let connection = self.lock();
         let mut text = String::new();
@@ -101,4 +115,27 @@ impl Store {
             .lock()
             .expect("the settings lock is not poisoned")
     }
+}
+
+/// Applies the migrations newer than the database, each in its own transaction, and records the
+/// new version. A database from a newer version of the application is refused.
+fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<(), StoreError> {
+    let current: i32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let latest = migrations
+        .iter()
+        .map(|(version, _)| *version)
+        .max()
+        .unwrap_or(0);
+    if current > latest {
+        return Err(StoreError(format!(
+            "the database is from a newer version of the application (schema {current}, this version knows {latest})"
+        )));
+    }
+    for (version, sql) in migrations.iter().filter(|(version, _)| *version > current) {
+        let transaction = connection.transaction()?;
+        transaction.execute_batch(sql)?;
+        transaction.pragma_update(None, "user_version", version)?;
+        transaction.commit()?;
+    }
+    Ok(())
 }

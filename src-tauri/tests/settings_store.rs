@@ -95,3 +95,83 @@ async fn settings_database_contains_no_api_key() {
     let needle = b"sk-database-leak-check";
     assert!(!bytes.windows(needle.len()).any(|window| window == needle));
 }
+
+fn user_version(path: &std::path::Path) -> i32 {
+    let connection = rusqlite::Connection::open(path).unwrap();
+    connection
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_fresh_database_is_at_the_latest_migration_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.db");
+    Store::open(&path).unwrap();
+    assert_eq!(user_version(&path), 1);
+}
+
+const CREATE: &str = "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);";
+
+#[test]
+fn a_migration_that_already_ran_is_not_run_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.db");
+    // `CREATE TABLE` without IF NOT EXISTS fails if it is run a second time.
+    let migrations = [(1, CREATE)];
+    Store::open_with_migrations(&path, &migrations).unwrap();
+    Store::open_with_migrations(&path, &migrations).unwrap();
+    assert_eq!(user_version(&path), 1);
+}
+
+#[test]
+fn only_the_newer_migrations_are_applied_on_upgrade() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.db");
+    Store::open_with_migrations(&path, &[(1, CREATE)]).unwrap();
+    let upgraded = Store::open_with_migrations(
+        &path,
+        &[
+            (1, CREATE),
+            (2, "CREATE TABLE history (id INTEGER PRIMARY KEY);"),
+        ],
+    )
+    .unwrap();
+    assert_eq!(user_version(&path), 2);
+    assert_eq!(
+        upgraded.table_names().unwrap(),
+        vec!["history".to_owned(), "settings".to_owned()]
+    );
+}
+
+#[test]
+fn a_failing_migration_is_rolled_back_and_reported() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.db");
+    Store::open_with_migrations(&path, &[(1, CREATE)]).unwrap();
+    let result = Store::open_with_migrations(
+        &path,
+        &[
+            (1, CREATE),
+            (2, "CREATE TABLE half_done (id INTEGER); THIS IS NOT SQL;"),
+        ],
+    );
+    assert!(result.is_err());
+    assert_eq!(user_version(&path), 1);
+    let store = Store::open_with_migrations(&path, &[(1, CREATE)]).unwrap();
+    assert_eq!(store.table_names().unwrap(), vec!["settings".to_owned()]);
+}
+
+#[test]
+fn a_database_from_a_newer_version_of_the_app_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.db");
+    {
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection.pragma_update(None, "user_version", 99).unwrap();
+    }
+    let error = Store::open(&path)
+        .err()
+        .expect("a newer database is refused");
+    assert!(error.to_string().contains("newer"), "got {error}");
+}
