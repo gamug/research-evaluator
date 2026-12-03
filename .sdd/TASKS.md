@@ -489,3 +489,16 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Depends on:** TASK-048
 - **Acceptance criteria:** AC-FR018-01
 - **Action:** Files: modify `.github/workflows/validators.yml`: a `bundle` job on `windows-latest` that runs `scripts/build-installer.sh` when a tag `vX.Y.Z` is pushed and uploads the installer as a workflow artifact; it is not part of the pull request gate order. Release procedure (also written in `docs/DEVELOPMENT.md` under Releases): set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` in one pull request, merge it into `master`, then push the tag `vX.Y.Z` on `master`; the installer is the artifact of the `bundle` run. Test: `tests/app/release/versions.test.ts` named `versions_agree_across_manifests` fails when the three versions differ; it runs in the normal test gate. Verify: a test tag produces the artifact.
+
+## WI-024 — Evaluation flow on the Home screen
+
+- [x] **Done** (checked only when every task below is checked)
+
+### TASK-050 — Wire the evaluation flow into Home
+
+- [x] **Done**
+- **Work Item:** WI-024
+- **Depends on:** WI-019 (complete), WI-020 (complete), WI-017 (complete), WI-018 (complete), WI-016 (complete)
+- **Acceptance criteria:** AC-FR004-01, AC-FR012-01, AC-FR013-01
+- **Action:** Added after the product owner saw that the Home screen had no file uploader: the components existed but no screen used them. Files: modify `src/pages/Home.tsx`, `src/pages/Results.tsx`, `src/services/evaluation.ts`. Home shows the file uploader, then estimates the cost, asks for confirmation above the cap, shows progress with a cancel button, shows the results with a PDF export, and offers to retry only the failed steps. Tests: `home_shows_the_file_uploader`, `a_file_below_the_cap_is_evaluated_directly_and_the_results_are_shown`, `a_file_above_the_cap_asks_first_and_declining_starts_nothing`, `a_failed_step_offers_a_retry_of_only_that_step`, `the_report_is_exported_to_the_typed_path_and_a_failure_is_shown`.
+
