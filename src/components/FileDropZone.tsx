@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
+import { pickDocument } from '../services/dialogs';
 import { inspectFile, type FileKind } from '../services/evaluation';
 
 /**
@@ -62,6 +63,18 @@ export default function FileDropZone({
     // `check` only uses refs and stable setters.
   }, []);
 
+  async function browse() {
+    setError(null);
+    let picked: string | null;
+    try {
+      picked = await pickDocument();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The file picker could not be opened.');
+      return;
+    }
+    if (picked) void check(picked);
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     if (path.trim()) void check(path.trim());
@@ -72,7 +85,17 @@ export default function FileDropZone({
       aria-label="Choose a file"
       className={`rounded-lg border-2 border-dashed p-6 ${over ? 'border-blue-500' : 'border-gray-300'}`}
     >
-      <p className="mb-3 text-sm">Drop a PDF or Word (.docx) file here, or type its path.</p>
+      <p className="mb-3 text-sm">
+        Drop a PDF or Word (.docx) file here, browse for it, or type its path.
+      </p>
+      <button
+        type="button"
+        onClick={() => void browse()}
+        disabled={busy}
+        className="mb-3 rounded border px-3 py-1 text-sm"
+      >
+        Browse…
+      </button>
       <form onSubmit={submit} className="flex gap-2">
         <label className="sr-only" htmlFor="file-path">
           File path

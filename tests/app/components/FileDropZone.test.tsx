@@ -4,11 +4,15 @@ import FileDropZone from '../../../src/components/FileDropZone';
 
 const mocks = vi.hoisted(() => ({
   inspect: (() => Promise.resolve('pdf')) as (path: string) => Promise<string>,
+  pick: (() => Promise.resolve(null)) as () => Promise<string | null>,
   drop: null as null | ((event: { payload: { type: string; paths?: string[] } }) => void),
 }));
 
 vi.mock('../../../src/services/evaluation', () => ({
   inspectFile: (path: string) => mocks.inspect(path),
+}));
+vi.mock('../../../src/services/dialogs', () => ({
+  pickDocument: () => mocks.pick(),
 }));
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({
@@ -23,6 +27,7 @@ vi.mock('@tauri-apps/api/webview', () => ({
 
 beforeEach(() => {
   mocks.inspect = () => Promise.resolve('pdf');
+  mocks.pick = () => Promise.resolve(null);
   mocks.drop = null;
 });
 afterEach(cleanup);
@@ -75,4 +80,48 @@ test('a_typed_path_is_checked_too', async () => {
   fireEvent.change(screen.getByLabelText('File path'), { target: { value: 'C:/paper.docx' } });
   fireEvent.click(screen.getByRole('button', { name: 'Check file' }));
   await waitFor(() => expect(onFile).toHaveBeenCalledWith('C:/paper.docx', 'pdf'));
+});
+
+test('a_cancelled_picker_changes_nothing', async () => {
+  const inspect = vi.fn(() => Promise.resolve('pdf'));
+  mocks.inspect = inspect;
+  const onFile = vi.fn();
+  render(<FileDropZone onFile={onFile} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+  await waitFor(() =>
+    expect((screen.getByRole('button', { name: 'Browse…' }) as HTMLButtonElement).disabled).toBe(
+      false,
+    ),
+  );
+  expect(inspect).not.toHaveBeenCalled();
+  expect(onFile).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a_picked_file_goes_through_the_same_check_as_a_dropped_one', async () => {
+  mocks.pick = () => Promise.resolve('C:/docs/thesis.docx');
+  const inspect = vi.fn(() => Promise.resolve('docx'));
+  mocks.inspect = inspect;
+  const onFile = vi.fn();
+  render(<FileDropZone onFile={onFile} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+  await waitFor(() => expect(onFile).toHaveBeenCalledWith('C:/docs/thesis.docx', 'docx'));
+  expect(inspect).toHaveBeenCalledWith('C:/docs/thesis.docx');
+});
+
+test('a_picked_invalid_file_shows_its_reason', async () => {
+  mocks.pick = () => Promise.resolve('C:/scan.pdf');
+  mocks.inspect = () => Promise.reject(new Error('The file has no text to evaluate.'));
+  const onFile = vi.fn();
+  render(<FileDropZone onFile={onFile} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('no text to evaluate');
+  expect(onFile).not.toHaveBeenCalled();
+});
+
+test('a_picker_failure_is_shown', async () => {
+  mocks.pick = () => Promise.reject(new Error('The picker could not be opened.'));
+  render(<FileDropZone onFile={() => {}} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Browse…' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('picker could not be opened');
 });

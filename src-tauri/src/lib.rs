@@ -14,6 +14,7 @@ pub mod skill;
 /// Builds and runs the Tauri application.
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // The settings database lives in the per-user app data folder.
             let folder = app.path().app_data_dir()?;

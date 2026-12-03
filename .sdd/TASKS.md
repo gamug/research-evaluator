@@ -523,7 +523,7 @@ Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK
 
 ### TASK-051 — Choose the file with a native picker
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-025
 - **Depends on:** WI-024 (complete)
 - **Acceptance criteria:** AC-FR004-01
