@@ -37,6 +37,8 @@ pub fn run() {
             commands::evaluation::cancel_evaluation,
             commands::evaluation::get_report_language,
             commands::evaluation::set_report_language,
+            commands::evaluation::get_persist_evaluations,
+            commands::evaluation::set_persist_evaluations,
             commands::export::get_report_data,
             commands::export::export_report
         ])
