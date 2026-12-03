@@ -1,0 +1,191 @@
+//! The text of a revision as chunks, and the state of its index (FR-028, adr-017). The chunker
+//! (`parser::chunk`) decides where chunks start and end; this module only stores and reads them.
+
+use rusqlite::{params, OptionalExtension};
+use serde::Serialize;
+
+use super::store::Store;
+
+/// Separates the chunks of a section when its text is put back together.
+const CHUNK_SEPARATOR: &str = "\n\n";
+
+/// A chunk to store. The position is assigned by [`write_chunks`] from the order given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NewChunk<'a> {
+    pub section: &'a str,
+    pub text: &'a str,
+}
+
+/// A stored chunk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StoredChunk {
+    pub id: i64,
+    pub ordinal: i64,
+    pub section: String,
+    pub text: String,
+}
+
+/// Where the indexing of a revision stands. `None` means no row: the revision was saved before
+/// the text was kept, or indexing has not been queued.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IndexState {
+    None,
+    Pending,
+    Indexing,
+    Ready,
+    Failed,
+}
+
+impl IndexState {
+    fn as_str(self) -> Option<&'static str> {
+        match self {
+            IndexState::None => None,
+            IndexState::Pending => Some("pending"),
+            IndexState::Indexing => Some("indexing"),
+            IndexState::Ready => Some("ready"),
+            IndexState::Failed => Some("failed"),
+        }
+    }
+
+    fn parse(text: &str) -> Self {
+        match text {
+            "pending" => IndexState::Pending,
+            "indexing" => IndexState::Indexing,
+            "ready" => IndexState::Ready,
+            _ => IndexState::Failed,
+        }
+    }
+}
+
+/// The index row of a revision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct IndexRecord {
+    pub state: IndexState,
+    pub model: Option<String>,
+    pub error: Option<String>,
+}
+
+/// Replaces the chunks of a revision with `chunks`, in one transaction: either all of them are
+/// stored, in the order given, or the earlier chunks stay as they were.
+pub fn write_chunks(
+    store: &Store,
+    revision_id: i64,
+    chunks: &[NewChunk<'_>],
+) -> Result<(), String> {
+    store
+        .with_connection(|connection| {
+            let transaction = connection.transaction()?;
+            transaction.execute(
+                "DELETE FROM revision_chunks WHERE revision_id = ?1",
+                [revision_id],
+            )?;
+            for (ordinal, chunk) in chunks.iter().enumerate() {
+                transaction.execute(
+                    "INSERT INTO revision_chunks (revision_id, ordinal, section, text)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![revision_id, ordinal as i64, chunk.section, chunk.text],
+                )?;
+            }
+            transaction.commit()
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// The chunks of a revision in reading order. Empty when none are stored.
+pub fn read_chunks(store: &Store, revision_id: i64) -> Result<Vec<StoredChunk>, String> {
+    store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT id, ordinal, section, text FROM revision_chunks
+                 WHERE revision_id = ?1 ORDER BY ordinal",
+            )?;
+            let rows = statement.query_map([revision_id], |row| {
+                Ok(StoredChunk {
+                    id: row.get(0)?,
+                    ordinal: row.get(1)?,
+                    section: row.get(2)?,
+                    text: row.get(3)?,
+                })
+            })?;
+            rows.collect()
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// The text of one section: its chunks joined in order, or `None` when it has no chunk.
+pub fn section_text(
+    store: &Store,
+    revision_id: i64,
+    section: &str,
+) -> Result<Option<String>, String> {
+    let parts: Vec<String> = read_chunks(store, revision_id)?
+        .into_iter()
+        .filter(|chunk| chunk.section == section)
+        .map(|chunk| chunk.text)
+        .collect();
+    Ok((!parts.is_empty()).then(|| parts.join(CHUNK_SEPARATOR)))
+}
+
+/// Records the state of the index of a revision. `IndexState::None` removes the row.
+pub fn set_index_state(
+    store: &Store,
+    revision_id: i64,
+    state: IndexState,
+    model: Option<&str>,
+    error: Option<&str>,
+) -> Result<(), String> {
+    store
+        .with_connection(|connection| match state.as_str() {
+            None => connection
+                .execute(
+                    "DELETE FROM revision_index WHERE revision_id = ?1",
+                    [revision_id],
+                )
+                .map(|_| ()),
+            Some(text) => connection
+                .execute(
+                    "INSERT INTO revision_index (revision_id, state, model, error)
+                     VALUES (?1, ?2, ?3, ?4)
+                     ON CONFLICT (revision_id) DO UPDATE SET
+                       state = excluded.state, model = excluded.model, error = excluded.error,
+                       updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+                    params![revision_id, text, model, error],
+                )
+                .map(|_| ()),
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// The state of the index of a revision; `IndexState::None` when it has no row.
+pub fn index_state(store: &Store, revision_id: i64) -> Result<IndexRecord, String> {
+    let row = store
+        .with_connection(|connection| {
+            connection
+                .query_row(
+                    "SELECT state, model, error FROM revision_index WHERE revision_id = ?1",
+                    [revision_id],
+                    |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, Option<String>>(1)?,
+                            row.get::<_, Option<String>>(2)?,
+                        ))
+                    },
+                )
+                .optional()
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(match row {
+        Some((state, model, error)) => IndexRecord {
+            state: IndexState::parse(&state),
+            model,
+            error,
+        },
+        None => IndexRecord {
+            state: IndexState::None,
+            model: None,
+            error: None,
+        },
+    })
+}

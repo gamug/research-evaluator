@@ -732,7 +732,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-070 — Migration 004 and the chunk store
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-034
 - **Depends on:** WI-026
 - **Acceptance criteria:** AC-FR028-01
