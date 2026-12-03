@@ -11,7 +11,6 @@ use research_evaluator_lib::commands::evaluation::{
 use research_evaluator_lib::config::store::Store;
 use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 use research_evaluator_lib::parser::model::{Document, FileKind, Section, SectionKind};
-use research_evaluator_lib::skill::ReportLanguage;
 
 #[derive(Default)]
 struct Fake {
@@ -87,16 +86,9 @@ fn estimate_above_the_cap_requires_confirmation() {
 async fn declining_makes_no_llm_call() {
     let (_dir, store) = store();
     let (session, provider) = (EvaluationSession::default(), Fake::default());
-    let error = start_evaluation_with(
-        &store,
-        &session,
-        &provider,
-        big_document(),
-        ReportLanguage::En,
-        false,
-    )
-    .await
-    .unwrap_err();
+    let error = start_evaluation_with(&store, &session, &provider, big_document(), false)
+        .await
+        .unwrap_err();
     assert!(error.contains("Confirmation is required"), "{error}");
     assert_eq!(provider.calls(), 0);
     // Nothing was started, so there is nothing to retry either.
@@ -107,16 +99,9 @@ async fn declining_makes_no_llm_call() {
 async fn confirming_above_the_cap_runs_the_evaluation() {
     let (_dir, store) = store();
     let (session, provider) = (EvaluationSession::default(), Fake::default());
-    let report = start_evaluation_with(
-        &store,
-        &session,
-        &provider,
-        big_document(),
-        ReportLanguage::En,
-        true,
-    )
-    .await
-    .unwrap();
+    let report = start_evaluation_with(&store, &session, &provider, big_document(), true)
+        .await
+        .unwrap();
     assert_eq!(provider.calls(), 7);
     assert!(report.overall.is_some());
 }
@@ -131,16 +116,9 @@ async fn estimate_below_the_cap_starts_directly() {
             .unwrap()
             .needs_confirmation
     );
-    start_evaluation_with(
-        &store,
-        &session,
-        &provider,
-        small,
-        ReportLanguage::En,
-        false,
-    )
-    .await
-    .unwrap();
+    start_evaluation_with(&store, &session, &provider, small, false)
+        .await
+        .unwrap();
     assert_eq!(provider.calls(), 2);
 }
 
@@ -188,16 +166,9 @@ async fn estimate_and_start_refuse_without_consent() {
     assert!(estimate_evaluation_with(&store, &document(10))
         .unwrap_err()
         .contains("Consent is required"));
-    let error = start_evaluation_with(
-        &store,
-        &session,
-        &provider,
-        document(10),
-        ReportLanguage::En,
-        true,
-    )
-    .await
-    .unwrap_err();
+    let error = start_evaluation_with(&store, &session, &provider, document(10), true)
+        .await
+        .unwrap_err();
     assert!(error.contains("Consent is required"), "{error}");
     assert_eq!(provider.calls(), 0);
 }
@@ -207,16 +178,9 @@ async fn a_second_start_while_one_runs_is_refused() {
     let (_dir, store) = store();
     let (session, provider) = (EvaluationSession::default(), Fake::default());
     assert!(session.try_lock_for_run());
-    let error = start_evaluation_with(
-        &store,
-        &session,
-        &provider,
-        document(100),
-        ReportLanguage::En,
-        false,
-    )
-    .await
-    .unwrap_err();
+    let error = start_evaluation_with(&store, &session, &provider, document(100), false)
+        .await
+        .unwrap_err();
     assert!(error.contains("already running"), "{error}");
     assert_eq!(provider.calls(), 0);
 }

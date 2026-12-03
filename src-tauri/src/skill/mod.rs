@@ -43,6 +43,14 @@ impl ReportLanguage {
         }
     }
 
+    /// The language's name, as the sentence that is added to every system prompt writes it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::En => "English",
+            Self::Es => "Spanish",
+        }
+    }
+
     /// The code the prompts and the contract use.
     pub fn code(self) -> &'static str {
         match self {

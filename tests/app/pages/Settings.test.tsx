@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Settings from '../../../src/pages/Settings';
 
@@ -11,6 +11,9 @@ const service = vi.hoisted(() => ({
   cap: 0.5,
   savedCaps: [] as number[],
   saveCap: (() => Promise.resolve()) as () => Promise<void>,
+  language: 'en' as 'en' | 'es',
+  savedLanguages: [] as string[],
+  saveLanguage: (() => Promise.resolve()) as () => Promise<void>,
 }));
 
 vi.mock('../../../src/services/settings', () => ({
@@ -21,6 +24,11 @@ vi.mock('../../../src/services/settings', () => ({
   hasApiKey: () => service.hasKey(),
   checkStoredApiKey: () => service.checkStored(),
   getCostCap: () => Promise.resolve(service.cap),
+  getReportLanguage: () => Promise.resolve(service.language),
+  setReportLanguage: (value: string) => {
+    service.savedLanguages.push(value);
+    return service.saveLanguage();
+  },
   setCostCap: (value: number) => {
     service.savedCaps.push(value);
     return service.saveCap();
@@ -35,6 +43,9 @@ beforeEach(() => {
   service.cap = 0.5;
   service.savedCaps.length = 0;
   service.saveCap = () => Promise.resolve();
+  service.language = 'en';
+  service.savedLanguages.length = 0;
+  service.saveLanguage = () => Promise.resolve();
 });
 afterEach(cleanup);
 
@@ -151,4 +162,23 @@ test('settings_shows_why_a_cost_cap_was_not_saved', async () => {
   await screen.findByDisplayValue('0.5');
   fireEvent.click(screen.getByRole('button', { name: 'Save cost cap' }));
   expect((await screen.findByRole('alert')).textContent).toContain('from 0 to 1000');
+});
+
+test('settings_shows_the_saved_language_and_saves_a_change', async () => {
+  service.language = 'es';
+  render(<Settings />);
+  const select = (await screen.findByLabelText('Language of the evaluation')) as HTMLSelectElement;
+  await waitFor(() => expect(select.value).toBe('es'));
+  fireEvent.change(select, { target: { value: 'en' } });
+  expect(await screen.findByText('The report language was saved.')).toBeTruthy();
+  expect(service.savedLanguages).toEqual(['en']);
+});
+
+test('settings_goes_back_to_the_saved_language_when_saving_fails', async () => {
+  service.saveLanguage = () => Promise.reject(new Error('The language must be en or es.'));
+  render(<Settings />);
+  const select = (await screen.findByLabelText('Language of the evaluation')) as HTMLSelectElement;
+  fireEvent.change(select, { target: { value: 'es' } });
+  expect((await screen.findByRole('alert')).textContent).toBe('The language must be en or es.');
+  expect(select.value).toBe('en');
 });

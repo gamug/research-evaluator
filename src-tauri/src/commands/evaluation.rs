@@ -260,19 +260,9 @@ pub async fn start_evaluation_with<P: LlmProvider>(
     session: &EvaluationSession,
     provider: &P,
     document: Document,
-    language: ReportLanguage,
     confirmed: bool,
 ) -> Result<RunReport, String> {
-    start_evaluation_observed_with(
-        store,
-        session,
-        provider,
-        document,
-        language,
-        confirmed,
-        &|_| {},
-    )
-    .await
+    start_evaluation_observed_with(store, session, provider, document, confirmed, &|_| {}).await
 }
 
 /// Like [`start_evaluation_with`], reporting each step to `on_progress`.
@@ -281,11 +271,13 @@ pub async fn start_evaluation_observed_with<P: LlmProvider>(
     session: &EvaluationSession,
     provider: &P,
     document: Document,
-    language: ReportLanguage,
     confirmed: bool,
     on_progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<RunReport, String> {
     let estimate = estimate_evaluation_with(store, &document)?;
+    // The language is read from the settings when the evaluation starts, so a change in Settings
+    // applies to the next evaluation and not to one in progress.
+    let language = report_language_with(store);
     if !estimate.estimate.over_limit.is_empty() {
         let names: Vec<&str> = estimate
             .estimate
@@ -338,7 +330,7 @@ pub async fn estimate_evaluation(
     estimate_evaluation_with(&store, &document)
 }
 
-/// Starts the evaluation of the file at `path`. `language` is `en` or `es`; `confirmed` is true
+/// Starts the evaluation of the file at `path`, in the language of the settings; `confirmed` is true
 /// when the user accepted a cost above the cap.
 #[tauri::command]
 pub async fn start_evaluation(
@@ -346,12 +338,9 @@ pub async fn start_evaluation(
     store: State<'_, Store>,
     session: State<'_, EvaluationSession>,
     path: String,
-    language: String,
     confirmed: bool,
 ) -> Result<RunReport, String> {
     require_consent(&store)?;
-    let language = ReportLanguage::from_code(&language)
-        .ok_or_else(|| "The report language must be en or es.".to_owned())?;
     let document = read_document(path).await?;
     let emit = progress_emitter(app);
     start_evaluation_observed_with(
@@ -359,7 +348,6 @@ pub async fn start_evaluation(
         &session,
         &evaluation_provider(),
         document,
-        language,
         confirmed,
         &emit,
     )
@@ -400,4 +388,39 @@ pub fn get_cost_cap(store: State<'_, Store>) -> f64 {
 #[tauri::command]
 pub fn set_cost_cap(store: State<'_, Store>, cap_usd: f64) -> Result<(), String> {
     set_cost_cap_with(&store, cap_usd)
+}
+
+/// The settings key of the report language.
+const LANGUAGE_KEY: &str = "language";
+
+/// The language evaluations are written in: the saved one, or English when none is saved or the
+/// saved value is not a language the app knows.
+pub fn report_language_with(store: &Store) -> ReportLanguage {
+    store
+        .get(LANGUAGE_KEY)
+        .ok()
+        .flatten()
+        .and_then(|code| ReportLanguage::from_code(code.trim()))
+        .unwrap_or(ReportLanguage::En)
+}
+
+/// Saves the report language (`en` or `es`).
+pub fn set_report_language_with(store: &Store, code: &str) -> Result<(), String> {
+    let language = ReportLanguage::from_code(code)
+        .ok_or_else(|| "The language must be en or es.".to_owned())?;
+    store
+        .set(LANGUAGE_KEY, language.code())
+        .map_err(|error| error.to_string())
+}
+
+/// The language evaluations are written in, as `en` or `es`.
+#[tauri::command]
+pub fn get_report_language(store: State<'_, Store>) -> String {
+    report_language_with(&store).code().to_owned()
+}
+
+/// Saves the language evaluations are written in.
+#[tauri::command]
+pub fn set_report_language(store: State<'_, Store>, language: String) -> Result<(), String> {
+    set_report_language_with(&store, &language)
 }
