@@ -11,9 +11,11 @@ use super::consent::consent_accepted_with;
 use crate::config::history::{
     persist_evaluations_with, save_if_enabled, set_persist_evaluations_with,
 };
+use crate::config::projects::find_duplicate;
 use crate::config::secrets::os_store;
 use crate::config::store::Store;
 use crate::llm::{DeepSeekProvider, LlmProvider, DEEPSEEK_BASE_URL};
+use crate::parser::fingerprint::fingerprint;
 use crate::parser::model::{Document, FileKind};
 use crate::parser::parse_document;
 use crate::parser::validate::validate_file;
@@ -256,6 +258,52 @@ pub fn estimate_evaluation_with(
     })
 }
 
+/// Refuses a document whose content is already a revision of `project_id`, with the sentence
+/// that names the revision. Nothing is sent to the model and no cost is estimated. With no
+/// project there is nothing to compare with.
+pub fn refuse_duplicate_with(
+    store: &Store,
+    document: &Document,
+    project_id: Option<i64>,
+) -> Result<(), String> {
+    let Some(project_id) = project_id else {
+        return Ok(());
+    };
+    let whole = fingerprint(document).whole;
+    match find_duplicate(store, project_id, &whole)? {
+        Some(duplicate) => Err(duplicate.message()),
+        None => Ok(()),
+    }
+}
+
+/// Like [`estimate_evaluation_with`] for an evaluation inside a project: a duplicate is refused
+/// before the cost is estimated.
+pub fn estimate_in_project_with(
+    store: &Store,
+    document: &Document,
+    project_id: Option<i64>,
+) -> Result<EvaluationEstimate, String> {
+    require_consent(store)?;
+    refuse_duplicate_with(store, document, project_id)?;
+    estimate_evaluation_with(store, document)
+}
+
+/// Like [`start_evaluation_observed_with`] for an evaluation inside a project: a duplicate is
+/// refused before anything else, so the model is never called for it.
+pub async fn start_in_project_with<P: LlmProvider>(
+    store: &Store,
+    session: &EvaluationSession,
+    provider: &P,
+    document: Document,
+    confirmed: bool,
+    project_id: Option<i64>,
+    on_progress: &(dyn Fn(Progress) + Sync),
+) -> Result<RunReport, String> {
+    require_consent(store)?;
+    refuse_duplicate_with(store, &document, project_id)?;
+    start_evaluation_observed_with(store, session, provider, document, confirmed, on_progress).await
+}
+
 /// Starts the evaluation of `document` and returns the report. Above the cap, nothing is sent
 /// unless `confirmed` is true; a section too long for the model is never sent cut down, so the
 /// evaluation does not start.
@@ -329,10 +377,11 @@ async fn read_document(path: String) -> Result<Document, String> {
 pub async fn estimate_evaluation(
     store: State<'_, Store>,
     path: String,
+    project_id: Option<i64>,
 ) -> Result<EvaluationEstimate, String> {
     require_consent(&store)?;
     let document = read_document(path).await?;
-    estimate_evaluation_with(&store, &document)
+    estimate_in_project_with(&store, &document, project_id)
 }
 
 /// Starts the evaluation of the file at `path`, in the language of the settings; `confirmed` is true
@@ -344,16 +393,18 @@ pub async fn start_evaluation(
     session: State<'_, EvaluationSession>,
     path: String,
     confirmed: bool,
+    project_id: Option<i64>,
 ) -> Result<RunReport, String> {
     require_consent(&store)?;
     let document = read_document(path).await?;
     let emit = progress_emitter(app);
-    start_evaluation_observed_with(
+    start_in_project_with(
         &store,
         &session,
         &evaluation_provider(),
         document,
         confirmed,
+        project_id,
         &emit,
     )
     .await

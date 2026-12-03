@@ -32,9 +32,12 @@ function reasonOf(reason: unknown, fallback: string): Error {
 }
 
 /** Estimates the cost of evaluating a file. Nothing is sent to the model. */
-export async function estimateEvaluation(path: string): Promise<EvaluationEstimate> {
+export async function estimateEvaluation(
+  path: string,
+  projectId: number | null = null,
+): Promise<EvaluationEstimate> {
   try {
-    return await invoke<EvaluationEstimate>('estimate_evaluation', { path });
+    return await invoke<EvaluationEstimate>('estimate_evaluation', { path, projectId });
   } catch (reason) {
     throw reasonOf(reason, 'The cost could not be estimated.');
   }
@@ -104,9 +107,13 @@ export type RunReport = EvaluationPayload;
  * Starts the evaluation of the file at `path`. `confirmed` is true when the user accepted a cost
  * above the cap. Resolves when every step has finished, failed or been cancelled.
  */
-export async function startEvaluation(path: string, confirmed: boolean): Promise<RunReport> {
+export async function startEvaluation(
+  path: string,
+  confirmed: boolean,
+  projectId: number | null = null,
+): Promise<RunReport> {
   try {
-    return await invoke<RunReport>('start_evaluation', { path, confirmed });
+    return await invoke<RunReport>('start_evaluation', { path, confirmed, projectId });
   } catch (reason) {
     throw reasonOf(reason, 'The evaluation could not be started.');
   }

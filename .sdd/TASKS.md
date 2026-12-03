@@ -576,7 +576,7 @@ Parent: FR-021. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-057 — Refuse a duplicate before any cost or LLM call
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-027
 - **Depends on:** TASK-056, TASK-055
 - **Acceptance criteria:** AC-FR021-01

@@ -147,3 +147,51 @@ pub fn find_project(store: &Store, name: &str) -> Result<Option<i64>, String> {
         })
         .map_err(|error| error.to_string())
 }
+
+/// A revision of a project that already has the same content as a submitted file (FR-021).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Duplicate {
+    pub revision_id: i64,
+    pub created_at: String,
+    pub label: Option<String>,
+}
+
+impl Duplicate {
+    /// The sentence shown to the user, naming the revision.
+    pub fn message(&self) -> String {
+        let name = match self.label.as_deref().map(str::trim) {
+            Some(label) if !label.is_empty() => label.to_owned(),
+            _ => format!("#{}", self.revision_id),
+        };
+        let date = self.created_at.get(..10).unwrap_or(&self.created_at);
+        format!("This content is already in revision {name} ({date}).")
+    }
+}
+
+/// The newest revision of `project_id` whose whole-text hash is `content_hash`, if any. Other
+/// projects are not looked at: the same content may be a revision of two projects.
+pub fn find_duplicate(
+    store: &Store,
+    project_id: i64,
+    content_hash: &str,
+) -> Result<Option<Duplicate>, String> {
+    store
+        .with_connection(|connection| {
+            connection
+                .query_row(
+                    "SELECT id, created_at, label FROM revisions
+                     WHERE project_id = ?1 AND content_hash = ?2
+                     ORDER BY created_at DESC, id DESC LIMIT 1",
+                    params![project_id, content_hash],
+                    |row| {
+                        Ok(Duplicate {
+                            revision_id: row.get(0)?,
+                            created_at: row.get(1)?,
+                            label: row.get(2)?,
+                        })
+                    },
+                )
+                .optional()
+        })
+        .map_err(|error| error.to_string())
+}
