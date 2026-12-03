@@ -654,7 +654,7 @@ Parent: FR-022. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-031 — Compare two revisions
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-023. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
@@ -668,7 +668,7 @@ Parent: FR-023. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-065 — Comparison screen
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-031
 - **Depends on:** TASK-064, TASK-063
 - **Acceptance criteria:** AC-FR023-01
