@@ -510,7 +510,7 @@ Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK
 
 ### TASK-052 — Report file name rules and a unique suggested name
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-025
 - **Depends on:** WI-020 (complete)
 - **Acceptance criteria:** AC-FR013-01

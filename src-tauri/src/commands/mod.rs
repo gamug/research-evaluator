@@ -3,4 +3,5 @@
 pub mod consent;
 pub mod evaluation;
 pub mod export;
+pub mod report_name;
 pub mod settings;

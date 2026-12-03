@@ -49,13 +49,43 @@ export async function cancelEvaluation(): Promise<boolean> {
   }
 }
 
-/** Saves the report of the current evaluation as a PDF at `path`. Rejects with the reason. */
-export async function exportReport(path: string): Promise<void> {
+/** What the backend answers when the file exists and replacing it was not agreed. */
+export const FILE_EXISTS_MESSAGE = 'The file already exists.';
+
+/**
+ * Saves the report of the current evaluation as a PDF named `fileName` in `folder`. The backend
+ * adds `.pdf` when it is missing. Rejects with the reason; the reason is `FILE_EXISTS_MESSAGE`
+ * when the file exists and `overwrite` is false.
+ */
+export async function exportReport(
+  folder: string,
+  fileName: string,
+  overwrite: boolean,
+): Promise<void> {
   try {
-    await invoke<void>('export_report', { path });
+    await invoke<void>('export_report', { folder, fileName, overwrite });
   } catch (reason) {
     throw reasonOf(reason, 'The report could not be exported.');
   }
+}
+
+/** The folder reports are offered in (Documents). */
+export async function defaultReportFolder(): Promise<string> {
+  try {
+    return await invoke<string>('default_report_folder');
+  } catch (reason) {
+    throw reasonOf(reason, 'No default folder is available; choose one.');
+  }
+}
+
+/** A report name for `date` that is not used yet in `folder`: `report_YYYY_MM_DD.pdf`. */
+export async function suggestReportName(folder: string, date: Date): Promise<string> {
+  return invoke<string>('suggest_report_name', {
+    folder,
+    year: date.getFullYear(),
+    month: date.getMonth() + 1,
+    day: date.getDate(),
+  });
 }
 
 /** What a finished or stopped run reports, as the backend sends it. */
