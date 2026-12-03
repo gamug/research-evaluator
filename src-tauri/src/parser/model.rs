@@ -33,6 +33,9 @@ pub struct Section {
 pub struct Document {
     pub sections: Vec<Section>,
     pub paragraphs: Vec<String>,
+    /// Body paragraphs before the first section heading, or all of them when there is none.
+    /// They belong to no section, but the revision index keeps them (adr-017).
+    pub preamble: Vec<String>,
     /// Every heading of the body, including those deeper than a section.
     pub headings: usize,
     pub tables: usize,
@@ -71,6 +74,7 @@ impl Document {
         Self {
             sections: Vec::new(),
             paragraphs: Vec::new(),
+            preamble: Vec::new(),
             headings: 0,
             tables: 0,
             figures: 0,

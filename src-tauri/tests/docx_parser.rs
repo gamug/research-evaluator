@@ -168,3 +168,16 @@ fn an_old_binary_word_file_gets_its_own_message() {
     );
     assert!(error.to_string().contains("password"));
 }
+
+#[test]
+fn text_before_the_first_heading_is_kept_in_the_preamble() {
+    let document = parse_docx(&fixture("thesis_en.docx")).unwrap();
+    assert!(document
+        .preamble
+        .iter()
+        .any(|p| p == "This abstract is not a section."));
+    assert!(document.preamble.len() < document.paragraphs.len());
+    // With no headings at all, every paragraph is preamble.
+    let flat = parse_docx(&fixture("no_headings.docx")).unwrap();
+    assert_eq!(flat.preamble, flat.paragraphs);
+}

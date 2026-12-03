@@ -58,8 +58,9 @@ pub(super) fn assemble(blocks: Vec<Block>, source: FileKind) -> Document {
                 } else {
                     document.citations += count_citations(&paragraph);
                 }
-                if let Some(section) = document.sections.last_mut() {
-                    push_line(&mut section.text, &paragraph);
+                match document.sections.last_mut() {
+                    Some(section) => push_line(&mut section.text, &paragraph),
+                    None => document.preamble.push(paragraph.clone()),
                 }
                 document.paragraphs.push(paragraph);
             }
