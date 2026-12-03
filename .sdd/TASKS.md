@@ -284,11 +284,11 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-012 — Local document metrics
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-030 — Compute the metrics
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-012
 - **Depends on:** WI-010 (complete)
 - **Acceptance criteria:** AC-FR006-01
