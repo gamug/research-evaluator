@@ -1,7 +1,10 @@
 //! The evaluation skill: the seven steps, their prompts and the result schema. The prompts live
 //! in `skills/research-evaluator/` and are compiled into the application.
 
+pub mod run;
 pub mod schema;
+
+use crate::parser::model::SectionKind;
 
 /// One step of the evaluation, one per rubric dimension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -15,7 +18,38 @@ pub enum Step {
     Consistency,
 }
 
+/// The language the evaluation text is written in (the report language setting).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReportLanguage {
+    En,
+    Es,
+}
+
+impl ReportLanguage {
+    /// The code the prompts and the contract use.
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::En => "en",
+            Self::Es => "es",
+        }
+    }
+}
+
 impl Step {
+    /// The kind of section this step reads, or `None` for the step that reads the other steps'
+    /// justifications instead (adr-013).
+    pub fn section_kind(self) -> Option<SectionKind> {
+        match self {
+            Self::Problem => Some(SectionKind::Problem),
+            Self::Objectives => Some(SectionKind::Objectives),
+            Self::LiteratureReview => Some(SectionKind::LiteratureReview),
+            Self::Methodology => Some(SectionKind::Methodology),
+            Self::Results => Some(SectionKind::Results),
+            Self::Conclusions => Some(SectionKind::Conclusions),
+            Self::Consistency => None,
+        }
+    }
+
     /// The steps in the order they run.
     pub const ALL: [Step; 7] = [
         Step::Problem,
