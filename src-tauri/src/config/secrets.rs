@@ -13,6 +13,9 @@ const USER: &str = "deepseek-api-key";
 pub enum SecretError {
     /// An empty key cannot be stored.
     EmptyKey,
+    /// The key has surrounding whitespace, spaces or control characters, so it could not be sent
+    /// to the provider as it is.
+    InvalidKey,
     /// The credential store failed; the text is safe to show.
     Backend(String),
 }
@@ -21,6 +24,7 @@ impl fmt::Display for SecretError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyKey => write!(f, "The API key is empty."),
+            Self::InvalidKey => write!(f, "The API key contains characters that are not allowed."),
             Self::Backend(reason) => write!(f, "The credential store failed: {reason}"),
         }
     }
@@ -51,7 +55,10 @@ impl<B: SecretBackend> SecretStore<B> {
         if key.is_empty() {
             return Err(SecretError::EmptyKey);
         }
-        self.backend.set(key)
+        if key.chars().any(|c| c.is_whitespace() || c.is_control()) {
+            return Err(SecretError::InvalidKey);
+        }
+        self.backend.set(key).map_err(|error| redact(error, key))
     }
 
     pub fn load_api_key(&self) -> Result<Option<String>, SecretError> {
@@ -60,6 +67,14 @@ impl<B: SecretBackend> SecretStore<B> {
 
     pub fn delete_api_key(&self) -> Result<(), SecretError> {
         self.backend.delete()
+    }
+}
+
+/// Removes the key from a backend error, so no caller can display or log it by accident.
+fn redact(error: SecretError, key: &str) -> SecretError {
+    match error {
+        SecretError::Backend(reason) => SecretError::Backend(reason.replace(key, "[redacted]")),
+        other => other,
     }
 }
 

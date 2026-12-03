@@ -43,6 +43,10 @@ pnpm build          # type check and build the frontend into dist/
 
 `dist/` is generated and gitignored. Launch the app with the Tauri commands above: a bare `cargo run` skips the frontend build, so the window opens blank. `src-tauri/build.rs` only creates an empty `dist/` so that `cargo clippy` and `cargo test` compile on a fresh clone.
 
+## The stored API key
+
+The application keeps the DeepSeek key only in Windows Credential Manager, under the entry `research-evaluator` (user `deepseek-api-key`). To inspect or remove it, open Credential Manager, then Windows Credentials, or run `cmdkey /list` and `cmdkey /delete:research-evaluator`. The tests that touch the real Credential Manager are ignored by default; run them with `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored`. They use throw-away entries named `research-evaluator-test` and never touch the application's entry. CI does not run them.
+
 ## Baseline checks
 
 ```bash
