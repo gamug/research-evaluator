@@ -6,6 +6,7 @@ pub mod docx;
 pub mod metrics;
 pub mod model;
 pub mod pdf;
+pub mod validate;
 
 use std::fmt;
 use std::fs::File;
@@ -29,6 +30,12 @@ pub enum ParseError {
     LegacyOrProtected,
     /// The file looks like a Word document but its contents could not be read.
     Malformed(String),
+    /// The file is damaged or incomplete, so it cannot be read.
+    Corrupt,
+    /// The file is password-protected or encrypted.
+    Encrypted,
+    /// The file has no text to evaluate, as a scanned PDF.
+    NoText,
 }
 
 impl fmt::Display for ParseError {
@@ -43,6 +50,15 @@ impl fmt::Display for ParseError {
                 "The file is an old Word (.doc) file or is protected by a password. \nSave it as an unprotected .docx and try again."
             ),
             Self::Malformed(reason) => write!(f, "The document could not be read: {reason}"),
+            Self::Corrupt => write!(f, "The file is damaged or incomplete and cannot be read."),
+            Self::Encrypted => write!(
+                f,
+                "The file is protected by a password. Remove the protection and try again."
+            ),
+            Self::NoText => write!(
+                f,
+                "The file has no text to evaluate; it may be a scanned document."
+            ),
         }
     }
 }
