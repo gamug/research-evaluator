@@ -14,6 +14,8 @@ pub enum ParseError {
     Unreadable(String),
     /// The file is not a Word document (not a zip, or it has no `word/document.xml`).
     NotADocx,
+    /// The file is an old binary Word file or a password-protected document (an OLE container).
+    LegacyOrProtected,
     /// The file looks like a Word document but its contents could not be read.
     Malformed(String),
 }
@@ -23,6 +25,10 @@ impl fmt::Display for ParseError {
         match self {
             Self::Unreadable(reason) => write!(f, "The file could not be read: {reason}"),
             Self::NotADocx => write!(f, "The file is not a valid Word (.docx) document."),
+            Self::LegacyOrProtected => write!(
+                f,
+                "The file is an old Word (.doc) file or is protected by a password. \nSave it as an unprotected .docx and try again."
+            ),
             Self::Malformed(reason) => write!(f, "The document could not be read: {reason}"),
         }
     }

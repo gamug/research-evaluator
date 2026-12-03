@@ -135,3 +135,36 @@ fn a_missing_file_is_reported_with_its_path() {
     assert!(matches!(error, ParseError::Unreadable(_)), "got {error:?}");
     assert!(error.to_string().contains("does_not_exist.docx"));
 }
+
+#[test]
+fn a_heading_that_holds_a_text_box_stays_a_heading() {
+    let document = parse_docx(&fixture("word_shapes.docx")).unwrap();
+    assert_eq!(document.sections.len(), 1, "{:?}", document.sections);
+    assert_eq!(document.sections[0].title, "1. Introduction");
+    assert_eq!(document.sections[0].kind, SectionKind::Problem);
+    assert!(!document.sections[0].text.contains("Boxed note"));
+    assert!(!document.paragraphs.iter().any(|p| p == "Boxed note"));
+}
+
+#[test]
+fn one_picture_counts_once_even_with_a_fallback() {
+    let document = parse_docx(&fixture("word_shapes.docx")).unwrap();
+    assert_eq!(document.figures, 1);
+}
+
+#[test]
+fn an_unstyled_references_paragraph_starts_the_reference_list() {
+    let document = parse_docx(&fixture("word_shapes.docx")).unwrap();
+    assert_eq!(document.references, 2);
+    assert_eq!(document.citations, 0);
+}
+
+#[test]
+fn an_old_binary_word_file_gets_its_own_message() {
+    let error = parse_docx(&fixture("legacy_ole.docx")).unwrap_err();
+    assert!(
+        matches!(error, ParseError::LegacyOrProtected),
+        "got {error:?}"
+    );
+    assert!(error.to_string().contains("password"));
+}

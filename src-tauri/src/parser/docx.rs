@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Seek};
 use std::path::Path;
 
 use quick_xml::events::{BytesStart, Event};
@@ -17,9 +17,18 @@ use super::ParseError;
 /// The largest part of the package that is read, so a crafted file cannot exhaust memory.
 const MAX_PART_BYTES: u64 = 64 * 1024 * 1024;
 
+/// The first bytes of an OLE container: an old .doc file, or a password-protected .docx.
+const OLE_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
 /// Parses the Word document at `path` into the document model.
 pub fn parse_docx(path: &Path) -> Result<Document, ParseError> {
-    let file = File::open(path)
+    let mut file = File::open(path)
+        .map_err(|error| ParseError::Unreadable(format!("{}: {error}", path.display())))?;
+    let mut signature = [0u8; 8];
+    if file.read_exact(&mut signature).is_ok() && signature == OLE_SIGNATURE {
+        return Err(ParseError::LegacyOrProtected);
+    }
+    file.rewind()
         .map_err(|error| ParseError::Unreadable(format!("{}: {error}", path.display())))?;
     let mut package = ZipArchive::new(file).map_err(|_| ParseError::NotADocx)?;
 
@@ -68,6 +77,11 @@ struct Body {
     blocks: Vec<Block>,
     tables: usize,
     figures: usize,
+}
+
+/// Text boxes hold their own paragraphs, and `mc:Fallback` repeats what `mc:Choice` already says.
+fn is_skipped(start: &BytesStart<'_>) -> bool {
+    matches!(local_name(start).as_str(), "txbxContent" | "Fallback")
 }
 
 fn local_name(start: &BytesStart<'_>) -> String {
@@ -177,6 +191,8 @@ fn parse_body(xml: &[u8], styles: &HashMap<String, u8>) -> Result<Body, ParseErr
         figures: 0,
     };
     let mut table_depth = 0usize;
+    // Depth inside a text box or an `mc:Fallback`, whose content is not part of the body text.
+    let mut skip_depth = 0usize;
     let mut in_paragraph = false;
     let mut in_text = false;
     let mut text = String::new();
@@ -185,6 +201,19 @@ fn parse_body(xml: &[u8], styles: &HashMap<String, u8>) -> Result<Body, ParseErr
 
     loop {
         match reader.read_event() {
+            Ok(Event::Start(start)) if skip_depth > 0 => {
+                if is_skipped(&start) {
+                    skip_depth += 1;
+                }
+            }
+            Ok(Event::End(end)) if skip_depth > 0 => {
+                if matches!(end.local_name().as_ref(), "txbxContent" | "Fallback") {
+                    skip_depth -= 1;
+                }
+            }
+            Ok(Event::Start(start)) if is_skipped(&start) => skip_depth += 1,
+            Ok(Event::Empty(_)) | Ok(Event::Text(_)) | Ok(Event::GeneralRef(_))
+                if skip_depth > 0 => {}
             Ok(Event::Start(start)) => match local_name(&start).as_str() {
                 "tbl" => {
                     if table_depth == 0 {
@@ -199,7 +228,7 @@ fn parse_body(xml: &[u8], styles: &HashMap<String, u8>) -> Result<Body, ParseErr
                     outline = None;
                 }
                 "t" => in_text = true,
-                "drawing" | "pict" => body.figures += 1,
+                "pic" | "imagedata" => body.figures += 1,
                 _ => {}
             },
             Ok(Event::Empty(start)) => match local_name(&start).as_str() {
@@ -211,7 +240,7 @@ fn parse_body(xml: &[u8], styles: &HashMap<String, u8>) -> Result<Body, ParseErr
                         .map(|value| value + 1);
                 }
                 "tab" | "br" if in_paragraph => text.push(' '),
-                "drawing" | "pict" => body.figures += 1,
+                "pic" | "imagedata" => body.figures += 1,
                 _ => {}
             },
             Ok(Event::Text(content)) if in_paragraph && in_text => {
@@ -297,7 +326,10 @@ fn assemble(blocks: Vec<Block>) -> Document {
                 }
             }
             Block::Paragraph(paragraph) => {
-                if in_references {
+                if is_references_heading(&paragraph) {
+                    // an unstyled "References" line still opens the reference list
+                    in_references = true;
+                } else if in_references {
                     document.references += 1;
                 } else {
                     document.citations += count_citations(&paragraph);

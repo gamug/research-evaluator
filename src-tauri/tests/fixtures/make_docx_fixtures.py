@@ -13,7 +13,14 @@ from xml.sax.saxutils import escape
 
 OUT = Path(__file__).resolve().parent
 
-W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+W = (
+    'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
+    'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+    'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+    'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+    'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" '
+    'xmlns:v="urn:schemas-microsoft-com:vml"'
+)
 
 CONTENT_TYPES = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
@@ -74,10 +81,30 @@ def table():
 
 
 def figure():
+    """One picture, as Word writes it."""
     return (
-        "<w:p><w:r><w:drawing><wp:inline "
-        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"/>'
-        "</w:drawing></w:r></w:p>"
+        "<w:p><w:r><w:drawing><wp:inline><a:graphic><a:graphicData><pic:pic/></a:graphicData>"
+        "</a:graphic></wp:inline></w:drawing></w:r></w:p>"
+    )
+
+
+def figure_with_fallback():
+    """One picture written as mc:AlternateContent: a drawing in Choice and a pict in Fallback."""
+    return (
+        "<w:p><w:r><mc:AlternateContent><mc:Choice Requires=\"wps\"><w:drawing><wp:inline><a:graphic>"
+        "<a:graphicData><pic:pic/></a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice>"
+        "<mc:Fallback><w:pict><v:shape><v:imagedata/></v:shape></w:pict></mc:Fallback>"
+        "</mc:AlternateContent></w:r></w:p>"
+    )
+
+
+def heading_with_text_box(text, style, box_text):
+    """A heading paragraph that also holds a text box, which contains a nested paragraph."""
+    return (
+        f'<w:p><w:pPr><w:pStyle w:val="{style}"/></w:pPr><w:r><w:t>{escape(text)}</w:t></w:r>'
+        "<w:r><w:drawing><wp:anchor><a:graphic><a:graphicData><w:txbxContent>"
+        f"<w:p><w:r><w:t>{escape(box_text)}</w:t></w:r></w:p>"
+        "</w:txbxContent></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"
     )
 
 
@@ -188,3 +215,21 @@ write("not_a_docx.docx", {"hello.txt": "this is just a zip"})
 # Not even a zip.
 (OUT / "plain_text.docx").write_text("this is not a zip file\n", encoding="utf-8")
 print("wrote plain_text.docx")
+
+# Word-style shapes: a heading holding a text box, a picture with a fallback, and a reference
+# list under a plain (unstyled) "References" paragraph.
+shapes = "".join(
+    [
+        heading_with_text_box("1. Introduction", "Heading1", "Boxed note"),
+        para("Body text."),
+        figure_with_fallback(),
+        para("References"),
+        para("Smith, J. (2020). Things (Smith, 2020)."),
+        para("Lee, K. (2018). More things."),
+    ]
+)
+write("word_shapes.docx", package(shapes, 3))
+
+# An old binary .doc (or a password-protected .docx) is an OLE file, not a zip.
+(OUT / "legacy_ole.docx").write_bytes(bytes.fromhex("D0CF11E0A1B11AE1") + b"\x00" * 64)
+print("wrote legacy_ole.docx")
