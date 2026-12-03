@@ -261,3 +261,45 @@ pub fn delete_revision(store: &Store, revision_id: i64) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// Copies a project and all its revisions into a new project called `new_name`, in one
+/// transaction: either the whole copy exists or nothing does. Dates, labels, scores and
+/// fingerprints are kept, so the clone refuses the same content as the source (FR-021), and
+/// `cloned_from` records the source. Returns the id of the new project.
+pub fn clone_project(store: &Store, source_id: i64, new_name: &str) -> Result<i64, String> {
+    let name = normalize_project_name(new_name)?;
+    store
+        .with_connection(|connection| {
+            let transaction = connection.transaction()?;
+            let exists: Option<i64> = transaction
+                .query_row(
+                    "SELECT id FROM projects WHERE id = ?1",
+                    [source_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if exists.is_none() {
+                return Ok(Err("The project does not exist.".to_owned()));
+            }
+            if name_in_use(&transaction, &name, None)? {
+                return Ok(Err(name_taken(&name)));
+            }
+            transaction.execute(
+                "INSERT INTO projects (name, cloned_from) VALUES (?1, ?2)",
+                params![name, source_id],
+            )?;
+            let new_id = transaction.last_insert_rowid();
+            transaction.execute(
+                "INSERT INTO revisions
+                   (project_id, created_at, label, file_name, content_hash, section_hashes,
+                    overall, payload)
+                 SELECT ?1, created_at, label, file_name, content_hash, section_hashes,
+                        overall, payload
+                 FROM revisions WHERE project_id = ?2 ORDER BY id",
+                params![new_id, source_id],
+            )?;
+            transaction.commit()?;
+            Ok(Ok(new_id))
+        })
+        .map_err(|error| error.to_string())?
+}

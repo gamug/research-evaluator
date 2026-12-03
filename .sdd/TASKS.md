@@ -706,7 +706,7 @@ Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-068 — Clone a project (backend)
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-033
 - **Depends on:** WI-026
 - **Acceptance criteria:** AC-FR025-01
