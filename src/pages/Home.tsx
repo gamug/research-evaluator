@@ -3,6 +3,7 @@ import CostConfirmDialog from '../components/CostConfirmDialog';
 import EvaluationProgress from '../components/EvaluationProgress';
 import ExportPanel from '../components/ExportPanel';
 import FileDropZone from '../components/FileDropZone';
+import ProjectPicker from '../components/ProjectPicker';
 import ScoreMatrix from '../components/ScoreMatrix';
 import {
   estimateEvaluation,
@@ -33,6 +34,8 @@ const failedSteps = (report: RunReport): StepKey[] =>
 export default function Home() {
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<number | null>(null);
+  const [label, setLabel] = useState('');
 
   /**
    * Shows the progress list, then starts `work`. The short wait lets the progress list register
@@ -54,11 +57,11 @@ export default function Home() {
     setError(null);
     setView({ kind: 'estimating', path });
     try {
-      const estimate = await estimateEvaluation(path);
+      const estimate = await estimateEvaluation(path, projectId);
       if (estimate.needs_confirmation) {
         setView({ kind: 'confirm', path, estimate });
       } else {
-        await run(() => startEvaluation(path, false));
+        await run(() => startEvaluation(path, false, projectId, label));
       }
     } catch (reason) {
       setError(messageOf(reason, 'The cost could not be estimated.'));
@@ -72,7 +75,7 @@ export default function Home() {
       <CostConfirmDialog
         estimate={view.estimate}
         onDecline={() => setView({ kind: 'idle' })}
-        onConfirm={() => void run(() => startEvaluation(path, true))}
+        onConfirm={() => void run(() => startEvaluation(path, true, projectId, label))}
       />
     );
   }
@@ -90,7 +93,17 @@ export default function Home() {
         </p>
       )}
 
-      {view.kind === 'idle' && <FileDropZone onFile={(path) => void onFile(path)} />}
+      {view.kind === 'idle' && (
+        <>
+          <ProjectPicker
+            projectId={projectId}
+            label={label}
+            onProject={setProjectId}
+            onLabel={setLabel}
+          />
+          <FileDropZone onFile={(path) => void onFile(path)} />
+        </>
+      )}
       {view.kind === 'estimating' && <p role="status">Estimating the cost…</p>}
       {view.kind === 'running' && <EvaluationProgress />}
       {view.kind === 'done' && (

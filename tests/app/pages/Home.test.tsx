@@ -11,16 +11,19 @@ const mocks = vi.hoisted(() => ({
   start: (() => Promise.resolve({})) as (p: string, c: boolean) => Promise<unknown>,
   retry: (() => Promise.resolve({})) as (s: string[]) => Promise<unknown>,
   exportReport: (() => Promise.resolve()) as (f: string, n: string, o: boolean) => Promise<void>,
+  listProjects: (() => Promise.resolve([])) as () => Promise<unknown>,
 }));
 
 vi.mock('../../../src/services/evaluation', () => ({
   inspectFile: (p: string) => mocks.inspect(p),
-  estimateEvaluation: (p: string) => {
-    mocks.calls.push(`estimate ${p}`);
+  estimateEvaluation: (p: string, projectId: number | null = null) => {
+    mocks.calls.push(`estimate ${p}${projectId === null ? '' : ` project=${projectId}`}`);
     return mocks.estimate(p);
   },
-  startEvaluation: (p: string, c: boolean) => {
-    mocks.calls.push(`start ${p} ${c}`);
+  startEvaluation: (p: string, c: boolean, projectId: number | null = null, label = '') => {
+    mocks.calls.push(
+      `start ${p} ${c}${projectId === null ? '' : ` project=${projectId} label=${label}`}`,
+    );
     return mocks.start(p, c);
   },
   retrySteps: (s: string[]) => {
@@ -36,6 +39,9 @@ vi.mock('../../../src/services/evaluation', () => ({
   defaultReportFolder: () => Promise.resolve('C:\\Docs'),
   suggestReportName: () => Promise.resolve('report_2026_12_03.pdf'),
   checkReportName: (n: string) => Promise.resolve(n.endsWith('.pdf') ? n : `${n}.pdf`),
+}));
+vi.mock('../../../src/services/projects', () => ({
+  listProjects: () => mocks.listProjects(),
 }));
 vi.mock('../../../src/services/dialogs', () => ({
   pickDocument: () => Promise.resolve(null),
@@ -94,6 +100,7 @@ beforeEach(() => {
   mocks.start = () => Promise.resolve(complete());
   mocks.retry = () => Promise.resolve(complete());
   mocks.exportReport = () => Promise.resolve();
+  mocks.listProjects = () => Promise.resolve([]);
 });
 afterEach(cleanup);
 
@@ -193,4 +200,81 @@ test('evaluating_another_file_returns_to_the_uploader', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Evaluate another file' }));
   });
   expect(screen.getByRole('region', { name: 'Choose a file' })).toBeTruthy();
+});
+
+const projectList = () => [
+  {
+    id: 7,
+    name: 'Thesis',
+    created_at: '2026-01-01T00:00:00Z',
+    revision_count: 2,
+    last_revision_at: '2026-02-01T00:00:00Z',
+    latest_overall: 4,
+  },
+  {
+    id: 8,
+    name: 'Paper',
+    created_at: '2026-01-02T00:00:00Z',
+    revision_count: 0,
+    last_revision_at: null,
+    latest_overall: null,
+  },
+];
+
+test('no_project_keeps_the_old_flow', async () => {
+  mocks.listProjects = () => Promise.resolve(projectList());
+  render(<Home />);
+  const select = (await screen.findByLabelText('Project')) as HTMLSelectElement;
+  expect(select.value).toBe('');
+  expect(screen.queryByLabelText('Revision label (optional)')).toBeNull();
+  await chooseFile();
+  await screen.findByText('Evaluation results', {}, { timeout: 3000 });
+  expect(mocks.calls).toEqual(['estimate C:/thesis.pdf', 'start C:/thesis.pdf false']);
+});
+
+test('the_run_uses_the_chosen_project', async () => {
+  mocks.listProjects = () => Promise.resolve(projectList());
+  render(<Home />);
+  await screen.findByRole('option', { name: 'Thesis' });
+  fireEvent.change(screen.getByLabelText('Project'), { target: { value: '7' } });
+  await chooseFile();
+  await screen.findByText('Evaluation results', {}, { timeout: 3000 });
+  expect(mocks.calls[0]).toBe('estimate C:/thesis.pdf project=7');
+  expect(mocks.calls[1]).toContain('start C:/thesis.pdf false project=7');
+});
+
+test('the_label_is_sent_with_the_run', async () => {
+  mocks.listProjects = () => Promise.resolve(projectList());
+  mocks.estimate = () => Promise.resolve(estimate(true));
+  render(<Home />);
+  await screen.findByRole('option', { name: 'Thesis' });
+  fireEvent.change(screen.getByLabelText('Project'), { target: { value: '7' } });
+  fireEvent.change(screen.getByLabelText('Revision label (optional)'), {
+    target: { value: 'after comments' },
+  });
+  await chooseFile();
+  await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Evaluate anyway' }));
+  await screen.findByText('Evaluation results', {}, { timeout: 3000 });
+  expect(mocks.calls).toContain('start C:/thesis.pdf true project=7 label=after comments');
+});
+
+test('a_duplicate_refusal_is_shown_and_the_project_stays_chosen', async () => {
+  mocks.listProjects = () => Promise.resolve(projectList());
+  mocks.estimate = () =>
+    Promise.reject(new Error('This content is already in revision v1 (2026-03-04).'));
+  render(<Home />);
+  await screen.findByRole('option', { name: 'Thesis' });
+  fireEvent.change(screen.getByLabelText('Project'), { target: { value: '7' } });
+  await chooseFile();
+  expect((await screen.findByRole('alert')).textContent).toContain('already in revision v1');
+  expect((screen.getByLabelText('Project') as HTMLSelectElement).value).toBe('7');
+});
+
+test('a_projects_load_failure_is_shown_and_the_flow_still_works', async () => {
+  mocks.listProjects = () => Promise.reject(new Error('The projects could not be loaded.'));
+  render(<Home />);
+  expect((await screen.findByRole('alert')).textContent).toContain('could not be loaded');
+  await chooseFile();
+  await screen.findByText('Evaluation results', {}, { timeout: 3000 });
 });
