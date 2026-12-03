@@ -456,7 +456,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-046 — Add the persistence tables and the setting
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-022
 - **Depends on:** WI-009, WI-019 (complete)
 - **Acceptance criteria:** AC-FR015-01

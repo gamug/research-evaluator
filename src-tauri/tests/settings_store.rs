@@ -55,12 +55,15 @@ fn store_reports_an_unusable_path() {
 }
 
 #[test]
-fn the_database_has_only_the_settings_table() {
+fn the_database_has_only_the_settings_and_evaluations_tables() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.db");
     Store::open(&path).unwrap();
     let tables = Store::open(&path).unwrap().table_names().unwrap();
-    assert_eq!(tables, vec!["settings".to_owned()]);
+    assert_eq!(
+        tables,
+        vec!["evaluations".to_owned(), "settings".to_owned()]
+    );
 }
 
 struct AcceptingProvider;
@@ -112,7 +115,7 @@ fn a_fresh_database_is_at_the_latest_migration_version() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.db");
     Store::open(&path).unwrap();
-    assert_eq!(user_version(&path), 1);
+    assert_eq!(user_version(&path), 2);
 }
 
 const CREATE: &str = "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);";

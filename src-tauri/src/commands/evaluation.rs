@@ -8,6 +8,9 @@ use std::sync::{Arc, Mutex};
 use tauri::{Emitter, State};
 
 use super::consent::consent_accepted_with;
+use crate::config::history::{
+    persist_evaluations_with, save_if_enabled, set_persist_evaluations_with,
+};
 use crate::config::secrets::os_store;
 use crate::config::store::Store;
 use crate::llm::{DeepSeekProvider, LlmProvider, DEEPSEEK_BASE_URL};
@@ -175,7 +178,8 @@ pub async fn retry_steps_observed_with<P: LlmProvider>(
         &document, provider, language, previous, steps, BASE_DELAY, &observer,
     )
     .await;
-    let report = run.report(&document, language);
+    let mut report = run.report(&document, language);
+    save_when_enabled(store, &document, &mut report);
     session.release(Some(run));
     Ok(report)
 }
@@ -305,7 +309,8 @@ pub async fn start_evaluation_observed_with<P: LlmProvider>(
     };
     let run =
         evaluate_document_observed(&document, provider, language, BASE_DELAY, &observer).await;
-    let report = run.report(&document, language);
+    let mut report = run.report(&document, language);
+    save_when_enabled(store, &document, &mut report);
     session.release(Some(run));
     Ok(report)
 }
@@ -423,4 +428,24 @@ pub fn get_report_language(store: State<'_, Store>) -> String {
 #[tauri::command]
 pub fn set_report_language(store: State<'_, Store>, language: String) -> Result<(), String> {
     set_report_language_with(&store, &language)
+}
+
+/// Saves a complete evaluation when persistence is on. A failure does not fail the evaluation:
+/// the user gets the result, and the report says it could not be saved.
+fn save_when_enabled(store: &Store, document: &Document, report: &mut RunReport) {
+    if let Err(error) = save_if_enabled(store, document.name.as_deref(), report) {
+        report.save_error = Some(format!("The evaluation could not be saved: {error}"));
+    }
+}
+
+/// Whether evaluations are saved locally. Off by default.
+#[tauri::command]
+pub fn get_persist_evaluations(store: State<'_, Store>) -> bool {
+    persist_evaluations_with(&store)
+}
+
+/// Turns saving evaluations locally on or off.
+#[tauri::command]
+pub fn set_persist_evaluations(store: State<'_, Store>, enabled: bool) -> Result<(), String> {
+    set_persist_evaluations_with(&store, enabled).map_err(|error| error.to_string())
 }

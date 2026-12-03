@@ -326,3 +326,29 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Full text: breaks the section-only rule and costs the most. Excerpts: more tokens and a way to choose them that is not yet designed.
 - **Traceability**: `FR-007`, `FR-009`, `RSK-003`, `TASK-034`
 - **External Docs**: N/A
+
+### `adr-014`: Save evaluations in an `evaluations` table when persistence is on
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-015` stores evaluations locally where persistence is enabled. `adr-010` allows a table or column beyond `settings` only with a new approval and a new migration. The owner approved this schema when `TASK-046` asked.
+- **Decision Drivers**: Persistence is off by default; no document text may be written to the database (`docs/PRODUCT.md`, security rules); the history screen is Phase 2, so only what a later screen needs is stored.
+- **Considered Options**: Store the evidence quotes with the evaluation; store everything except the quotes.
+- **Decision**: Migration `002_evaluations.sql` adds one table, `evaluations(id, created_at, file_name, language, overall, payload)`. `payload` is the JSON of the report (scores, justifications, recommendations, metrics) with the verbatim `evidence` quotes removed. The file name is stored without its folder. Rows are written only when the setting `persist_evaluations` is exactly `true` (default `false`) and the evaluation is complete.
+- **Consequences (Positive)**: No document text reaches the database, a test proves it, and the history screen can be built later without another migration for the basics.
+- **Consequences (Trade-offs)**: A saved evaluation cannot rebuild the report's evidence section. Retrying a step of a complete evaluation saves it again as a new row.
+- **Mitigation**: If the owner later wants the quotes, that is a new decision, since it puts document text in the database.
+- **Rejected Options**: Storing the quotes: puts document text in the database.
+- **Traceability**: `FR-015`, `UC-002`, `TASK-046`
+- **External Docs**: N/A
+
