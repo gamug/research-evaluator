@@ -240,7 +240,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-025 — Define the document model
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-010
 - **Depends on:** WI-007 (complete)
 - **Acceptance criteria:** AC-FR004-01

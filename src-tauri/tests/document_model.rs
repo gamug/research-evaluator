@@ -1,0 +1,146 @@
+//! The document model and the heading classifier (adr-006: English and Spanish headings).
+
+use research_evaluator_lib::parser::model::{classify_heading, Document, FileKind, SectionKind};
+
+#[test]
+fn classify_heading_maps_known_english_titles() {
+    let cases = [
+        ("Problem Statement", SectionKind::Problem),
+        ("Statement of the Problem", SectionKind::Problem),
+        ("Introduction", SectionKind::Problem),
+        ("Objectives", SectionKind::Objectives),
+        ("Research Objectives", SectionKind::Objectives),
+        ("Aims and Objectives", SectionKind::Objectives),
+        ("Literature Review", SectionKind::LiteratureReview),
+        ("Related Work", SectionKind::LiteratureReview),
+        ("Theoretical Framework", SectionKind::LiteratureReview),
+        ("Methodology", SectionKind::Methodology),
+        ("Methods", SectionKind::Methodology),
+        ("Materials and Methods", SectionKind::Methodology),
+        ("Results", SectionKind::Results),
+        ("Findings", SectionKind::Results),
+        ("Results and Discussion", SectionKind::Results),
+        ("Conclusions", SectionKind::Conclusions),
+        ("Conclusion", SectionKind::Conclusions),
+        ("Conclusions and Future Work", SectionKind::Conclusions),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_maps_known_spanish_titles() {
+    let cases = [
+        ("Planteamiento del problema", SectionKind::Problem),
+        ("Introducción", SectionKind::Problem),
+        ("Objetivos", SectionKind::Objectives),
+        ("Objetivo general", SectionKind::Objectives),
+        ("Objetivos específicos", SectionKind::Objectives),
+        ("Marco teórico", SectionKind::LiteratureReview),
+        ("Revisión de la literatura", SectionKind::LiteratureReview),
+        ("Estado del arte", SectionKind::LiteratureReview),
+        ("Metodología", SectionKind::Methodology),
+        ("Diseño metodológico", SectionKind::Methodology),
+        ("Materiales y métodos", SectionKind::Methodology),
+        ("Resultados", SectionKind::Results),
+        ("Resultados y discusión", SectionKind::Results),
+        ("Conclusiones", SectionKind::Conclusions),
+        ("Conclusiones y recomendaciones", SectionKind::Conclusions),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_returns_other_for_unknown_titles() {
+    for title in [
+        "Abstract",
+        "Acknowledgements",
+        "Appendix A",
+        "References",
+        "Referencias",
+        "Agradecimientos",
+        "Resumen",
+        "Table of Contents",
+        "",
+        "   ",
+    ] {
+        assert_eq!(classify_heading(title), SectionKind::Other, "{title:?}");
+    }
+}
+
+#[test]
+fn classify_heading_ignores_numbering_and_chapter_prefixes() {
+    let cases = [
+        ("1. Introduction", SectionKind::Problem),
+        ("2.1 Methodology", SectionKind::Methodology),
+        ("III. Results", SectionKind::Results),
+        ("IV) Conclusions", SectionKind::Conclusions),
+        ("(3) Objectives", SectionKind::Objectives),
+        ("Chapter 3: Methodology", SectionKind::Methodology),
+        ("Capítulo II - Marco teórico", SectionKind::LiteratureReview),
+        ("Sección 4. Resultados", SectionKind::Results),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_ignores_case_accents_and_extra_spacing() {
+    let cases = [
+        ("RESULTS", SectionKind::Results),
+        ("  literature   review  ", SectionKind::LiteratureReview),
+        ("METODOLOGIA", SectionKind::Methodology),
+        ("metodología:", SectionKind::Methodology),
+        ("Marco   Teorico", SectionKind::LiteratureReview),
+    ];
+    for (title, expected) in cases {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_matches_whole_words_only() {
+    for title in [
+        "Resulting Effects",
+        "Methodologically Speaking",
+        "Objectivity in Science",
+        "Problems of Scale",
+        "Conclusive Remarks Elsewhere",
+    ] {
+        assert_eq!(classify_heading(title), SectionKind::Other, "{title}");
+    }
+}
+
+#[test]
+fn classify_heading_accepts_a_known_title_followed_by_more_words() {
+    assert_eq!(
+        classify_heading("Methodology and Study Design"),
+        SectionKind::Methodology
+    );
+    assert_eq!(
+        classify_heading("Objectives of the Study"),
+        SectionKind::Objectives
+    );
+}
+
+#[test]
+fn a_new_document_starts_empty_with_its_source() {
+    let document = Document::new(FileKind::Docx);
+    assert_eq!(document.source, FileKind::Docx);
+    assert!(document.sections.is_empty());
+    assert!(document.paragraphs.is_empty());
+    assert_eq!(
+        (
+            document.tables,
+            document.figures,
+            document.citations,
+            document.references
+        ),
+        (0, 0, 0, 0)
+    );
+    assert_eq!(document.pages, None);
+}
