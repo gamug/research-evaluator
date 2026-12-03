@@ -608,7 +608,7 @@ Parent: FR-020. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-029 — Project manager screen
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
@@ -622,7 +622,7 @@ Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-061 — Open a project
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-029
 - **Depends on:** TASK-060
 - **Acceptance criteria:** AC-FR019-01

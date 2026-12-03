@@ -31,7 +31,32 @@ vi.mock('../../src/services/evaluation', () => ({
   checkReportName: (n: string) => Promise.resolve(n),
 }));
 
-vi.mock('../../src/services/projects', () => ({ listProjects: () => Promise.resolve([]) }));
+vi.mock('../../src/services/projects', () => ({
+  listProjects: () =>
+    Promise.resolve([
+      {
+        id: 7,
+        name: 'Thesis',
+        created_at: '2026-01-01T00:00:00Z',
+        revision_count: 1,
+        last_revision_at: '2026-02-01T00:00:00Z',
+        latest_overall: 4,
+      },
+    ]),
+  projectTimeline: () =>
+    Promise.resolve([
+      {
+        revision_id: 1,
+        created_at: '2026-02-01T10:00:00Z',
+        label: 'v1',
+        file_name: 'thesis.docx',
+        overall: 4,
+      },
+    ]),
+  createProject: () => Promise.resolve(1),
+  renameProject: () => Promise.resolve(),
+  deleteProject: () => Promise.resolve(),
+}));
 
 const consent = vi.hoisted(() => ({ accepted: true }));
 
@@ -80,4 +105,14 @@ test('app_blocks_the_home_page_until_consent_is_accepted', async () => {
   expect(
     await screen.findByRole('heading', { name: 'Research Evaluation Assistant' }),
   ).toBeTruthy();
+});
+
+test('new_revision_preselects_the_project', async () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Thesis' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'New revision' }));
+  const select = (await screen.findByLabelText('Project')) as HTMLSelectElement;
+  await screen.findByRole('option', { name: 'Thesis' });
+  expect(select.value).toBe('7');
 });

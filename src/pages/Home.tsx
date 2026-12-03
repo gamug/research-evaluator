@@ -31,10 +31,10 @@ const messageOf = (reason: unknown, fallback: string) =>
 const failedSteps = (report: RunReport): StepKey[] =>
   report.steps.filter((s) => s.result === null && !s.not_found).map((s) => s.step);
 
-export default function Home() {
+export default function Home({ initialProjectId = null }: { initialProjectId?: number | null }) {
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [error, setError] = useState<string | null>(null);
-  const [projectId, setProjectId] = useState<number | null>(null);
+  const [projectId, setProjectId] = useState<number | null>(initialProjectId);
   const [label, setLabel] = useState('');
 
   /**

@@ -13,7 +13,7 @@ const messageOf = (reason: unknown, fallback: string) =>
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : 'no revisions yet');
 
 /** The project manager: list, create, rename and delete (FR-019). */
-export default function Projects() {
+export default function Projects({ onOpen }: { onOpen: (id: number) => void }) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -152,7 +152,13 @@ export default function Projects() {
               ) : (
                 <>
                   <div className="flex flex-1 flex-col">
-                    <span className="font-medium">{project.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(project.id)}
+                      className="self-start font-medium underline"
+                    >
+                      {project.name}
+                    </button>
                     <span className="text-muted-foreground">
                       {project.revision_count} revisions · last {day(project.last_revision_at)}
                       {project.latest_overall !== null &&
