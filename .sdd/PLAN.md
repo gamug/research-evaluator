@@ -138,6 +138,7 @@ Still open. Dates follow the schedule once the start date is set; until then the
 | Consistency step input: the other steps' justifications, not full text | Developer proposes, product owner confirms | Start of WI-014 | Keeps the one-section-per-call rule |
 | Current DeepSeek prices and context limit | Developer | Start of WI-017 | Taken from the provider documentation |
 | WebView2 print-to-PDF acceptable, or a new ADR | Developer, then product owner | End of the spike (two working days after WI-007) | Fallback: propose an ADR |
+| New dependency for WI-025: `tauri-plugin-dialog` (Rust crate) and `@tauri-apps/plugin-dialog` (npm package), the official native open and save dialogs | Product owner approves; recorded as `adr-015` | Start of TASK-051 | Options and the recommendation are in TASK-051 |
 | New dependencies: `reqwest`, `wiremock`, `keyring`, `rusqlite`, `zip`, `quick-xml`, a PDF crate, a charting library, `webview2-com` | Product owner approves | Task that adds each one | Each task names its dependency |
 
 ### Estimates and MVP cut
@@ -350,6 +351,28 @@ Store evaluations and reports only when persistence is enabled.
 Build a single Windows installer from the repository and check it installs and launches.
 
 **Exit criteria:** The installer build produces one installer that installs on Windows 10 and 11 and starts the application.
+
+#### WI-024 — Evaluation flow on the Home screen
+
+**Parent:** FR-012  
+**Depends on:** WI-016, WI-017, WI-018, WI-019, WI-020  
+**Acceptance criteria:** AC-FR004-01, AC-FR012-01, AC-FR013-01
+
+Added after the product owner found no file uploader in the app: connect the finished components (uploader, cost confirmation, progress, results, export, retry) on the Home screen. Done.
+
+**Exit criteria:** A user can choose a file on the Home screen and reach the results and the export without any other entry point.
+
+#### WI-025 — File dialogs and report file names
+
+**Parent:** FR-013  
+**Depends on:** WI-024  
+**Acceptance criteria:** AC-FR013-01, AC-FR004-01
+
+Added after the product owner tested WI-024: the uploader only accepts a dragged file or a typed path, and the exporter asks for a typed path. Add a native file picker to the uploader (a Browse button; AC-FR004-01), and give the exporter a folder choice, a generated unique report name the user can replace with their own, and the `.pdf` extension added when it is missing (AC-FR013-01).
+
+**Exit criteria:** A user can browse the file system to pick the document, and can export with the suggested name `report_YYYY_MM_DD.pdf` or a name of their own, in a folder they choose, with `.pdf` always present and an existing file never replaced without asking.
+
+Order: TASK-052 (the file name rules, in Rust, no new dependency) can start at once. TASK-051 and TASK-053 need the product owner's approval of the dialog plugin first.
 
 ## Planning rules
 
