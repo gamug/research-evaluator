@@ -312,7 +312,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-032 — Add completions to the provider
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-014
 - **Depends on:** WI-008, WI-013 (complete)
 - **Acceptance criteria:** AC-FR007-01
