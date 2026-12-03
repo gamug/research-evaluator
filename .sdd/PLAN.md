@@ -88,9 +88,9 @@ This plan implements `FR-002` through `FR-018` from the approved `docs/PRODUCT.m
 
 ### Plan approval
 
-- **Approved by**: pending (manager review of PR #7)
-- **Approved on**: pending
-- **Gate**: no Work Item from WI-007 starts until both lines above are filled in.
+- **Approved by**: gamug (product owner), after the manager review of PR #7
+- **Approved on**: 2026-12-02
+- **Gate**: open. Work Items may start in dependency order, beginning with WI-007.
 
 ### Execution order
 
