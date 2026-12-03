@@ -352,7 +352,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-036 — Add bounded retries
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-016
 - **Depends on:** WI-014 (complete)
 - **Acceptance criteria:** AC-FR010-01

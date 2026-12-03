@@ -5,8 +5,11 @@ use std::sync::Mutex;
 
 use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 use research_evaluator_lib::parser::model::{Document, FileKind, Section, SectionKind};
-use research_evaluator_lib::skill::run::{evaluate_document, StepError};
+use research_evaluator_lib::skill::run::{
+    evaluate_document, evaluate_document_with_delay, StepError,
+};
 use research_evaluator_lib::skill::{ReportLanguage, Step};
+use std::time::Duration;
 
 #[derive(Default)]
 struct FakeProvider {
@@ -173,7 +176,13 @@ async fn a_failing_step_does_not_stop_the_others() {
         failing: Some(("results", LlmError::RateLimited)),
         ..FakeProvider::default()
     };
-    let run = evaluate_document(&complete_document(), &provider, ReportLanguage::En).await;
+    let run = evaluate_document_with_delay(
+        &complete_document(),
+        &provider,
+        ReportLanguage::En,
+        Duration::ZERO,
+    )
+    .await;
     let result_of = |step| &run.steps.iter().find(|(s, _)| *s == step).unwrap().1;
     assert!(matches!(
         result_of(Step::Methodology),
@@ -185,8 +194,13 @@ async fn a_failing_step_does_not_stop_the_others() {
     );
     assert!(result_of(Step::Problem).is_ok());
     assert!(result_of(Step::Conclusions).is_ok());
-    // The consistency step only sees the steps that succeeded.
+    // Each failing step was tried three times; the others once.
     let calls = provider.calls();
+    let count = |step: &str| calls.iter().filter(|c| c["step"] == step).count();
+    assert_eq!(count("methodology"), 3);
+    assert_eq!(count("results"), 3);
+    assert_eq!(count("problem"), 1);
+    // The consistency step only sees the steps that succeeded.
     let consistency = calls.iter().find(|c| c["step"] == "consistency").unwrap();
     assert_eq!(consistency["previous_steps"].as_array().unwrap().len(), 4);
 }
