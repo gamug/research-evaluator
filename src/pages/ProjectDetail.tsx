@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Results from './Results';
 import CompareView from '../components/CompareView';
 import Timeline from '../components/Timeline';
 import type { EvaluationPayload } from '../types/evaluation';
 import {
+  deleteRevision,
   getRevision,
   listProjects,
   projectTimeline,
@@ -36,10 +37,12 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [selected, setSelected] = useState<number[]>([]);
   const [shown, setShown] = useState<EvaluationPayload | null>(null);
   const [comparing, setComparing] = useState<[number, number] | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   // One chosen revision shows its evaluation; a third choice drops the oldest choice.
   const toggle = (id: number) => {
     setComparing(null);
+    setConfirmDelete(false);
     setSelected((now) => (now.includes(id) ? now.filter((n) => n !== id) : [...now, id].slice(-2)));
   };
 
@@ -58,19 +61,44 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
     };
   }, [selected]);
 
+  /** Reads the project and its revisions again; `active` stops a late answer from landing. */
+  const load = useCallback(
+    (active: () => boolean = () => true) =>
+      Promise.all([listProjects(), projectTimeline(projectId)])
+        .then(([projects, timeline]) => {
+          if (!active()) return;
+          setProject(projects.find((p) => p.id === projectId) ?? null);
+          setPoints(timeline);
+        })
+        .catch(
+          (reason) => active() && setError(messageOf(reason, 'The project could not be loaded.')),
+        ),
+    [projectId],
+  );
+
   useEffect(() => {
-    let active = true;
-    Promise.all([listProjects(), projectTimeline(projectId)])
-      .then(([projects, timeline]) => {
-        if (!active) return;
-        setProject(projects.find((p) => p.id === projectId) ?? null);
-        setPoints(timeline);
-      })
-      .catch((reason) => active && setError(messageOf(reason, 'The project could not be loaded.')));
+    let live = true;
+    void load(() => live);
     return () => {
-      active = false;
+      live = false;
     };
-  }, [projectId]);
+  }, [load]);
+
+  const chosen =
+    selected.length === 1 ? points.find((p) => p.revision_id === selected[0]) : undefined;
+
+  async function removeRevision(point: TimelinePoint) {
+    setConfirmDelete(false);
+    setError(null);
+    try {
+      await deleteRevision(point.revision_id);
+      setSelected([]);
+      setComparing(null);
+      await load();
+    } catch (reason) {
+      setError(messageOf(reason, 'The revision could not be deleted.'));
+    }
+  }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-8">
@@ -111,6 +139,45 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
               >
                 Compare
               </button>
+              {chosen && !confirmDelete && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="self-start rounded-md border border-border px-4 py-2 text-sm font-medium"
+                >
+                  Delete revision
+                </button>
+              )}
+              {chosen && confirmDelete && (
+                <div
+                  role="alertdialog"
+                  aria-label="Delete the revision"
+                  className="flex flex-col gap-2"
+                >
+                  <p className="text-sm">
+                    Delete the revision &quot;
+                    {chosen.label?.trim() || `Revision #${chosen.revision_id}`}
+                    &quot; of {chosen.created_at.slice(0, 10)} and its stored evaluation? This
+                    cannot be undone.
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="rounded-md border border-border px-3 py-1 text-sm"
+                    >
+                      Keep it
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeRevision(chosen)}
+                      className="rounded-md bg-primary px-3 py-1 text-sm text-white"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              )}
               {comparing && (
                 <CompareView
                   older={comparing[0]}
