@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+
 type Props = {
   onAccept: () => void;
   busy: boolean;
@@ -6,6 +8,12 @@ type Props = {
 
 /** The first-run notice. Evaluation stays blocked until the user accepts it. */
 export default function ConsentDialog({ onAccept, busy, error }: Props) {
+  const accept = useRef<HTMLButtonElement>(null);
+  // Move focus into the dialog so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    accept.current?.focus();
+  }, []);
+
   return (
     <div
       role="dialog"
@@ -25,7 +33,12 @@ export default function ConsentDialog({ onAccept, busy, error }: Props) {
         Do not use confidential or unpublished work unless your institution allows sending it to
         DeepSeek. The API key stays in Windows Credential Manager.
       </p>
+      <p className="text-sm">
+        Saving the API key, and opening Settings with a saved key, check it: the API key is sent to
+        DeepSeek for that check, with no document text and no cost.
+      </p>
       <button
+        ref={accept}
         type="button"
         disabled={busy}
         onClick={onAccept}

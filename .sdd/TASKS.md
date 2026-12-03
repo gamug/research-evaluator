@@ -364,7 +364,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-016
 - **Depends on:** TASK-036
 - **Acceptance criteria:** AC-FR010-01
-- **Action:** Files: modify `src-tauri/src/skill/run.rs`; create command `retry_steps(steps: Vec<Step>)` in `src-tauri/src/commands/evaluation.rs`. Tests: `retry_reruns_only_the_failed_steps`, `partial_run_has_no_overall_score`, `key_revoked_mid_run_fails_remaining_steps_with_unauthorized`.
+- **Action:** Files: modify `src-tauri/src/skill/run.rs`; create command `retry_steps(steps: Vec<Step>)` in `src-tauri/src/commands/evaluation.rs`. Every command in that file (`retry_steps` and the later estimate, start and cancel commands) must begin by calling `consent_accepted_with` and return a clear error when consent was not accepted, because the frontend gate alone can be bypassed (FR-017); test `evaluation_commands_refuse_without_consent`. Tests: `retry_reruns_only_the_failed_steps`, `partial_run_has_no_overall_score`, `key_revoked_mid_run_fails_remaining_steps_with_unauthorized`.
 
 ## WI-017 — Cost estimate and confirmation
 

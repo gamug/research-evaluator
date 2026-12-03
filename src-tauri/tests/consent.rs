@@ -39,3 +39,25 @@ fn only_the_exact_accepted_value_counts_as_consent() {
     store.set("consent_accepted", "yes").unwrap();
     assert!(!consent_accepted_with(&store));
 }
+
+#[test]
+fn an_unusable_database_location_is_reported_with_the_path_and_the_cause() {
+    use research_evaluator_lib::config::store::open_settings_store;
+    let dir = tempfile::tempdir().unwrap();
+    // A file where the folder should be: the folder cannot be created.
+    let blocker = dir.path().join("blocker");
+    std::fs::write(&blocker, "not a folder").unwrap();
+    let error = open_settings_store(&blocker.join("inner")).err().unwrap();
+    assert!(error.contains("blocker"), "got {error}");
+    assert!(error.contains("settings"), "got {error}");
+}
+
+#[test]
+fn the_database_location_is_created_when_missing() {
+    use research_evaluator_lib::config::store::open_settings_store;
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("a").join("b");
+    let store = open_settings_store(&folder).unwrap();
+    store.set("k", "v").unwrap();
+    assert!(folder.join("settings.db").is_file());
+}

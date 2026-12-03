@@ -76,3 +76,16 @@ test('consent_gate_stays_blocked_when_the_check_fails', async () => {
   expect((await screen.findByRole('alert')).textContent).toBe('The settings database failed.');
   expect(screen.queryByText('Evaluation screen')).toBeNull();
 });
+
+test('consent_notice_says_that_checking_the_key_contacts_deepseek', async () => {
+  renderGate();
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain('API key is sent to DeepSeek');
+  expect(dialog.textContent).toContain('no document text');
+});
+
+test('consent_dialog_moves_focus_to_the_accept_button', async () => {
+  renderGate();
+  const button = await screen.findByRole('button', { name: 'I understand and accept' });
+  expect(document.activeElement).toBe(button);
+});

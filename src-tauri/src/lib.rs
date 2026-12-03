@@ -13,8 +13,7 @@ pub fn run() {
         .setup(|app| {
             // The settings database lives in the per-user app data folder.
             let folder = app.path().app_data_dir()?;
-            std::fs::create_dir_all(&folder)?;
-            app.manage(config::store::Store::open(&folder.join("settings.db"))?);
+            app.manage(config::store::open_settings_store(&folder)?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
