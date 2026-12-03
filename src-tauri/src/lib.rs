@@ -7,6 +7,7 @@ pub mod commands;
 pub mod config;
 pub mod llm;
 pub mod parser;
+pub mod skill;
 
 /// Builds and runs the Tauri application.
 pub fn run() {

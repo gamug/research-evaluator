@@ -320,7 +320,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-033 — Add the prompts and the result schema
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-014
 - **Depends on:** TASK-032
 - **Acceptance criteria:** AC-FR007-01
