@@ -420,7 +420,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-020 — PDF report export
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-043 — Spike printing HTML to PDF
 
@@ -432,7 +432,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-044 — Build the report and the export command
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-020
 - **Depends on:** TASK-043, WI-019 (complete)
 - **Acceptance criteria:** AC-FR013-01

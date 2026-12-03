@@ -67,6 +67,14 @@ impl std::error::Error for ParseError {}
 
 /// Parses a PDF or a Word document, chosen by what the file contains and not by its name.
 pub fn parse_document(path: &Path) -> Result<Document, ParseError> {
+    let mut document = parse_by_content(path)?;
+    document.name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    Ok(document)
+}
+
+fn parse_by_content(path: &Path) -> Result<Document, ParseError> {
     let mut start = [0u8; 8];
     let read = File::open(path)
         .and_then(|mut file| file.read(&mut start))

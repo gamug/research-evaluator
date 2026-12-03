@@ -3536,6 +3536,9 @@ dependencies = [
  "tauri-build",
  "tempfile",
  "tokio",
+ "webview2-com",
+ "windows",
+ "windows-core",
  "wiremock",
  "zip",
 ]

@@ -46,3 +46,12 @@ export async function cancelEvaluation(): Promise<boolean> {
     throw reasonOf(reason, 'The evaluation could not be cancelled.');
   }
 }
+
+/** Saves the report of the current evaluation as a PDF at `path`. Rejects with the reason. */
+export async function exportReport(path: string): Promise<void> {
+  try {
+    await invoke<void>('export_report', { path });
+  } catch (reason) {
+    throw reasonOf(reason, 'The report could not be exported.');
+  }
+}

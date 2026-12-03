@@ -41,6 +41,8 @@ pub struct Document {
     pub references: usize,
     pub pages: Option<usize>,
     pub source: FileKind,
+    /// The file name (never the folder), for the report cover.
+    pub name: Option<String>,
 }
 
 /// Whether a section kind was found in the document. A section that is not found is excluded
@@ -76,6 +78,7 @@ impl Document {
             references: 0,
             pages: None,
             source,
+            name: None,
         }
     }
 }

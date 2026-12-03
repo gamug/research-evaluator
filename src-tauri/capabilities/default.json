@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions of the main window",
-  "windows": ["main"],
+  "description": "Permissions of the main window and of the hidden report window used for the PDF export",
+  "windows": ["main", "report"],
   "permissions": ["core:default"]
 }
