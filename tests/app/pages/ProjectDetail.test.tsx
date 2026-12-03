@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   points: [] as unknown[],
   fail: false,
   requested: [] as number[],
+  compared: [] as number[][],
 }));
 
 vi.mock('../../../src/services/projects', () => ({
@@ -23,6 +24,10 @@ vi.mock('../../../src/services/projects', () => ({
           },
         ]),
   projectTimeline: () => Promise.resolve(state.points),
+  compareRevisions: (a: number, b: number) => {
+    state.compared.push([a, b]);
+    return new Promise(() => {});
+  },
   getRevision: (id: number) => {
     state.requested.push(id);
     return Promise.resolve({
@@ -49,6 +54,7 @@ vi.mock('../../../src/services/projects', () => ({
 beforeEach(() => {
   state.fail = false;
   state.requested = [];
+  state.compared = [];
   state.points = [
     {
       revision_id: 1,
@@ -127,4 +133,16 @@ test('selecting_two_points_enables_compare', async () => {
   expect((compare as HTMLButtonElement).disabled).toBe(false);
   // Two chosen revisions show no single evaluation.
   expect(screen.queryByText('Evaluation results')).toBeNull();
+});
+
+test('compare_opens_the_view_with_the_older_revision_first', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  // Chosen newest first on purpose.
+  fireEvent.click(await screen.findByRole('button', { name: /^Revision #2,/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^first draft,/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Compare' }));
+  expect(await screen.findByRole('heading', { name: 'Comparison' })).toBeTruthy();
+  expect(state.compared).toEqual([[1, 2]]);
+  fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+  expect(screen.queryByRole('heading', { name: 'Comparison' })).toBeNull();
 });

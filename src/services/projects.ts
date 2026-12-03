@@ -74,3 +74,35 @@ export async function getRevision(revisionId: number): Promise<EvaluationPayload
     throw reasonOf(reason, 'The revision could not be loaded.');
   }
 }
+
+export type StepState = 'scored' | 'not_found' | 'failed' | 'missing';
+export type SectionChange = 'changed' | 'unchanged' | 'added' | 'removed';
+
+export type RevisionRef = { revision_id: number; created_at: string; label: string | null };
+
+export type Comparison = {
+  a: RevisionRef;
+  b: RevisionRef;
+  overall_a: number | null;
+  overall_b: number | null;
+  overall_delta: number | null;
+  steps: {
+    step: string;
+    a: StepState;
+    b: StepState;
+    a_score: number | null;
+    b_score: number | null;
+    delta: number | null;
+  }[];
+  metrics: { metric: string; a: number | null; b: number | null; delta: number | null }[];
+  sections: { section: string; change: SectionChange }[];
+};
+
+/** Compares two revisions locally; every delta is the second minus the first. */
+export async function compareRevisions(a: number, b: number): Promise<Comparison> {
+  try {
+    return await invoke<Comparison>('compare_revisions', { a, b });
+  } catch (reason) {
+    throw reasonOf(reason, 'The revisions could not be compared.');
+  }
+}

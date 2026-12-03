@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Results from './Results';
+import CompareView from '../components/CompareView';
 import Timeline from '../components/Timeline';
 import type { EvaluationPayload } from '../types/evaluation';
 import {
@@ -19,6 +20,13 @@ type Props = {
 
 const messageOf = (reason: unknown, fallback: string) =>
   reason instanceof Error ? reason.message : fallback;
+
+/** The two chosen revisions, the one with the earlier date first. */
+function olderFirst(ids: number[], points: TimelinePoint[]): [number, number] {
+  const order = (id: number) => points.findIndex((p) => p.revision_id === id);
+  const [first, second] = [...ids].sort((x, y) => order(x) - order(y));
+  return [first!, second!];
+}
 
 /** One project: its name and its revisions as a list, with a way to add a revision. */
 export default function ProjectDetail({ projectId, onBack, onNewRevision }: Props) {
@@ -98,15 +106,17 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
               <button
                 type="button"
                 disabled={selected.length !== 2}
-                onClick={() => selected.length === 2 && setComparing([selected[0]!, selected[1]!])}
+                onClick={() => selected.length === 2 && setComparing(olderFirst(selected, points))}
                 className="self-start rounded-md border border-border px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
                 Compare
               </button>
               {comparing && (
-                <p role="status" className="text-sm">
-                  Comparing revisions #{comparing[0]} and #{comparing[1]}.
-                </p>
+                <CompareView
+                  older={comparing[0]}
+                  newer={comparing[1]}
+                  onClose={() => setComparing(null)}
+                />
               )}
               {shown && <Results payload={shown} embedded />}
               <ol aria-label="Revisions" className="flex flex-col gap-2">
