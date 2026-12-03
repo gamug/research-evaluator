@@ -3,6 +3,7 @@
 
 mod blocks;
 pub mod docx;
+pub mod fingerprint;
 pub mod metrics;
 pub mod model;
 pub mod pdf;

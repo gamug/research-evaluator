@@ -568,11 +568,11 @@ Parent: FR-021. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-056 — Content and section fingerprints
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-027
 - **Depends on:** WI-010 (complete), WI-026
 - **Acceptance criteria:** AC-FR021-01
-- **Action:** Decision first: the `sha2` crate needs the owner's approval, recorded in `adr-016`. Files: create `src-tauri/src/parser/fingerprint.rs`; modify `parser/mod.rs`, `Cargo.toml`. `fingerprint(document) -> Fingerprint { whole, sections }` hashes the normalized text (Unicode NFC not required; lowercase, whitespace collapsed). Tests: `same_text_in_pdf_and_docx_has_the_same_whole_hash`, `whitespace_and_case_changes_do_not_change_the_hash`, `one_changed_word_changes_the_hash_and_only_its_section`, `no_text_is_returned_only_hashes`.
+- **Action:** `sha2` approved by gamug on 2026-12-03 (`adr-016`). Files: create `src-tauri/src/parser/fingerprint.rs`; modify `parser/mod.rs`, `Cargo.toml`. `fingerprint(document) -> Fingerprint { whole, sections }` hashes the normalized text (Unicode NFC not required; lowercase, whitespace collapsed). Tests: `same_text_in_pdf_and_docx_has_the_same_whole_hash`, `whitespace_and_case_changes_do_not_change_the_hash`, `one_changed_word_changes_the_hash_and_only_its_section`, `no_text_is_returned_only_hashes`.
 
 ### TASK-057 — Refuse a duplicate before any cost or LLM call
 
