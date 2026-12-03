@@ -2,6 +2,7 @@
 //! in `skills/research-evaluator/` and are compiled into the application.
 
 pub mod cost;
+pub mod progress;
 pub mod retry;
 pub mod rubric;
 pub mod run;

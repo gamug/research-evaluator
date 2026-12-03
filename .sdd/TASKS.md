@@ -392,7 +392,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-040 — Emit progress and support cancel
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** WI-014 (complete)
 - **Acceptance criteria:** AC-FR011-01

@@ -5,7 +5,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use tauri::State;
+use tauri::{Emitter, State};
 
 use super::consent::consent_accepted_with;
 use crate::config::secrets::os_store;
@@ -15,7 +15,11 @@ use crate::parser::model::{Document, FileKind};
 use crate::parser::parse_document;
 use crate::parser::validate::validate_file;
 use crate::skill::cost::{estimate_cost, CostEstimate, DEFAULT_CAP_USD};
-use crate::skill::run::{evaluate_document, retry_steps as rerun_steps, EvaluationRun, RunReport};
+use crate::skill::progress::{CancelToken, Observer, Progress, PROGRESS_EVENT};
+use crate::skill::retry::BASE_DELAY;
+use crate::skill::run::{
+    evaluate_document_observed, retry_steps_observed, EvaluationRun, RunReport,
+};
 use crate::skill::{ReportLanguage, Step};
 
 /// The kind of file as the frontend names it, or the reason it cannot be evaluated.
@@ -57,6 +61,8 @@ struct SessionState {
 #[derive(Default)]
 pub struct EvaluationSession {
     inner: Mutex<SessionState>,
+    /// Kept outside the lock so cancelling never waits for a run.
+    cancel: CancelToken,
 }
 
 impl EvaluationSession {
@@ -95,7 +101,18 @@ impl EvaluationSession {
             run: None,
             busy: true,
         };
+        self.cancel.reset();
         true
+    }
+
+    /// Asks the run in progress to stop before its next step. False, and nothing happens, when
+    /// no run is going, so a stale request cannot cancel the next run.
+    pub fn cancel_run(&self) -> bool {
+        let running = self.state().busy;
+        if running {
+            self.cancel.cancel();
+        }
+        running
     }
 
     /// Marks the session busy; false when a run is already going.
@@ -105,6 +122,7 @@ impl EvaluationSession {
             return false;
         }
         state.busy = true;
+        self.cancel.reset();
         true
     }
 
@@ -130,6 +148,17 @@ pub async fn retry_steps_with<P: LlmProvider>(
     provider: &P,
     steps: &[Step],
 ) -> Result<RunReport, String> {
+    retry_steps_observed_with(store, session, provider, steps, &|_| {}).await
+}
+
+/// Like [`retry_steps_with`], reporting each rerun step to `on_progress`.
+pub async fn retry_steps_observed_with<P: LlmProvider>(
+    store: &Store,
+    session: &EvaluationSession,
+    provider: &P,
+    steps: &[Step],
+    on_progress: &(dyn Fn(Progress) + Sync),
+) -> Result<RunReport, String> {
     require_consent(store)?;
     if !session.try_lock_for_run() {
         return Err("An evaluation is already running.".to_owned());
@@ -138,7 +167,14 @@ pub async fn retry_steps_with<P: LlmProvider>(
         session.release(None);
         return Err("There is no evaluation to retry.".to_owned());
     };
-    let run = rerun_steps(&document, provider, language, previous, steps).await;
+    let observer = Observer {
+        progress: on_progress,
+        cancel: session.cancel.clone(),
+    };
+    let run = retry_steps_observed(
+        &document, provider, language, previous, steps, BASE_DELAY, &observer,
+    )
+    .await;
     let report = run.report();
     session.release(Some(run));
     Ok(report)
@@ -153,11 +189,13 @@ fn evaluation_provider() -> DeepSeekProvider {
 /// Reruns the given steps of the current evaluation.
 #[tauri::command]
 pub async fn retry_steps(
+    app: tauri::AppHandle,
     store: State<'_, Store>,
     session: State<'_, EvaluationSession>,
     steps: Vec<Step>,
 ) -> Result<RunReport, String> {
-    retry_steps_with(&store, &session, &evaluation_provider(), &steps).await
+    let emit = progress_emitter(app);
+    retry_steps_observed_with(&store, &session, &evaluation_provider(), &steps, &emit).await
 }
 
 /// The settings key of the cost cap in US dollars.
@@ -225,6 +263,28 @@ pub async fn start_evaluation_with<P: LlmProvider>(
     language: ReportLanguage,
     confirmed: bool,
 ) -> Result<RunReport, String> {
+    start_evaluation_observed_with(
+        store,
+        session,
+        provider,
+        document,
+        language,
+        confirmed,
+        &|_| {},
+    )
+    .await
+}
+
+/// Like [`start_evaluation_with`], reporting each step to `on_progress`.
+pub async fn start_evaluation_observed_with<P: LlmProvider>(
+    store: &Store,
+    session: &EvaluationSession,
+    provider: &P,
+    document: Document,
+    language: ReportLanguage,
+    confirmed: bool,
+    on_progress: &(dyn Fn(Progress) + Sync),
+) -> Result<RunReport, String> {
     let estimate = estimate_evaluation_with(store, &document)?;
     if !estimate.estimate.over_limit.is_empty() {
         let names: Vec<&str> = estimate
@@ -247,7 +307,12 @@ pub async fn start_evaluation_with<P: LlmProvider>(
     if !session.begin(document.clone(), language) {
         return Err("An evaluation is already running.".to_owned());
     }
-    let run = evaluate_document(&document, provider, language).await;
+    let observer = Observer {
+        progress: on_progress,
+        cancel: session.cancel.clone(),
+    };
+    let run =
+        evaluate_document_observed(&document, provider, language, BASE_DELAY, &observer).await;
     let report = run.report();
     session.release(Some(run));
     Ok(report)
@@ -277,6 +342,7 @@ pub async fn estimate_evaluation(
 /// when the user accepted a cost above the cap.
 #[tauri::command]
 pub async fn start_evaluation(
+    app: tauri::AppHandle,
     store: State<'_, Store>,
     session: State<'_, EvaluationSession>,
     path: String,
@@ -287,15 +353,41 @@ pub async fn start_evaluation(
     let language = ReportLanguage::from_code(&language)
         .ok_or_else(|| "The report language must be en or es.".to_owned())?;
     let document = read_document(path).await?;
-    start_evaluation_with(
+    let emit = progress_emitter(app);
+    start_evaluation_observed_with(
         &store,
         &session,
         &evaluation_provider(),
         document,
         language,
         confirmed,
+        &emit,
     )
     .await
+}
+
+/// Sends each progress report to the frontend as the `evaluation://progress` event. A report
+/// that cannot be delivered is dropped: the run does not depend on anyone listening.
+fn progress_emitter(app: tauri::AppHandle) -> impl Fn(Progress) + Sync {
+    move |progress| {
+        let _ = app.emit(PROGRESS_EVENT, progress);
+    }
+}
+
+/// Stops the evaluation in progress before its next step. Resolves with whether a run was going.
+/// A step already sent to the model finishes first.
+#[tauri::command]
+pub fn cancel_evaluation(
+    store: State<'_, Store>,
+    session: State<'_, EvaluationSession>,
+) -> Result<bool, String> {
+    cancel_evaluation_with(&store, &session)
+}
+
+/// The core of [`cancel_evaluation`]: consent first, like every evaluation command.
+pub fn cancel_evaluation_with(store: &Store, session: &EvaluationSession) -> Result<bool, String> {
+    require_consent(store)?;
+    Ok(session.cancel_run())
 }
 
 /// The cost cap in dollars.
