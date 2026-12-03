@@ -301,3 +301,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: `lopdf` alone: no line structure. External converter: needs an installed tool.
 - **Traceability**: `FR-004`, `UC-001`
 - **External Docs**: N/A
+
+### `adr-013`: The Academic Consistency step reads the other steps' justifications, not the document
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-007` has six steps that each read one section and a seventh, Academic Consistency, that must judge whether the parts agree. `TASK-034` required a decision on what the seventh step receives before it is built. The approval is taken from the skill package the owner supplied, `skills/research-evaluator/` (`prompts/consistency.md`, `references/step-contract.json`), which defines exactly this input; the owner should correct this entry if that reading is wrong.
+- **Decision Drivers**: Keep the rule that only one section leaves the machine per call (`adr-003`, `RSK-003`), keep the cost of the seventh call small, and give it enough to judge alignment.
+- **Considered Options**: Justifications and scores of the steps that succeeded, plus the local metrics; the full text of every section; short excerpts of each section.
+- **Decision**: The Consistency step receives `previous_steps` (`step`, `score`, `justification` of each step that succeeded) and the local metrics, and never any section text. It is skipped when no other step succeeded. Its evidence quotes are copied from those justifications.
+- **Consequences (Positive)**: Nothing new from the document leaves the machine in the last call, the call is cheap, and the input is already validated text.
+- **Consequences (Trade-offs)**: It cannot catch an inconsistency that no earlier justification mentions, and a weak earlier justification weakens it. Its weight is only 0.05, which bounds the effect.
+- **Mitigation**: The prompt tells the model to note missing steps and approximate metrics; revisit with short excerpts if golden documents show it misses real inconsistencies.
+- **Rejected Options**: Full text: breaks the section-only rule and costs the most. Excerpts: more tokens and a way to choose them that is not yet designed.
+- **Traceability**: `FR-007`, `FR-009`, `RSK-003`, `TASK-034`
+- **External Docs**: N/A
