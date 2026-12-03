@@ -2,12 +2,14 @@ import { useState } from 'react';
 import ConsentGate from './components/ConsentGate';
 import { cn } from './lib/utils';
 import Home from './pages/Home';
+import Projects from './pages/Projects';
 import Settings from './pages/Settings';
 
-type Page = 'home' | 'settings';
+type Page = 'home' | 'projects' | 'settings';
 
 const PAGES: { id: Page; label: string }[] = [
   { id: 'home', label: 'Home' },
+  { id: 'projects', label: 'Projects' },
   { id: 'settings', label: 'Settings' },
 ];
 
@@ -31,6 +33,8 @@ export default function App() {
         <ConsentGate>
           <Home />
         </ConsentGate>
+      ) : page === 'projects' ? (
+        <Projects />
       ) : (
         <Settings />
       )}

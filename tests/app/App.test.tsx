@@ -55,6 +55,12 @@ test('app_opens_the_settings_page_from_the_navigation', async () => {
   expect(screen.getByLabelText('DeepSeek API key')).toBeTruthy();
 });
 
+test('app_opens_the_projects_page_from_the_navigation', async () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'Projects' }));
+  expect(await screen.findByRole('heading', { name: 'Projects' })).toBeTruthy();
+});
+
 test('app_marks_the_current_page_in_the_navigation', () => {
   render(<App />);
   expect(screen.getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBe('page');

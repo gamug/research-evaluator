@@ -20,3 +20,30 @@ export async function listProjects(): Promise<ProjectSummary[]> {
     throw reasonOf(reason, 'The projects could not be loaded.');
   }
 }
+
+/** Creates a project and resolves with its id. Rejects with the reason a name is refused. */
+export async function createProject(name: string): Promise<number> {
+  try {
+    return await invoke<number>('create_project', { name });
+  } catch (reason) {
+    throw reasonOf(reason, 'The project could not be created.');
+  }
+}
+
+/** Renames a project; its revisions stay with it. */
+export async function renameProject(id: number, name: string): Promise<void> {
+  try {
+    await invoke<void>('rename_project', { id, name });
+  } catch (reason) {
+    throw reasonOf(reason, 'The project could not be renamed.');
+  }
+}
+
+/** Deletes a project and all its revisions. */
+export async function deleteProject(id: number): Promise<void> {
+  try {
+    await invoke<void>('delete_project', { id });
+  } catch (reason) {
+    throw reasonOf(reason, 'The project could not be deleted.');
+  }
+}

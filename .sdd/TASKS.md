@@ -614,7 +614,7 @@ Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-060 — Projects page: list, create, rename, delete
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-029
 - **Depends on:** WI-026
 - **Acceptance criteria:** AC-FR019-01
