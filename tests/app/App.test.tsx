@@ -7,6 +7,17 @@ afterEach(cleanup);
 test('app_opens_the_settings_page_from_the_navigation', () => {
   render(<App />);
   expect(screen.getByRole('heading', { name: 'Research Evaluation Assistant' })).toBeTruthy();
+  expect(screen.queryByLabelText('DeepSeek API key')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(screen.getByLabelText('DeepSeek API key')).toBeTruthy();
+});
+
+test('app_marks_the_current_page_in_the_navigation', () => {
+  render(<App />);
+  expect(screen.getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')).toBe(
+    'page',
+  );
+  expect(screen.getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBeNull();
 });

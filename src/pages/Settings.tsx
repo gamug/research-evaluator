@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { validateApiKey } from '../services/settings';
 
 type Status =
@@ -7,6 +7,8 @@ type Status =
 export default function Settings() {
   const [key, setKey] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  // Identifies the latest check, so a result for a key that was since edited is ignored.
+  const latestCheck = useRef(0);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -14,13 +16,14 @@ export default function Settings() {
       setStatus({ kind: 'invalid', reason: 'Enter the API key first.' });
       return;
     }
+    const check = ++latestCheck.current;
     setStatus({ kind: 'checking' });
     try {
       await validateApiKey(key);
-      setStatus({ kind: 'valid' });
+      if (check === latestCheck.current) setStatus({ kind: 'valid' });
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'The key could not be validated.';
-      setStatus({ kind: 'invalid', reason });
+      if (check === latestCheck.current) setStatus({ kind: 'invalid', reason });
     }
   }
 
@@ -36,7 +39,11 @@ export default function Settings() {
             autoComplete="off"
             className="rounded-md border border-border px-3 py-2 font-normal"
             value={key}
-            onChange={(event) => setKey(event.target.value)}
+            onChange={(event) => {
+              latestCheck.current++;
+              setKey(event.target.value);
+              setStatus({ kind: 'idle' });
+            }}
           />
         </label>
         <button
@@ -48,10 +55,14 @@ export default function Settings() {
         </button>
       </form>
       <p role="status" className="min-h-6 text-sm">
-        {status.kind === 'checking' && 'Checking the key…'}
+        {status.kind === 'checking' && 'Checking the key�'}
         {status.kind === 'valid' && 'The API key is valid.'}
-        {status.kind === 'invalid' && status.reason}
       </p>
+      {status.kind === 'invalid' && (
+        <p role="alert" className="text-sm text-red-700">
+          {status.reason}
+        </p>
+      )}
     </main>
   );
 }

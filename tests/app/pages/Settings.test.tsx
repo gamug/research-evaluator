@@ -34,15 +34,35 @@ test('settings_shows_success_for_a_valid_key', async () => {
 });
 
 test('settings_shows_the_reason_when_validation_fails', async () => {
-  service.answer = () => Promise.reject(new Error('The API key was rejected.'));
+  service.answer = () => Promise.reject(new Error('DeepSeek could not be reached right now.'));
   render(<Settings />);
   submit('sk-bad');
-  expect(await screen.findByText('The API key was rejected.')).toBeTruthy();
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toBe('DeepSeek could not be reached right now.');
 });
 
 test('settings_does_not_call_the_service_for_an_empty_key', () => {
   render(<Settings />);
   submit('   ');
   expect(service.calls).toEqual([]);
-  expect(screen.getByText('Enter the API key first.')).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toBe('Enter the API key first.');
+});
+
+test('settings_clears_the_result_when_the_key_is_edited', async () => {
+  render(<Settings />);
+  submit('sk-test');
+  await screen.findByText('The API key is valid.');
+  fireEvent.change(screen.getByLabelText('DeepSeek API key'), { target: { value: 'sk-other' } });
+  expect(screen.queryByText('The API key is valid.')).toBeNull();
+});
+
+test('settings_ignores_a_result_that_arrives_after_the_key_was_edited', async () => {
+  let finish: () => void = () => {};
+  service.answer = () => new Promise<void>((resolve) => (finish = resolve));
+  render(<Settings />);
+  submit('sk-test');
+  fireEvent.change(screen.getByLabelText('DeepSeek API key'), { target: { value: 'sk-other' } });
+  finish();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByText('The API key is valid.')).toBeNull();
 });
