@@ -65,7 +65,7 @@ fn has_year(text: &str) -> bool {
 }
 
 /// The numbers shown for a document, all computed locally from the parsed model.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Metrics {
     /// `None` when the file does not say (a DOCX without `app.xml`).
     pub pages: Option<usize>,

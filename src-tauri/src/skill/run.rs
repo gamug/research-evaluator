@@ -48,9 +48,11 @@ impl EvaluationRun {
         overall_score(&scores)
     }
 
-    /// The run as the frontend receives it.
-    pub fn report(&self) -> RunReport {
+    /// The run as the frontend receives it, with the metrics of `doc` and the report language.
+    pub fn report(&self, doc: &Document, language: ReportLanguage) -> RunReport {
         RunReport {
+            metrics: compute_metrics(doc),
+            language: language.code().to_owned(),
             steps: self
                 .steps
                 .iter()
@@ -83,6 +85,10 @@ pub struct RunReport {
     pub steps: Vec<StepReport>,
     /// `None` while a step has failed or when nothing could be scored.
     pub overall: Option<f32>,
+    /// The numbers computed locally from the document.
+    pub metrics: Metrics,
+    /// The language the evaluation text is written in: `en` or `es`.
+    pub language: String,
 }
 
 /// Runs all seven steps. A step that fails in a way that can pass on its own is tried up to

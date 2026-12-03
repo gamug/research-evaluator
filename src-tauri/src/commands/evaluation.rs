@@ -175,7 +175,7 @@ pub async fn retry_steps_observed_with<P: LlmProvider>(
         &document, provider, language, previous, steps, BASE_DELAY, &observer,
     )
     .await;
-    let report = run.report();
+    let report = run.report(&document, language);
     session.release(Some(run));
     Ok(report)
 }
@@ -313,7 +313,7 @@ pub async fn start_evaluation_observed_with<P: LlmProvider>(
     };
     let run =
         evaluate_document_observed(&document, provider, language, BASE_DELAY, &observer).await;
-    let report = run.report();
+    let report = run.report(&document, language);
     session.release(Some(run));
     Ok(report)
 }

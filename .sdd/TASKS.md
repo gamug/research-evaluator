@@ -408,11 +408,11 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-019 — Results screen
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-042 — Build the results view
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-019
 - **Depends on:** WI-015, WI-016, WI-012 (complete)
 - **Acceptance criteria:** AC-FR012-01
