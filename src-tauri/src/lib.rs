@@ -1,1 +1,9 @@
-//! Research Evaluation Assistant backend. Tauri and the extraction modules are added by product Work Items.
+//! Research Evaluation Assistant backend. The extraction, evaluation and storage modules are
+//! added by product Work Items.
+
+/// Builds and runs the Tauri application.
+pub fn run() {
+    tauri::Builder::default()
+        .run(tauri::generate_context!())
+        .expect("failed to run the Research Evaluation Assistant");
+}
