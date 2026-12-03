@@ -52,6 +52,10 @@ fn tauri_config_restricts_the_content_security_policy() {
         .expect("app.security.csp must be a restrictive policy, not null");
     assert!(csp.contains("default-src 'self'"));
     assert!(!csp.contains("unsafe-eval"));
+    assert!(
+        !csp.contains("unsafe-inline") || !csp.contains("script-src"),
+        "the production CSP must not allow inline scripts"
+    );
 }
 
 #[test]
