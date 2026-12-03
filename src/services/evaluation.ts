@@ -37,3 +37,12 @@ export async function estimateEvaluation(path: string): Promise<EvaluationEstima
     throw reasonOf(reason, 'The cost could not be estimated.');
   }
 }
+
+/** Stops the evaluation in progress before its next step. Resolves with whether one was going. */
+export async function cancelEvaluation(): Promise<boolean> {
+  try {
+    return await invoke<boolean>('cancel_evaluation');
+  } catch (reason) {
+    throw reasonOf(reason, 'The evaluation could not be cancelled.');
+  }
+}
