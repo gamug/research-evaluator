@@ -2,6 +2,7 @@
 
 use tauri::State;
 
+use crate::config::compare::{self, Comparison};
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::store::Store;
 
@@ -45,4 +46,10 @@ pub fn get_revision(
     revision_id: i64,
 ) -> Result<serde_json::Value, String> {
     projects::get_revision(&store, revision_id)
+}
+
+/// Compares two stored revisions locally: score, step, metric and section changes, `b - a`.
+#[tauri::command]
+pub fn compare_revisions(store: State<'_, Store>, a: i64, b: i64) -> Result<Comparison, String> {
+    compare::compare_revisions(&store, a, b)
 }
