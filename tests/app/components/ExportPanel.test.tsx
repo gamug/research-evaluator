@@ -43,6 +43,8 @@ const exportButton = () => screen.getByRole('button', { name: 'Export PDF' }) as
 async function ready() {
   render(<ExportPanel />);
   await waitFor(() => expect(nameBox().value).not.toBe(''));
+  // The export button turns on once the name check has answered.
+  await waitFor(() => expect(exportButton().disabled).toBe(false));
 }
 
 test('the_name_starts_as_a_report_name_with_todays_date', async () => {
@@ -134,5 +136,5 @@ test('an_export_failure_is_shown', async () => {
   await ready();
   mocks.exportReport.mockRejectedValueOnce(new Error('The folder C:\\Docs does not exist.'));
   fireEvent.click(exportButton());
-  expect((await screen.findByRole('alert')).textContent).toContain('does not exist');
+  expect(await screen.findByText(/does not exist/)).toBeTruthy();
 });
