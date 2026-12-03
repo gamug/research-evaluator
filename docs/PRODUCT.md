@@ -118,7 +118,7 @@
 #### Exception Flow `UC-005-EX1`: Same content already in the project
 1. At step 2, if the content matches a revision of the project, the system refuses the file, names the matching revision, and makes no LLM call.
 
-### Use Case `UC-006`: Understand what changed between two revisions (proposed 2026-12-03, pending approval)
+### Use Case `UC-006`: Understand what changed between two revisions (approved by gamug on 2026-12-03)
 
 - **Primary Actor**: Researcher
 - **Preconditions**: `UC-005` is complete and the project has two revisions whose text was kept.
@@ -136,7 +136,7 @@
 #### Exception Flow `UC-006-EX2`: One section report fails
 1. At step 3, if the call for a section fails, the other reports are kept and the failed section offers a retry.
 
-### Use Case `UC-007`: Chat with a revision (proposed 2026-12-03, pending approval)
+### Use Case `UC-007`: Chat with a revision (approved by gamug on 2026-12-03)
 
 - **Primary Actor**: Researcher
 - **Preconditions**: `UC-005` is complete and the revision's text has been indexed.
@@ -157,7 +157,7 @@
 ### Scope Boundary
 
 - **In scope**: Single-user Windows desktop, PDF/DOCX input, DeepSeek, scoring, PDF report.
-- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03. Change reports and revision chat, `UC-006` and `UC-007`, are proposed on the same date and need approval.)
+- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03. Change reports and revision chat, `UC-006` and `UC-007`, were approved by gamug on 2026-12-03.)
 
 ---
 

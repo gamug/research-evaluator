@@ -190,7 +190,7 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 
 **MVP Won't Have**: multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant, evaluation history screen.
 
-> **Proposed 2026-12-03, pending approval of `UC-006`, `UC-007`, `adr-017` to `adr-020`, and the dependencies they name.** `FR-026` to `FR-031` make the comparison deeper and add a chat with each revision. They keep the text of a revision (the owner chose this on 2026-12-03), which replaces the no-text rule of `adr-016`. No Work Item `WI-034` to `WI-044` starts before the gate in `PLAN.md` is cleared.
+> **Proposed and approved by gamug on 2026-12-03 (approval of `UC-006`, `UC-007`, `adr-017` to `adr-020`, and the dependencies they name; the exact crates and model are still confirmed after the spike in `TASK-073`).** `FR-026` to `FR-031` make the comparison deeper and add a chat with each revision. They keep the text of a revision (the owner chose this on 2026-12-03), which replaces the no-text rule of `adr-016`. The gate in `PLAN.md` is cleared for the schema changes and the design.
 
 ### FR-026 — Compare revisions in depth
 

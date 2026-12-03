@@ -721,14 +721,14 @@ Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 - **Action:** Files: modify `src/pages/Projects.tsx`, `src/services/projects.ts`. A `Clone` action that asks for the new name (prefilled `<name> copy`). Tests: `clone_asks_for_a_name_and_adds_the_project`, `a_refused_name_shows_why`.
 
 
-# Comparison reports and revision chat (proposed 2026-12-03, gate open: see PLAN.md)
+# Comparison reports and revision chat (approved 2026-12-03; the crate and model choice waits for the TASK-073 spike)
 
 
 ## WI-034 — Revision text storage
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-070 — Migration 004 and the chunk store
 
@@ -751,7 +751,7 @@ Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-072 — Embedder trait and the fake embedder
 
@@ -782,7 +782,7 @@ Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-075 — sqlite-vec and migration 005
 
@@ -805,7 +805,7 @@ Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-077 — Index a revision
 
@@ -836,7 +836,7 @@ Parent: FR-028. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-031. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-031. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-080 — Add text to an older revision (backend)
 
@@ -859,7 +859,7 @@ Parent: FR-031. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-026. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-082 — Section text diff
 
@@ -898,7 +898,7 @@ Parent: FR-026. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-027. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-086 — Section change report: skill and schema
 
@@ -921,7 +921,7 @@ Parent: FR-027. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-027. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-088 — Change reports in the comparison view
 
@@ -936,7 +936,7 @@ Parent: FR-027. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-029. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-089 — Retrieve the chunks for a question
 
@@ -959,7 +959,7 @@ Parent: FR-029. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-029. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-091 — Chat tab
 
@@ -982,7 +982,7 @@ Parent: FR-029. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Compariso
 
 - [ ] **Done** (checked only when every task below is checked)
 
-Parent: FR-030. Proposed 2026-12-03; blocked by the gate in `PLAN.md` (Comparison reports and revision chat).
+Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-093 — Store the chat
 

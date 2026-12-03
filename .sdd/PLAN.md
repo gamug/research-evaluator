@@ -466,7 +466,7 @@ A clone action in the project manager that asks for a new name and copies the pr
 
 **Exit criteria:** The clone has the same revisions as the source, edits to one do not change the other, and re-submitting a copied revision's content to the clone is refused.
 
-### Comparison reports and revision chat (proposed 2026-12-03)
+### Comparison reports and revision chat (approved 2026-12-03)
 
 Added after the product owner asked for a more robust comparison, a written report of the changes and improvements in each section, and a chat with each revision that answers questions about the document with retrieval-augmented generation (RAG). The owner chose on 2026-12-03: keep the text of each revision as chunks, indexed at the very end of the revision process in the background; embeddings from a local ONNX model; vectors in `sqlite-vec` inside the same SQLite file; a local diff plus one LLM summary per changed section.
 
@@ -478,7 +478,7 @@ How it fits together:
 - **Revisions saved before this work** have no text. Their comparison stays hash-based and says so. Choosing the original file can add the text, if its fingerprint matches (`WI-038`).
 - **Tests stay hermetic**: DeepSeek is mocked and the embedder is a deterministic fake behind a trait. Only one ignored test loads the real model.
 
-**Gate (open):** the owner approves `UC-006` and `UC-007` in `docs/PRODUCT.md`, `adr-017` to `adr-020` (they replace the no-text rule of `adr-016`, add `sqlite-vec`, the ONNX runtime crate and a model of about 100 MB or more, and widen what is sent to the LLM), the SQLite migrations 004 to 007, and the exact crates and model after the spike in `TASK-073` (`CLAUDE.md`: ask before schema changes, heavy dependencies and external services). Nothing in `WI-034` to `WI-044` starts before that. Order: WI-034, WI-035, WI-036, WI-037, then WI-039 and WI-040 and WI-041, WI-042 to WI-044, and WI-038 last.
+**Gate (cleared by gamug on 2026-12-03, except the exact crates and model, which `TASK-073` confirms after its spike):** the owner approved `UC-006` and `UC-007` in `docs/PRODUCT.md`, `adr-017` to `adr-020` (they replace the no-text rule of `adr-016`, add `sqlite-vec`, the ONNX runtime crate and a model of about 100 MB or more, and widen what is sent to the LLM), the SQLite migrations 004 to 007, and the exact crates and model after the spike in `TASK-073` (`CLAUDE.md`: ask before schema changes, heavy dependencies and external services). Order: WI-034, WI-035, WI-036, WI-037, then WI-039 and WI-040 and WI-041, WI-042 to WI-044, and WI-038 last.
 
 #### WI-034 — Revision text storage
 

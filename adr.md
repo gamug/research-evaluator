@@ -407,10 +407,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-017`: Keep the text of each revision as chunks in SQLite, indexed in the background
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-03
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -433,10 +433,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-018`: Store vectors with sqlite-vec in the same SQLite file
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-03
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -459,10 +459,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-019`: Embed text with a local ONNX model shipped in the installer
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-03
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
@@ -485,10 +485,10 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 
 ### `adr-020`: Send changed sections and retrieved excerpts to DeepSeek, only after confirmation
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Proposed on**: 2026-12-03
-- **Approved by**: N/A
-- **Approved on**: N/A
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
 - **Rejected by**: N/A
 - **Rejected on**: N/A
 - **Rejection reason**: N/A
