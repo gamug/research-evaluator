@@ -5,13 +5,15 @@
 
 use std::time::Duration;
 
+use serde::Serialize;
 use serde_json::json;
 
 pub use super::retry::StepError;
 use super::retry::{with_retries_after, ATTEMPTS, BASE_DELAY};
+use super::rubric::overall_score;
 use super::schema::{load_prompt, StepResult};
 use super::{ReportLanguage, Step};
-use crate::llm::{CompletionRequest, LlmProvider};
+use crate::llm::{CompletionRequest, LlmError, LlmProvider};
 use crate::parser::metrics::{compute_metrics, Metrics};
 use crate::parser::model::{Document, SectionPresence};
 
@@ -19,6 +21,67 @@ use crate::parser::model::{Document, SectionPresence};
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvaluationRun {
     pub steps: Vec<(Step, Result<StepResult, StepError>)>,
+}
+
+impl EvaluationRun {
+    /// The steps that failed (a missing section is not a failure), in order.
+    pub fn failed_steps(&self) -> Vec<Step> {
+        self.steps
+            .iter()
+            .filter(|(_, result)| matches!(result, Err(error) if *error != StepError::NotFound))
+            .map(|(step, _)| *step)
+            .collect()
+    }
+
+    /// The overall score, or `None` while any step has failed (a partial run is never shown as
+    /// a final result) or when no step has a score. Missing sections are left out (adr-007).
+    pub fn overall_score(&self) -> Option<f32> {
+        if !self.failed_steps().is_empty() {
+            return None;
+        }
+        let scores: Vec<(Step, f32)> = self
+            .steps
+            .iter()
+            .filter_map(|(step, result)| result.as_ref().ok().map(|r| (*step, r.score)))
+            .collect();
+        overall_score(&scores)
+    }
+
+    /// The run as the frontend receives it.
+    pub fn report(&self) -> RunReport {
+        RunReport {
+            steps: self
+                .steps
+                .iter()
+                .map(|(step, result)| StepReport {
+                    step: *step,
+                    result: result.as_ref().ok().cloned(),
+                    error: result.as_ref().err().map(ToString::to_string),
+                    not_found: matches!(result, Err(StepError::NotFound)),
+                })
+                .collect(),
+            overall: self.overall_score(),
+        }
+    }
+}
+
+/// One step as the frontend sees it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct StepReport {
+    pub step: Step,
+    pub result: Option<StepResult>,
+    /// A reason that is safe to show; never the model's answer.
+    pub error: Option<String>,
+    /// The section was not found, so the step was left out of the score.
+    pub not_found: bool,
+}
+
+/// A run as the frontend sees it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RunReport {
+    pub steps: Vec<StepReport>,
+    /// `None` while a step has failed or when nothing could be scored.
+    pub overall: Option<f32>,
 }
 
 /// Runs all seven steps. A step that fails in a way that can pass on its own is tried up to
@@ -38,28 +101,71 @@ pub async fn evaluate_document_with_delay<P: LlmProvider>(
     language: ReportLanguage,
     base_delay: Duration,
 ) -> EvaluationRun {
+    run_steps(doc, provider, language, base_delay, None, &Step::ALL).await
+}
+
+/// Runs again only the steps in `again`, keeping the results of the others from `previous`.
+/// The Consistency step is rerun only when it is listed, and then reads the current results.
+pub async fn retry_steps<P: LlmProvider>(
+    doc: &Document,
+    provider: &P,
+    language: ReportLanguage,
+    previous: EvaluationRun,
+    again: &[Step],
+) -> EvaluationRun {
+    retry_steps_with_delay(doc, provider, language, previous, again, BASE_DELAY).await
+}
+
+/// Like [`retry_steps`] with a custom first pause between tries.
+pub async fn retry_steps_with_delay<P: LlmProvider>(
+    doc: &Document,
+    provider: &P,
+    language: ReportLanguage,
+    previous: EvaluationRun,
+    again: &[Step],
+    base_delay: Duration,
+) -> EvaluationRun {
+    run_steps(doc, provider, language, base_delay, Some(previous), again).await
+}
+
+async fn run_steps<P: LlmProvider>(
+    doc: &Document,
+    provider: &P,
+    language: ReportLanguage,
+    base_delay: Duration,
+    previous: Option<EvaluationRun>,
+    only: &[Step],
+) -> EvaluationRun {
     let metrics = compute_metrics(doc);
     let mut steps: Vec<(Step, Result<StepResult, StepError>)> = Vec::new();
+    // Set when the provider rejects the key during this run: no further call is made with it.
+    let mut key_rejected = false;
 
     for step in Step::ALL {
-        let outcome = match step.section_kind() {
+        if !only.contains(&step) {
+            if let Some(kept) = previous
+                .as_ref()
+                .and_then(|run| run.steps.iter().find(|(s, _)| *s == step))
+            {
+                steps.push(kept.clone());
+                continue;
+            }
+        }
+        let payload = match step.section_kind() {
             Some(kind) => match doc.section(kind) {
-                SectionPresence::Found(section) if !section.text.trim().is_empty() => {
-                    let payload = json!({
-                        "step": step.key(),
-                        "report_language": language.code(),
-                        "document_language_hint": "unknown",
-                        "section_title": section.title,
-                        "section_text": section.text,
-                        "metrics": metrics_json(&metrics),
-                    });
-                    run_step(provider, step, language, &payload, base_delay).await
-                }
+                SectionPresence::Found(section) if !section.text.trim().is_empty() => Some(json!({
+                    "step": step.key(),
+                    "report_language": language.code(),
+                    "document_language_hint": "unknown",
+                    "section_title": section.title,
+                    "section_text": section.text,
+                    "metrics": metrics_json(&metrics),
+                })),
                 // A heading with nothing under it has nothing to judge.
-                _ => Err(StepError::NotFound),
+                _ => None,
             },
             None => {
-                let previous: Vec<_> = steps
+                let previous_steps: Vec<_> = steps
                     .iter()
                     .filter_map(|(step, result)| {
                         result.as_ref().ok().map(|result| {
@@ -71,20 +177,25 @@ pub async fn evaluate_document_with_delay<P: LlmProvider>(
                         })
                     })
                     .collect();
-                if previous.is_empty() {
-                    Err(StepError::NotFound)
-                } else {
-                    let payload = json!({
+                (!previous_steps.is_empty()).then(|| {
+                    json!({
                         "step": step.key(),
                         "report_language": language.code(),
                         "document_language_hint": "unknown",
-                        "previous_steps": previous,
+                        "previous_steps": previous_steps,
                         "metrics": metrics_json(&metrics),
-                    });
-                    run_step(provider, step, language, &payload, base_delay).await
-                }
+                    })
+                })
             }
         };
+        let outcome = match payload {
+            None => Err(StepError::NotFound),
+            Some(_) if key_rejected => Err(StepError::Llm(LlmError::Unauthorized)),
+            Some(payload) => run_step(provider, step, language, &payload, base_delay).await,
+        };
+        if outcome == Err(StepError::Llm(LlmError::Unauthorized)) {
+            key_rejected = true;
+        }
         steps.push((step, outcome));
     }
     EvaluationRun { steps }

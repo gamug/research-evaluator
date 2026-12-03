@@ -16,6 +16,7 @@ pub fn run() {
             // The settings database lives in the per-user app data folder.
             let folder = app.path().app_data_dir()?;
             app.manage(config::store::open_settings_store(&folder)?);
+            app.manage(commands::evaluation::EvaluationSession::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -25,7 +26,8 @@ pub fn run() {
             commands::settings::check_stored_api_key,
             commands::consent::consent_accepted,
             commands::consent::accept_consent,
-            commands::evaluation::inspect_file
+            commands::evaluation::inspect_file,
+            commands::evaluation::retry_steps
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");
