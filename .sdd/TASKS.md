@@ -388,7 +388,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-018 — Progress and cancel
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-040 — Emit progress and support cancel
 
@@ -400,7 +400,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-041 — Show progress in the UI
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-018
 - **Depends on:** TASK-040
 - **Acceptance criteria:** AC-FR011-01
