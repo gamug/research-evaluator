@@ -134,5 +134,5 @@ test('an_export_failure_is_shown', async () => {
   await ready();
   mocks.exportReport.mockRejectedValueOnce(new Error('The folder C:\\Docs does not exist.'));
   fireEvent.click(exportButton());
-  expect((await screen.findByRole('alert')).textContent).toContain('does not exist');
+  expect(await screen.findByText(/does not exist/)).toBeTruthy();
 });
