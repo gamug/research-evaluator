@@ -1,6 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import App from '../../src/App';
+
+vi.mock('../../src/services/settings', () => ({
+  saveApiKey: () => Promise.resolve(),
+  hasApiKey: () => Promise.resolve(false),
+  checkStoredApiKey: () => Promise.resolve(),
+}));
 
 afterEach(cleanup);
 
