@@ -164,7 +164,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-017 — Add the Tauri crate, relocate the Rust folders, and make CI run on Windows
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** WI-006 (complete)
 - **Acceptance criteria:** AC-FR002-01
@@ -176,7 +176,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-007
 - **Depends on:** TASK-017
 - **Acceptance criteria:** AC-FR002-01
-- **Action:** Files: create `index.html`, `vite.config.ts`, `src/main.tsx`, `src/pages/Home.tsx`, the Tailwind and shadcn/ui configuration. Test: `tests/app/pages/Home.test.tsx` named `home_shows_the_application_title` asserts the text `Research Evaluation Assistant`. Verify: `pnpm test` passes and `pnpm tauri build --debug` succeeds locally; CI does not run the bundle build (the installer build is WI-023). React, Tailwind and shadcn/ui are already approved by adr-001.
+- **Action:** Files: create `index.html`, `vite.config.ts`, `src/main.tsx`, `src/pages/Home.tsx`, the Tailwind and shadcn/ui configuration. Test: `tests/app/pages/Home.test.tsx` named `home_shows_the_application_title` asserts the text `Research Evaluation Assistant`. Also switch `frontendDist` in `src-tauri/tauri.conf.json` from `../assets` to the Vite output, set `devUrl` and `beforeDevCommand`, and delete the placeholder `assets/index.html`. Verify: `pnpm test` passes and `pnpm tauri build --debug` succeeds locally; CI does not run the bundle build (the installer build is WI-023). React, Tailwind and shadcn/ui are already approved by adr-001.
 
 ### TASK-019 — Add the LlmProvider trait and the DeepSeek key check
 
@@ -480,7 +480,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 - **Work Item:** WI-023
 - **Depends on:** WI-020 (complete)
 - **Acceptance criteria:** AC-FR018-01
-- **Action:** Files: modify `src-tauri/tauri.conf.json` (bundle target `nsis`, WebView2 bootstrapper, Start menu shortcut), create `scripts/build-installer.sh` and `scripts/check-installer.sh`. `scripts/build-installer.sh` runs `pnpm tauri build` and prints the installer path. `scripts/check-installer.sh` exits 1 if the installer is missing and prints its size in MB; above 20 MB it prints a warning (the figure is an aspiration, not a gate) and the warning is reported in the task's completion note to the product owner. Manual verification, recorded per target in the task: on a Windows 10 virtual machine and on a Windows 11 virtual machine, install, find the Start menu shortcut, launch, and uninstall; note the SmartScreen prompt (the installer is unsigned in the MVP, `RSK-008`) and that the WebView2 bootstrapper needs internet access on first install. Add an Installing section to `README.md` that explains the SmartScreen warning (choose More info, then Run anyway) and the internet requirement of the WebView2 bootstrapper.
+- **Action:** Files: replace the placeholder `src-tauri/icons/icon.ico` with a multi-size icon (16 to 256 px), modify `src-tauri/tauri.conf.json` (bundle target `nsis`, WebView2 bootstrapper, Start menu shortcut), create `scripts/build-installer.sh` and `scripts/check-installer.sh`. `scripts/build-installer.sh` runs `pnpm tauri build` and prints the installer path. `scripts/check-installer.sh` exits 1 if the installer is missing and prints its size in MB; above 20 MB it prints a warning (the figure is an aspiration, not a gate) and the warning is reported in the task's completion note to the product owner. Manual verification, recorded per target in the task: on a Windows 10 virtual machine and on a Windows 11 virtual machine, install, find the Start menu shortcut, launch, and uninstall; note the SmartScreen prompt (the installer is unsigned in the MVP, `RSK-008`) and that the WebView2 bootstrapper needs internet access on first install. Add an Installing section to `README.md` that explains the SmartScreen warning (choose More info, then Run anyway) and the internet requirement of the WebView2 bootstrapper.
 
 ### TASK-049 — Build the installer in CI
 

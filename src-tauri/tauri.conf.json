@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Research Evaluation Assistant",
+  "version": "0.0.0",
+  "identifier": "com.gamug.research-evaluator",
+  "build": {
+    "frontendDist": "../assets"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Research Evaluation Assistant",
+        "width": 1100,
+        "height": 760,
+        "minWidth": 800,
+        "minHeight": 600
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"]
+  }
+}
