@@ -1,6 +1,7 @@
 //! The evaluation skill: the seven steps, their prompts and the result schema. The prompts live
 //! in `skills/research-evaluator/` and are compiled into the application.
 
+pub mod cost;
 pub mod retry;
 pub mod rubric;
 pub mod run;

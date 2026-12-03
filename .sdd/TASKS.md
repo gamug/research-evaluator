@@ -372,7 +372,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-038 — Estimate the cost
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-017
 - **Depends on:** WI-014 (complete)
 - **Acceptance criteria:** AC-FR016-01
