@@ -212,3 +212,62 @@ fn a_lone_numeral_is_not_stripped_to_nothing() {
     assert_eq!(classify_heading("I"), SectionKind::Other);
     assert_eq!(classify_heading("2"), SectionKind::Other);
 }
+
+mod presence {
+    use research_evaluator_lib::parser::model::{
+        Document, FileKind, Section, SectionKind, SectionPresence,
+    };
+
+    fn section(kind: SectionKind, title: &str, text: &str) -> Section {
+        Section {
+            kind,
+            title: title.to_owned(),
+            text: text.to_owned(),
+        }
+    }
+
+    #[test]
+    fn missing_objectives_is_not_found() {
+        let mut document = Document::new(FileKind::Docx);
+        document
+            .sections
+            .push(section(SectionKind::Problem, "Introduction", "text"));
+        assert_eq!(
+            document.section(SectionKind::Objectives),
+            SectionPresence::NotFound
+        );
+        assert!(matches!(
+            document.section(SectionKind::Problem),
+            SectionPresence::Found(_)
+        ));
+    }
+
+    #[test]
+    fn duplicate_headings_use_the_first_section() {
+        let mut document = Document::new(FileKind::Docx);
+        document
+            .sections
+            .push(section(SectionKind::Results, "Results", "first"));
+        document.sections.push(section(
+            SectionKind::Results,
+            "Results and Discussion",
+            "second",
+        ));
+        match document.section(SectionKind::Results) {
+            SectionPresence::Found(found) => assert_eq!(found.text, "first"),
+            SectionPresence::NotFound => panic!("expected a section"),
+        }
+    }
+
+    #[test]
+    fn other_is_never_found() {
+        let mut document = Document::new(FileKind::Docx);
+        document
+            .sections
+            .push(section(SectionKind::Other, "Abstract", "text"));
+        assert_eq!(
+            document.section(SectionKind::Other),
+            SectionPresence::NotFound
+        );
+    }
+}

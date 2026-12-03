@@ -43,7 +43,27 @@ pub struct Document {
     pub source: FileKind,
 }
 
+/// Whether a section kind was found in the document. A section that is not found is excluded
+/// from the score and the weights are renormalized (adr-007); it is never a zero.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SectionPresence<'a> {
+    Found(&'a Section),
+    NotFound,
+}
+
 impl Document {
+    /// The first section of `kind`; when a heading of the same kind appears twice, the first one
+    /// wins. `SectionKind::Other` is never found, because it is not a section to evaluate.
+    pub fn section(&self, kind: SectionKind) -> SectionPresence<'_> {
+        if kind == SectionKind::Other {
+            return SectionPresence::NotFound;
+        }
+        self.sections
+            .iter()
+            .find(|section| section.kind == kind)
+            .map_or(SectionPresence::NotFound, SectionPresence::Found)
+    }
+
     /// An empty document read from a file of kind `source`.
     pub fn new(source: FileKind) -> Self {
         Self {
