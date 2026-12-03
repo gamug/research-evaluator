@@ -43,6 +43,7 @@ pub fn run() {
             commands::export::get_report_data,
             commands::export::export_report,
             commands::export::default_report_folder,
+            commands::export::check_report_name,
             commands::export::suggest_report_name
         ])
         .run(tauri::generate_context!())

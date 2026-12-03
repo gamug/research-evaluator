@@ -78,6 +78,15 @@ export async function defaultReportFolder(): Promise<string> {
   }
 }
 
+/** The name as it will be saved (`.pdf` added when missing). Rejects with why it is refused. */
+export async function checkReportName(name: string): Promise<string> {
+  try {
+    return await invoke<string>('check_report_name', { name });
+  } catch (reason) {
+    throw reasonOf(reason, 'This file name cannot be used.');
+  }
+}
+
 /** A report name for `date` that is not used yet in `folder`: `report_YYYY_MM_DD.pdf`. */
 export async function suggestReportName(folder: string, date: Date): Promise<string> {
   return invoke<string>('suggest_report_name', {

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import CostConfirmDialog from '../components/CostConfirmDialog';
 import EvaluationProgress from '../components/EvaluationProgress';
+import ExportPanel from '../components/ExportPanel';
 import FileDropZone from '../components/FileDropZone';
 import ScoreMatrix from '../components/ScoreMatrix';
 import {
   estimateEvaluation,
-  exportReport,
   retrySteps,
   startEvaluation,
   type EvaluationEstimate,
@@ -124,7 +124,7 @@ function Finished({
       {failed.length === 0 && report.overall !== null ? (
         <>
           <Results payload={report} embedded />
-          <ExportReport />
+          <ExportPanel />
         </>
       ) : (
         <section aria-labelledby="incomplete-title" className="flex flex-col gap-3">
@@ -156,61 +156,5 @@ function Finished({
         Evaluate another file
       </button>
     </>
-  );
-}
-
-function ExportReport() {
-  const [path, setPath] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
-
-  async function onExport(event: React.FormEvent) {
-    event.preventDefault();
-    if (!path.trim()) {
-      setStatus({ ok: false, text: 'Type where to save the report, ending in .pdf.' });
-      return;
-    }
-    setBusy(true);
-    setStatus(null);
-    try {
-      const typed = path.trim();
-      const cut = Math.max(typed.lastIndexOf('\\'), typed.lastIndexOf('/'));
-      // Until the folder and name are separate fields (TASK-053), split the typed path.
-      await exportReport(typed.slice(0, cut + 1) || '.', typed.slice(cut + 1), true);
-      setStatus({ ok: true, text: `The report was saved to ${path.trim()}.` });
-    } catch (reason) {
-      setStatus({ ok: false, text: messageOf(reason, 'The report could not be exported.') });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={onExport} className="flex flex-col gap-2" aria-label="Export the report">
-      <label htmlFor="export-path" className="text-sm font-medium">
-        Save the report as a PDF at
-      </label>
-      <div className="flex gap-2">
-        <input
-          id="export-path"
-          value={path}
-          onChange={(event) => setPath(event.target.value)}
-          placeholder="C:\Users\you\Documents\report.pdf"
-          disabled={busy}
-          className="flex-1 rounded border border-border px-2 py-1 text-sm"
-        />
-        <button type="submit" disabled={busy} className="rounded border px-3 py-1 text-sm">
-          {busy ? 'Exporting…' : 'Export PDF'}
-        </button>
-      </div>
-      {status && (
-        <p
-          role={status.ok ? 'status' : 'alert'}
-          className={status.ok ? 'text-sm' : 'text-sm text-red-700'}
-        >
-          {status.text}
-        </p>
-      )}
-    </form>
   );
 }
