@@ -599,7 +599,7 @@ Parent: FR-020. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-059 — Choose the project and label on Home
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-028
 - **Depends on:** TASK-058
 - **Acceptance criteria:** AC-FR020-01

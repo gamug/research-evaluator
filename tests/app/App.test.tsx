@@ -31,6 +31,8 @@ vi.mock('../../src/services/evaluation', () => ({
   checkReportName: (n: string) => Promise.resolve(n),
 }));
 
+vi.mock('../../src/services/projects', () => ({ listProjects: () => Promise.resolve([]) }));
+
 const consent = vi.hoisted(() => ({ accepted: true }));
 
 vi.mock('../../src/services/consent', () => ({
