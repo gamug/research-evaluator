@@ -27,6 +27,8 @@ pub enum StepError {
     Llm(LlmError),
     /// The provider answered, but not in the format the step requires.
     Schema(SchemaError),
+    /// The run was cancelled before this step started. Retrying the step runs it.
+    Cancelled,
 }
 
 impl fmt::Display for StepError {
@@ -35,6 +37,7 @@ impl fmt::Display for StepError {
             Self::NotFound => write!(f, "Not found"),
             Self::Llm(error) => write!(f, "{error}"),
             Self::Schema(error) => write!(f, "{error}"),
+            Self::Cancelled => write!(f, "Cancelled"),
         }
     }
 }
@@ -47,7 +50,9 @@ impl StepError {
         match self {
             Self::Llm(LlmError::Unreachable | LlmError::RateLimited | LlmError::Server(_)) => true,
             Self::Schema(_) => true,
-            Self::Llm(LlmError::Unauthorized | LlmError::Other(_)) | Self::NotFound => false,
+            Self::Llm(LlmError::Unauthorized | LlmError::Other(_))
+            | Self::NotFound
+            | Self::Cancelled => false,
         }
     }
 }

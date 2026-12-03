@@ -8,6 +8,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::json;
 
+use super::progress::{Observer, Progress, StepStatus};
 pub use super::retry::StepError;
 use super::retry::{with_retries_after, ATTEMPTS, BASE_DELAY};
 use super::rubric::overall_score;
@@ -101,7 +102,29 @@ pub async fn evaluate_document_with_delay<P: LlmProvider>(
     language: ReportLanguage,
     base_delay: Duration,
 ) -> EvaluationRun {
-    run_steps(doc, provider, language, base_delay, None, &Step::ALL).await
+    evaluate_document_observed(doc, provider, language, base_delay, &Observer::silent()).await
+}
+
+/// Like [`evaluate_document_with_delay`], reporting each step to `observer` and stopping before
+/// the next step once its token is cancelled. The steps that did not start have the result
+/// [`StepError::Cancelled`].
+pub async fn evaluate_document_observed<P: LlmProvider>(
+    doc: &Document,
+    provider: &P,
+    language: ReportLanguage,
+    base_delay: Duration,
+    observer: &Observer<'_>,
+) -> EvaluationRun {
+    run_steps(
+        doc,
+        provider,
+        language,
+        base_delay,
+        None,
+        &Step::ALL,
+        observer,
+    )
+    .await
 }
 
 /// Runs again only the steps in `again`, keeping the results of the others from `previous`.
@@ -125,7 +148,38 @@ pub async fn retry_steps_with_delay<P: LlmProvider>(
     again: &[Step],
     base_delay: Duration,
 ) -> EvaluationRun {
-    run_steps(doc, provider, language, base_delay, Some(previous), again).await
+    retry_steps_observed(
+        doc,
+        provider,
+        language,
+        previous,
+        again,
+        base_delay,
+        &Observer::silent(),
+    )
+    .await
+}
+
+/// Like [`retry_steps_with_delay`], reporting each rerun step to `observer`.
+pub async fn retry_steps_observed<P: LlmProvider>(
+    doc: &Document,
+    provider: &P,
+    language: ReportLanguage,
+    previous: EvaluationRun,
+    again: &[Step],
+    base_delay: Duration,
+    observer: &Observer<'_>,
+) -> EvaluationRun {
+    run_steps(
+        doc,
+        provider,
+        language,
+        base_delay,
+        Some(previous),
+        again,
+        observer,
+    )
+    .await
 }
 
 async fn run_steps<P: LlmProvider>(
@@ -135,21 +189,33 @@ async fn run_steps<P: LlmProvider>(
     base_delay: Duration,
     previous: Option<EvaluationRun>,
     only: &[Step],
+    observer: &Observer<'_>,
 ) -> EvaluationRun {
+    let report = |step: Step, status: StepStatus| (observer.progress)(Progress { step, status });
+    let kept = |step: Step| {
+        (!only.contains(&step))
+            .then(|| {
+                previous
+                    .as_ref()
+                    .and_then(|run| run.steps.iter().find(|(s, _)| *s == step))
+            })
+            .flatten()
+    };
+    // Every step that will run is announced before the first one starts.
+    for step in Step::ALL {
+        if kept(step).is_none() {
+            report(step, StepStatus::Pending);
+        }
+    }
     let metrics = compute_metrics(doc);
     let mut steps: Vec<(Step, Result<StepResult, StepError>)> = Vec::new();
     // Set when the provider rejects the key during this run: no further call is made with it.
     let mut key_rejected = false;
 
     for step in Step::ALL {
-        if !only.contains(&step) {
-            if let Some(kept) = previous
-                .as_ref()
-                .and_then(|run| run.steps.iter().find(|(s, _)| *s == step))
-            {
-                steps.push(kept.clone());
-                continue;
-            }
+        if let Some(earlier) = kept(step) {
+            steps.push(earlier.clone());
+            continue;
         }
         let payload = match step.section_kind() {
             Some(kind) => match doc.section(kind) {
@@ -188,11 +254,27 @@ async fn run_steps<P: LlmProvider>(
                 })
             }
         };
+        // Only a step that had something to send is cancelled; a missing section stays missing.
+        if payload.is_some() && observer.cancel.is_cancelled() {
+            report(step, StepStatus::Cancelled);
+            steps.push((step, Err(StepError::Cancelled)));
+            continue;
+        }
         let outcome = match payload {
             None => Err(StepError::NotFound),
             Some(_) if key_rejected => Err(StepError::Llm(LlmError::Unauthorized)),
-            Some(payload) => run_step(provider, step, language, &payload, base_delay).await,
+            Some(payload) => {
+                report(step, StepStatus::Running);
+                run_step(provider, step, language, &payload, base_delay).await
+            }
         };
+        report(
+            step,
+            match &outcome {
+                Ok(_) | Err(StepError::NotFound) => StepStatus::Done,
+                Err(_) => StepStatus::Failed,
+            },
+        );
         if outcome == Err(StepError::Llm(LlmError::Unauthorized)) {
             key_rejected = true;
         }
