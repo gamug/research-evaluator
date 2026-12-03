@@ -7,6 +7,8 @@ pub mod commands;
 pub mod config;
 pub mod llm;
 pub mod parser;
+#[cfg(windows)]
+pub mod pdf;
 pub mod skill;
 
 /// Builds and runs the Tauri application.
@@ -32,7 +34,9 @@ pub fn run() {
             commands::evaluation::start_evaluation,
             commands::evaluation::get_cost_cap,
             commands::evaluation::set_cost_cap,
-            commands::evaluation::cancel_evaluation
+            commands::evaluation::cancel_evaluation,
+            commands::export::get_report_data,
+            commands::export::export_report
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");

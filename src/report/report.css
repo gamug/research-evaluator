@@ -1,0 +1,102 @@
+/* The report is read on screen and printed to A4 by the webview. WebView2 ignores @page size,
+   so the page size and margins are set by the backend; this file only controls the breaks. */
+.report {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #0f172a;
+}
+.report h1 {
+  font-size: 2rem;
+  font-weight: 700;
+}
+.report h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+.report section {
+  margin-bottom: 1.5rem;
+}
+.report-cover {
+  display: flex;
+  min-height: 30rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.report-score {
+  font-size: 3rem;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+.report-card {
+  border: 1px solid #c7d2fe;
+  border-radius: 0.5rem;
+  background: #eef2ff;
+  padding: 0.5rem 0.75rem;
+}
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.report-metrics dt {
+  font-size: 0.75rem;
+  color: #475569;
+}
+.report-metrics dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.report table th {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+.report-assessment h3 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.report-priority-high {
+  color: #b91c1c;
+}
+.report-priority-medium {
+  color: #b45309;
+}
+.report-priority-low {
+  color: #475569;
+}
+
+@media print {
+  .report {
+    max-width: none;
+    padding: 0;
+  }
+  .report-cover {
+    break-after: page;
+  }
+  .report-break {
+    break-before: page;
+  }
+  .report-card,
+  .report-assessment,
+  .report tr,
+  .report li,
+  .report svg {
+    break-inside: avoid;
+  }
+  .report h2,
+  .report h3 {
+    break-after: avoid;
+  }
+  .report table {
+    break-inside: auto;
+  }
+  .report thead {
+    display: table-header-group;
+  }
+}

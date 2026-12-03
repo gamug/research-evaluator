@@ -23,6 +23,11 @@ tauri = { version = "2", features = [] }
 tokio = { version = "1.54.1", features = ["time"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"
+windows-core = "0.62"
+
 [dev-dependencies]
 tempfile = "3.27.0"
 tokio = { version = "1.54.1", features = ["macros", "rt", "test-util"] }

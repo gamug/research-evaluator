@@ -1,25 +1,53 @@
 import type { StepPayload } from '../types/evaluation';
 import { WEIGHTS } from '../types/evaluation';
-import { STEP_LABELS } from '../types/progress';
+import { STEP_LABELS, type StepKey } from '../types/progress';
+
+export type ScoreMatrixText = {
+  caption: string;
+  step: string;
+  weight: string;
+  score: string;
+  justification: string;
+  notFound: string;
+  noResult: string;
+  labels: Record<StepKey, string>;
+};
+
+const ENGLISH: ScoreMatrixText = {
+  caption: 'Score per step',
+  step: 'Step',
+  weight: 'Weight',
+  score: 'Score',
+  justification: 'Justification',
+  notFound: 'Not found: left out of the score.',
+  noResult: 'No result.',
+  labels: STEP_LABELS,
+};
 
 /** One row per step: its weight, its score out of 5 and the reasoning. */
-export default function ScoreMatrix({ steps }: { steps: StepPayload[] }) {
+export default function ScoreMatrix({
+  steps,
+  text = ENGLISH,
+}: {
+  steps: StepPayload[];
+  text?: ScoreMatrixText;
+}) {
   return (
     <table className="w-full border-collapse text-left text-sm">
-      <caption className="sr-only">Score per step</caption>
+      <caption className="sr-only">{text.caption}</caption>
       <thead>
         <tr className="border-b border-border">
           <th scope="col" className="py-2 pr-3">
-            Step
+            {text.step}
           </th>
           <th scope="col" className="py-2 pr-3">
-            Weight
+            {text.weight}
           </th>
           <th scope="col" className="py-2 pr-3">
-            Score
+            {text.score}
           </th>
           <th scope="col" className="py-2">
-            Justification
+            {text.justification}
           </th>
         </tr>
       </thead>
@@ -27,7 +55,7 @@ export default function ScoreMatrix({ steps }: { steps: StepPayload[] }) {
         {steps.map(({ step, result, error, not_found }) => (
           <tr key={step} data-step={step} className="border-b border-border align-top">
             <th scope="row" className="py-2 pr-3 font-medium">
-              {STEP_LABELS[step]}
+              {text.labels[step]}
             </th>
             <td className="py-2 pr-3">{Math.round(WEIGHTS[step] * 100)}%</td>
             <td className="py-2 pr-3">{result ? `${result.score} / 5` : '—'}</td>
@@ -44,8 +72,8 @@ export default function ScoreMatrix({ steps }: { steps: StepPayload[] }) {
                   )}
                 </>
               )}
-              {!result && not_found && <p>Not found: left out of the score.</p>}
-              {!result && !not_found && <p>{error ?? 'No result.'}</p>}
+              {!result && not_found && <p>{text.notFound}</p>}
+              {!result && !not_found && <p>{error ?? text.noResult}</p>}
             </td>
           </tr>
         ))}

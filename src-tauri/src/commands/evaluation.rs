@@ -134,7 +134,7 @@ impl EvaluationSession {
         }
     }
 
-    fn snapshot(&self) -> Option<(Document, ReportLanguage, EvaluationRun)> {
+    pub(crate) fn snapshot(&self) -> Option<(Document, ReportLanguage, EvaluationRun)> {
         let state = self.state();
         Some((state.document.clone()?, state.language?, state.run.clone()?))
     }
