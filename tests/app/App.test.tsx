@@ -8,6 +8,8 @@ vi.mock('../../src/services/settings', () => ({
   checkStoredApiKey: () => Promise.resolve(),
   getCostCap: () => Promise.resolve(0.5),
   getReportLanguage: () => Promise.resolve('en'),
+  getPersistEvaluations: () => Promise.resolve(false),
+  setPersistEvaluations: () => Promise.resolve(),
   setReportLanguage: () => Promise.resolve(),
   setCostCap: () => Promise.resolve(),
 }));
