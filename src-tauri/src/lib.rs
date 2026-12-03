@@ -23,7 +23,8 @@ pub fn run() {
             commands::settings::has_api_key,
             commands::settings::check_stored_api_key,
             commands::consent::consent_accepted,
-            commands::consent::accept_consent
+            commands::consent::accept_consent,
+            commands::evaluation::inspect_file
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");
