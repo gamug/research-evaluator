@@ -21,11 +21,22 @@ function metricRows(metrics: Metrics): { label: string; value: string; approxima
 }
 
 /** The result of an evaluation: the overall score, one row per step, a radar chart and metrics. */
-export default function Results({ payload }: { payload: EvaluationPayload }) {
+export default function Results({
+  payload,
+  embedded = false,
+}: {
+  payload: EvaluationPayload;
+  /** Inside another page: no page frame of its own. */
+  embedded?: boolean;
+}) {
   const excluded = payload.steps.filter((step) => step.not_found);
   return (
-    <main className="mx-auto flex max-w-4xl flex-col gap-6 p-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Evaluation results</h1>
+    <Frame embedded={embedded}>
+      {embedded ? (
+        <h2 className="text-2xl font-semibold tracking-tight">Evaluation results</h2>
+      ) : (
+        <h1 className="text-2xl font-semibold tracking-tight">Evaluation results</h1>
+      )}
       <p className="text-3xl font-semibold" aria-label="Overall score">
         {payload.overall === null ? 'No overall score' : `${payload.overall.toFixed(1)} / 5`}
       </p>
@@ -72,6 +83,14 @@ export default function Results({ payload }: { payload: EvaluationPayload }) {
           ))}
         </dl>
       </section>
-    </main>
+    </Frame>
+  );
+}
+
+function Frame({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
+  return embedded ? (
+    <div className="flex flex-col gap-6">{children}</div>
+  ) : (
+    <main className="mx-auto flex max-w-4xl flex-col gap-6 p-8">{children}</main>
   );
 }

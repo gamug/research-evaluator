@@ -14,6 +14,19 @@ vi.mock('../../src/services/settings', () => ({
   setCostCap: () => Promise.resolve(),
 }));
 
+vi.mock('@tauri-apps/api/webview', () => ({
+  getCurrentWebview: () => ({ onDragDropEvent: () => Promise.resolve(() => {}) }),
+}));
+vi.mock('@tauri-apps/api/event', () => ({ listen: () => Promise.resolve(() => {}) }));
+vi.mock('../../src/services/evaluation', () => ({
+  inspectFile: () => Promise.resolve('pdf'),
+  estimateEvaluation: () => Promise.reject(new Error('not used')),
+  startEvaluation: () => Promise.reject(new Error('not used')),
+  retrySteps: () => Promise.reject(new Error('not used')),
+  exportReport: () => Promise.reject(new Error('not used')),
+  cancelEvaluation: () => Promise.resolve(false),
+}));
+
 const consent = vi.hoisted(() => ({ accepted: true }));
 
 vi.mock('../../src/services/consent', () => ({

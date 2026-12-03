@@ -1,4 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
+import type { EvaluationPayload } from '../types/evaluation';
+import type { StepKey } from '../types/progress';
 
 export type FileKind = 'pdf' | 'docx';
 
@@ -53,5 +55,29 @@ export async function exportReport(path: string): Promise<void> {
     await invoke<void>('export_report', { path });
   } catch (reason) {
     throw reasonOf(reason, 'The report could not be exported.');
+  }
+}
+
+/** What a finished or stopped run reports, as the backend sends it. */
+export type RunReport = EvaluationPayload;
+
+/**
+ * Starts the evaluation of the file at `path`. `confirmed` is true when the user accepted a cost
+ * above the cap. Resolves when every step has finished, failed or been cancelled.
+ */
+export async function startEvaluation(path: string, confirmed: boolean): Promise<RunReport> {
+  try {
+    return await invoke<RunReport>('start_evaluation', { path, confirmed });
+  } catch (reason) {
+    throw reasonOf(reason, 'The evaluation could not be started.');
+  }
+}
+
+/** Runs again only the given steps of the current evaluation. */
+export async function retrySteps(steps: StepKey[]): Promise<RunReport> {
+  try {
+    return await invoke<RunReport>('retry_steps', { steps });
+  } catch (reason) {
+    throw reasonOf(reason, 'The steps could not be retried.');
   }
 }
