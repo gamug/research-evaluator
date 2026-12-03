@@ -219,6 +219,18 @@ The validators carry a stdlib `unittest` regression suite under `tests/`. It als
 uv run --no-project --with-requirements skills/sdd-init/scripts/requirements.txt python -m unittest discover -s tests
 ```
 
+## Installing the Research Evaluation Assistant
+
+The Research Evaluation Assistant is a Windows 10 and Windows 11 desktop application that evaluates an academic PDF or DOCX file section by section with DeepSeek and exports a PDF report. It is installed with a single installer, `Research Evaluation Assistant_<version>_x64-setup.exe`, built from this repository (see [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) for how it is built).
+
+1. Run the installer. It installs for the current user only and does not ask for administrator rights.
+2. Windows SmartScreen will warn that the app is from an unknown publisher, because the installer is not code-signed in this version. Choose **More info**, then **Run anyway**.
+3. The installer needs internet access the first time: it downloads the Microsoft WebView2 runtime if the computer does not have it already. Windows 11 and recent Windows 10 updates usually have it.
+4. Open the app from the Start menu, in the folder **Research Evaluation Assistant**.
+5. On the first launch, read and accept the notice that document text is sent to DeepSeek, then enter your DeepSeek API key in Settings. The key is kept in Windows Credential Manager.
+
+To uninstall, use Windows **Settings**, then **Apps**, and remove **Research Evaluation Assistant**. Saved settings stay in your user profile unless you delete them.
+
 ## Versions
 
 Releases are tagged `vMAJOR.MINOR.PATCH`; the notes for each are on the [Releases page](https://github.com/gamug/sdd-template/releases).
