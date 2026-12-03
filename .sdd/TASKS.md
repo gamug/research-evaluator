@@ -637,7 +637,7 @@ Parent: FR-022. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-062 — Timeline data command
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-030
 - **Depends on:** WI-028
 - **Acceptance criteria:** AC-FR022-01

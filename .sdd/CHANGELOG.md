@@ -172,3 +172,7 @@ Record completed Work Items and their associated tasks here after verification. 
 ## WI-029 — Project manager screen (in progress: TASK-060 done)
 
 - TASK-060: a `Projects` page, opened from a new `Projects` item in the navigation (it needs no consent, because it sends nothing to the model). It lists each project with its revision count, the date of the last revision and the latest overall score; has a form to create a project; renames a project in place; and deletes only after a confirmation that names the project and its revision count. A refused name shows the backend's reason and keeps the typed text. The service `src/services/projects.ts` gained `createProject`, `renameProject` and `deleteProject`. Verification: 5 tests in `tests/app/pages/Projects.test.tsx` and one navigation test; 106 frontend tests, eslint, tsc pass. NOT verified in the real window.
+
+## WI-030 — Revision history timeline (in progress: TASK-062 done)
+
+- TASK-062 (done before TASK-061, because the project page lists revisions from this command): `project_timeline(project_id)` returns the revisions of a project oldest first as `{ revision_id, created_at, label, file_name, overall }` without the stored report, and `get_revision(revision_id)` returns the stored report as JSON, or `The revision does not exist.` Both are Tauri commands. The file name was added to the point because the list shows it. Verification: 3 tests in `tests/project_timeline.rs` (the three named in the task); Rust suite, clippy and fmt pass.

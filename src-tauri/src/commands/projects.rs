@@ -2,7 +2,7 @@
 
 use tauri::State;
 
-use crate::config::projects::{self, ProjectSummary};
+use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::store::Store;
 
 /// Creates a project and returns its id.
@@ -27,4 +27,22 @@ pub fn rename_project(store: State<'_, Store>, id: i64, name: String) -> Result<
 #[tauri::command]
 pub fn delete_project(store: State<'_, Store>, id: i64) -> Result<(), String> {
     projects::delete_project(&store, id)
+}
+
+/// The revisions of a project, oldest first, for the timeline.
+#[tauri::command]
+pub fn project_timeline(
+    store: State<'_, Store>,
+    project_id: i64,
+) -> Result<Vec<TimelinePoint>, String> {
+    projects::project_timeline(&store, project_id)
+}
+
+/// The stored report of one revision.
+#[tauri::command]
+pub fn get_revision(
+    store: State<'_, Store>,
+    revision_id: i64,
+) -> Result<serde_json::Value, String> {
+    projects::get_revision(&store, revision_id)
 }
