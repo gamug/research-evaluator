@@ -139,3 +139,21 @@ fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<()
     }
     Ok(())
 }
+
+/// Opens `settings.db` inside `folder`, creating the folder if needed. The error names the file
+/// and the cause, because a failure here ends the application at start-up.
+pub fn open_settings_store(folder: &Path) -> Result<Store, String> {
+    let file = folder.join("settings.db");
+    std::fs::create_dir_all(folder).map_err(|error| {
+        format!(
+            "The settings folder {} could not be created: {error}",
+            folder.display()
+        )
+    })?;
+    Store::open(&file).map_err(|error| {
+        format!(
+            "The settings database {} could not be opened: {error}",
+            file.display()
+        )
+    })
+}

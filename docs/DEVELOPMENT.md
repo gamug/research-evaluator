@@ -47,6 +47,10 @@ pnpm build          # type check and build the frontend into dist/
 
 The application keeps the DeepSeek key only in Windows Credential Manager, under the entry `research-evaluator` (user `deepseek-api-key`). To inspect or remove it, open Credential Manager, then Windows Credentials, or run `cmdkey /list` and `cmdkey /delete:research-evaluator`. The tests that touch the real Credential Manager are ignored by default; run them with `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored`. They use throw-away entries named `research-evaluator-test` and never touch the application's entry. CI does not run them.
 
+## The settings database
+
+The application keeps non-secret settings and the first-run consent in `settings.db` inside its per-user app data folder, `%APPDATA%\com.gamug.research-evaluator`. If the application exits at start-up, the error names the file and the cause. To reset the settings and see the consent notice again, close the application and delete that folder; the API key is not in it (it is in Credential Manager, see above).
+
 ## Baseline checks
 
 ```bash

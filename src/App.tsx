@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ConsentGate from './components/ConsentGate';
 import { cn } from './lib/utils';
 import Home from './pages/Home';
 import Settings from './pages/Settings';
@@ -26,7 +27,13 @@ export default function App() {
           </button>
         ))}
       </nav>
-      {page === 'home' ? <Home /> : <Settings />}
+      {page === 'home' ? (
+        <ConsentGate>
+          <Home />
+        </ConsentGate>
+      ) : (
+        <Settings />
+      )}
     </>
   );
 }
