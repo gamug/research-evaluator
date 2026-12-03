@@ -157,6 +157,23 @@ const HEADINGS: &[(SectionKind, &[&str])] = &[
     ),
 ];
 
+/// Headings that start the reference list, normalized like `HEADINGS`.
+const REFERENCE_HEADINGS: &[&str] = &[
+    "references",
+    "bibliography",
+    "works cited",
+    "referencias",
+    "referencias bibliograficas",
+    "bibliografia",
+];
+
+/// True when `title` is the heading of the reference list ("References", "Bibliografía").
+pub fn is_references_heading(title: &str) -> bool {
+    let words = words_of(title);
+    let words = strip_numbering(&words);
+    REFERENCE_HEADINGS.contains(&words.join(" ").as_str())
+}
+
 /// Words that introduce a number and are dropped with it: "Chapter 3", "Capítulo II".
 const NUMBER_PREFIXES: &[&str] = &["chapter", "capitulo", "section", "seccion", "part", "parte"];
 

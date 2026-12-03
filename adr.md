@@ -252,3 +252,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Traceability**: `FR-017`, `UC-001`
 - **External Docs**: N/A
 
+### `adr-011`: Read DOCX files with zip and quick-xml
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-004` requires local parsing of DOCX files into sections without any model call (adr-003). A DOCX is a zip of XML parts, and the section structure lives in the heading styles.
+- **Decision Drivers**: Read heading styles reliably, keep parsing local, keep the dependency set small and maintained, and bound memory use on untrusted files.
+- **Considered Options**: `zip` with `quick-xml`; a DOCX-specific crate that exposes a high-level document tree; converting DOCX to text with an external tool.
+- **Decision**: Use `zip` (default features off, only the pure-Rust `deflate-flate2-zlib-rs` backend) and `quick-xml`. The parser reads `word/document.xml`, `word/styles.xml` and `docProps/app.xml`, caps each part at 64 MiB, and never executes or renders content.
+- **Consequences (Positive)**: Full control over heading detection (style names, outline levels, localized style ids), no external process, small attack surface.
+- **Consequences (Trade-offs)**: We maintain a small amount of OOXML-reading code; documents that mark headings only by visual formatting (bold, size) have no detectable sections.
+- **Mitigation**: Such documents are reported with no sections, and the user sees every step as Not found rather than a wrong match (adr-007).
+- **Rejected Options**: High-level DOCX crate: hides the style information we need. External converter: needs an installed tool.
+- **Traceability**: `FR-004`, `UC-001`
+- **External Docs**: N/A
+

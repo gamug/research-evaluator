@@ -248,7 +248,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-026 — Parse DOCX files
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-010
 - **Depends on:** TASK-025
 - **Acceptance criteria:** AC-FR004-01

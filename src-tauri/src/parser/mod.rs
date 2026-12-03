@@ -1,4 +1,37 @@
 //! Local document parsing: extraction, section detection and metrics. Nothing in this module
 //! calls the language model (adr-003).
 
+pub mod docx;
+pub mod metrics;
 pub mod model;
+
+use std::fmt;
+
+/// Why a file could not be parsed. Messages never contain the document's text.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ParseError {
+    /// The file could not be opened or read; the text names the path and the cause.
+    Unreadable(String),
+    /// The file is not a Word document (not a zip, or it has no `word/document.xml`).
+    NotADocx,
+    /// The file is an old binary Word file or a password-protected document (an OLE container).
+    LegacyOrProtected,
+    /// The file looks like a Word document but its contents could not be read.
+    Malformed(String),
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unreadable(reason) => write!(f, "The file could not be read: {reason}"),
+            Self::NotADocx => write!(f, "The file is not a valid Word (.docx) document."),
+            Self::LegacyOrProtected => write!(
+                f,
+                "The file is an old Word (.doc) file or is protected by a password. \nSave it as an unprotected .docx and try again."
+            ),
+            Self::Malformed(reason) => write!(f, "The document could not be read: {reason}"),
+        }
+    }
+}
+
+impl std::error::Error for ParseError {}
