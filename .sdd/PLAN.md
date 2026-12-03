@@ -466,6 +466,130 @@ A clone action in the project manager that asks for a new name and copies the pr
 
 **Exit criteria:** The clone has the same revisions as the source, edits to one do not change the other, and re-submitting a copied revision's content to the clone is refused.
 
+### Comparison reports and revision chat (proposed 2026-12-03)
+
+Added after the product owner asked for a more robust comparison, a written report of the changes and improvements in each section, and a chat with each revision that answers questions about the document with retrieval-augmented generation (RAG). The owner chose on 2026-12-03: keep the text of each revision as chunks, indexed at the very end of the revision process in the background; embeddings from a local ONNX model; vectors in `sqlite-vec` inside the same SQLite file; a local diff plus one LLM summary per changed section.
+
+How it fits together:
+
+- **Text and index**: after a revision is saved and the evaluation has been returned, one background worker chunks the document (paragraph-aligned, never across a section), embeds each chunk locally and stores chunks and vectors in the revision's rows. Chunks joined in order give back each section's text, so the comparison needs no second copy of the text. Deleting a revision removes its chunks, vectors, comparison reports and chat.
+- **Comparison**: local first (section text diff, finding changes, guards), then an optional LLM report per changed section after the cost is confirmed. Reports are stored, so reopening costs nothing.
+- **Chat**: the question is embedded locally, the nearest chunks of that revision are retrieved, and only those chunks plus the question and a few recent turns go to DeepSeek. No relevant chunk means a local "not found" with no call.
+- **Revisions saved before this work** have no text. Their comparison stays hash-based and says so. Choosing the original file can add the text, if its fingerprint matches (`WI-038`).
+- **Tests stay hermetic**: DeepSeek is mocked and the embedder is a deterministic fake behind a trait. Only one ignored test loads the real model.
+
+**Gate (open):** the owner approves `UC-006` and `UC-007` in `docs/PRODUCT.md`, `adr-017` to `adr-020` (they replace the no-text rule of `adr-016`, add `sqlite-vec`, the ONNX runtime crate and a model of about 100 MB or more, and widen what is sent to the LLM), the SQLite migrations 004 to 007, and the exact crates and model after the spike in `TASK-073` (`CLAUDE.md`: ask before schema changes, heavy dependencies and external services). Nothing in `WI-034` to `WI-044` starts before that. Order: WI-034, WI-035, WI-036, WI-037, then WI-039 and WI-040 and WI-041, WI-042 to WI-044, and WI-038 last.
+
+#### WI-034 — Revision text storage
+
+**Parent:** FR-028  
+**Depends on:** WI-026, WI-010  
+**Acceptance criteria:** AC-FR028-01
+
+Migration `004_revision_text.sql` adds `revision_chunks` and `revision_index` (state `none`, `pending`, `indexing`, `ready` or `failed`, with the model name and an error text), and a pure chunker that keeps paragraphs whole and never crosses a section.
+
+**Exit criteria:** Chunks of a section join back to the section text, deleting a revision removes its chunks, and existing databases migrate once with their revisions untouched.
+
+#### WI-035 — Local embedder
+
+**Parent:** FR-028  
+**Depends on:** WI-034  
+**Acceptance criteria:** AC-FR028-01
+
+An `Embedder` trait with a deterministic fake for tests, then an ONNX implementation that runs a small multilingual sentence model on the CPU, with the model shipped in the installer and checked by SHA-256. The spike (`TASK-073`) ends with the owner confirming the crate, the model and the installer size.
+
+**Exit criteria:** Texts embed to fixed-size normalized vectors; a missing or altered model file gives a clear error; the installer contains the model.
+
+#### WI-036 — Vector store
+
+**Parent:** FR-028  
+**Depends on:** WI-035  
+**Acceptance criteria:** AC-FR028-01
+
+Load `sqlite-vec` when the store opens, add migration `005_vectors.sql` with a `vec0` table keyed by chunk and partitioned by revision, search limited to one revision, and make revision deletion and project cloning handle vectors explicitly (virtual tables have no foreign-key cascade).
+
+**Exit criteria:** Nearest-chunk search returns only chunks of the asked revision; deleting a revision removes its vectors; a clone carries chunks and vectors.
+
+#### WI-037 — Background indexing
+
+**Parent:** FR-028  
+**Depends on:** WI-034, WI-035, WI-036, WI-028  
+**Acceptance criteria:** AC-FR028-01
+
+An indexing function (chunk, embed in batches, store in one transaction) and a single background worker started after the revision is saved, so the evaluation is returned first. Pending work resumes at the next start, deleting a revision cancels its job, and a failure marks the index `failed` without touching the evaluation. The revision list shows `Indexing…`, `Ready for chat` or `Indexing failed — Retry`.
+
+**Exit criteria:** The run returns before indexing ends; an interrupted index resumes; a failed index leaves the evaluation intact and can be retried.
+
+#### WI-038 — Add text to an older revision
+
+**Parent:** FR-031  
+**Depends on:** WI-037  
+**Acceptance criteria:** AC-FR031-01
+
+For a revision with no stored text, choose its file; accept it only if the whole-text fingerprint equals the stored one, then index it.
+
+**Exit criteria:** The matching file is indexed; a different file is refused with a message.
+
+#### WI-039 — Deeper local comparison
+
+**Parent:** FR-026  
+**Depends on:** WI-031, WI-034  
+**Acceptance criteria:** AC-FR026-01
+
+A paragraph-level text diff per changed section from the stored chunks, a local match of findings between the two revisions (resolved, new, remaining), guards for comparisons that cannot be made, and a hash-only fallback for a revision without text. The comparison view shows them.
+
+**Exit criteria:** A changed section shows added, removed and kept paragraphs and the word count change; findings are classed; invalid comparisons are refused; legacy revisions fall back with a notice.
+
+#### WI-040 — Change report of each section (backend)
+
+**Parent:** FR-027  
+**Depends on:** WI-039, WI-015, WI-017  
+**Acceptance criteria:** AC-FR027-01
+
+A skill and a strict JSON schema for one changed section (both texts and both step evaluations in; summary, improvements, regressions and open issues out), an orchestrator with an estimate and confirmation, one call per changed section and none for unchanged ones, isolation of a failed section, and storage in migration `006_comparison_reports.sql`.
+
+**Exit criteria:** Three changed and two unchanged sections give three calls; a failed section keeps the others; a second open makes no call; deleting a revision removes its reports.
+
+#### WI-041 — Change report of each section (screen)
+
+**Parent:** FR-027  
+**Depends on:** WI-040  
+**Acceptance criteria:** AC-FR027-01
+
+Each changed section in the comparison view carries its report, with a `Write change reports` action that shows the estimate and asks for confirmation, progress per section, and a retry for a failed section.
+
+**Exit criteria:** Confirming fills the reports section by section; cancelling makes no call; a failed section can be retried alone.
+
+#### WI-042 — Retrieval and answering (backend)
+
+**Parent:** FR-029  
+**Depends on:** WI-037, WI-015  
+**Acceptance criteria:** AC-FR029-01
+
+Retrieve the nearest chunks of one revision for a question, build a prompt that tells the model to answer only from the excerpts and to name the section, answer through the provider after one confirmation per session, refuse while the index is not ready, and answer locally as not found when nothing is close enough.
+
+**Exit criteria:** Only the retrieved excerpts, the question and recent turns reach the mocked provider; an unrelated question makes no call; an unready index is refused with the reason.
+
+#### WI-043 — Chat tab
+
+**Parent:** FR-029  
+**Depends on:** WI-042, WI-030  
+**Acceptance criteria:** AC-FR029-01
+
+A Chat tab beside the evaluation on the revision view: messages, an input, the sections shown under each answer, the confirmation notice the first time, a disabled state that explains an unready index, and errors with a retry.
+
+**Exit criteria:** A user can ask, see a sourced answer and an error with retry; the tab explains why it is unavailable when the index is not ready.
+
+#### WI-044 — Keep the chat with the revision
+
+**Parent:** FR-030  
+**Depends on:** WI-043  
+**Acceptance criteria:** AC-FR030-01
+
+Migration `007_chat.sql` stores messages with the revision (cascade delete); the chat reloads when the revision is opened; the last few exchanges are used as context for follow-up questions; `Clear chat` asks first; a clone does not copy chat.
+
+**Exit criteria:** Messages survive a restart, follow-ups use recent turns, clearing and deleting remove them, and a clone starts with no chat.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

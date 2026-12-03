@@ -118,10 +118,46 @@
 #### Exception Flow `UC-005-EX1`: Same content already in the project
 1. At step 2, if the content matches a revision of the project, the system refuses the file, names the matching revision, and makes no LLM call.
 
+### Use Case `UC-006`: Understand what changed between two revisions (proposed 2026-12-03, pending approval)
+
+- **Primary Actor**: Researcher
+- **Preconditions**: `UC-005` is complete and the project has two revisions whose text was kept.
+- **Triggers**: The user selects two revisions and opens the comparison.
+
+#### Basic Flow (Happy Path)
+1. The system shows the score, metric and section changes locally, with what was added, removed and kept in each changed section, and which findings were resolved, are new or remain.
+2. The Researcher asks for a change report; the system shows the estimated cost and asks for confirmation.
+3. The system sends each changed section (both versions and their evaluations) to the LLM, one call per section, and writes a short report of the changes and improvements in that section.
+4. The system keeps the reports so reopening the comparison does not call the LLM again.
+
+#### Exception Flow `UC-006-EX1`: A revision has no stored text
+1. At step 1, if a revision has no stored text, the system shows only the hash-based comparison and says why; the change report is not offered.
+
+#### Exception Flow `UC-006-EX2`: One section report fails
+1. At step 3, if the call for a section fails, the other reports are kept and the failed section offers a retry.
+
+### Use Case `UC-007`: Chat with a revision (proposed 2026-12-03, pending approval)
+
+- **Primary Actor**: Researcher
+- **Preconditions**: `UC-005` is complete and the revision's text has been indexed.
+- **Triggers**: The user opens the Chat tab of a revision.
+
+#### Basic Flow (Happy Path)
+1. After a revision is saved, the system keeps its text in pieces and indexes them in the background; the user is not made to wait.
+2. The Researcher opens the Chat tab of the revision and asks a question about the document.
+3. The system finds the most relevant pieces locally, sends only those pieces and the question to the LLM, and shows the answer with the sections it came from.
+4. The conversation is kept with the revision and can be cleared.
+
+#### Exception Flow `UC-007-EX1`: Indexing is not finished
+1. At step 2, if indexing is still running or failed, the chat says so and offers a retry; the rest of the application is not blocked.
+
+#### Exception Flow `UC-007-EX2`: The answer is not in the document
+1. At step 3, if no relevant piece is found, the system says the document does not answer the question and makes no LLM call.
+
 ### Scope Boundary
 
 - **In scope**: Single-user Windows desktop, PDF/DOCX input, DeepSeek, scoring, PDF report.
-- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03.)
+- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03. Change reports and revision chat, `UC-006` and `UC-007`, are proposed on the same date and need approval.)
 
 ---
 
