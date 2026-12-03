@@ -172,7 +172,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-018 — Add the frontend toolchain and the Home screen
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-007
 - **Depends on:** TASK-017
 - **Acceptance criteria:** AC-FR002-01

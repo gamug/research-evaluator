@@ -33,6 +33,16 @@ The script is safe to re-run. It reports every missing prerequisite at once, eac
 
 `.env.example` lists every key. Copy it to `.env` for local runs; `.env` stays out of Git. The DeepSeek key entered in the application lives only in Windows Credential Manager, never in `.env`.
 
+## Run the application
+
+```bash
+pnpm tauri dev      # Vite dev server plus the desktop window, with hot reload
+pnpm tauri build --debug --no-bundle   # builds src-tauri/target/debug/research-evaluator.exe
+pnpm build          # type check and build the frontend into dist/
+```
+
+`dist/` is generated and gitignored. Launch the app with the Tauri commands above: a bare `cargo run` skips the frontend build, so the window opens blank. `src-tauri/build.rs` only creates an empty `dist/` so that `cargo clippy` and `cargo test` compile on a fresh clone.
+
 ## Baseline checks
 
 ```bash

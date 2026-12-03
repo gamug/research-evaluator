@@ -42,3 +42,8 @@ Record completed Work Items and their associated tasks here after verification. 
 - Documented the setup and recovery procedure in `docs/DEVELOPMENT.md`.
 - Verification: `scripts/init.sh` succeeds from a clean clone and on a second run, and exits 1 with actionable messages when prerequisites are missing.
 
+### WI-007 — Application shell and API key validation (in progress: TASK-017, TASK-018)
+
+- TASK-017: added the Tauri crate (`src-tauri/Cargo.toml`, `build.rs`, `tauri.conf.json`, capability, icons, `lib.rs`, `main.rs`), moved the placeholder folders under `src-tauri/src`, set a restrictive production CSP, and moved the CI `quality` job to `windows-latest` with a pinned Rust cache. Verification: `cargo test` (5 tests), clippy, fmt, and the Windows `quality` job pass.
+- TASK-018: added the Vite, React, Tailwind and shadcn/ui configuration, the Home page (test `home_shows_the_application_title` written first), and pointed `frontendDist` at the Vite output. Verification: `pnpm test`, `cargo test`, ESLint, Prettier, `tsc`, and `pnpm tauri build --debug --no-bundle` pass.
+

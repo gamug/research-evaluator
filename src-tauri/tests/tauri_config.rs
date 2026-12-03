@@ -9,6 +9,20 @@ fn config() -> serde_json::Value {
     serde_json::from_str(&text).expect("tauri.conf.json must be valid JSON")
 }
 
+/// The directive that governs scripts: `script-src` when present, otherwise `default-src`.
+fn effective_script_src(csp: &str) -> &str {
+    let directives: Vec<&str> = csp.split(';').map(str::trim).collect();
+    let find = |name: &str| {
+        directives
+            .iter()
+            .copied()
+            .find(|d| d.split_whitespace().next() == Some(name))
+    };
+    find("script-src")
+        .or_else(|| find("default-src"))
+        .expect("the CSP must define script-src or default-src")
+}
+
 #[test]
 fn tauri_config_names_the_application() {
     let config = config();
@@ -51,14 +65,35 @@ fn tauri_config_restricts_the_content_security_policy() {
         .as_str()
         .expect("app.security.csp must be a restrictive policy, not null");
     assert!(csp.contains("default-src 'self'"));
-    assert!(!csp.contains("unsafe-eval"));
+    let scripts = effective_script_src(csp);
+    assert!(
+        !scripts.contains("'unsafe-inline'") && !scripts.contains("'unsafe-eval'"),
+        "the production CSP must not allow inline or eval scripts, got: {scripts}"
+    );
 }
 
 #[test]
-fn frontend_placeholder_page_exists() {
-    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/index.html");
-    assert!(
-        page.is_file(),
-        "assets/index.html must exist until TASK-018"
-    );
+fn effective_script_src_ignores_inline_styles() {
+    let csp = "default-src 'self'; style-src 'self' 'unsafe-inline'";
+    assert_eq!(effective_script_src(csp), "default-src 'self'");
+}
+
+#[test]
+fn effective_script_src_prefers_the_script_directive() {
+    let csp = "default-src 'self' 'unsafe-inline'; script-src 'self'";
+    assert_eq!(effective_script_src(csp), "script-src 'self'");
+}
+
+#[test]
+fn effective_script_src_falls_back_to_default_src() {
+    let csp = "img-src 'self'; default-src 'self' 'unsafe-inline'";
+    assert!(effective_script_src(csp).contains("'unsafe-inline'"));
+}
+
+#[test]
+fn tauri_config_serves_the_vite_build() {
+    let config = config();
+    assert_eq!(config["build"]["frontendDist"], "../dist");
+    assert_eq!(config["build"]["devUrl"], "http://localhost:1420");
+    assert_eq!(config["build"]["beforeBuildCommand"], "pnpm build");
 }
