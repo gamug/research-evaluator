@@ -32,6 +32,8 @@ test('has_api_key_service_returns_a_boolean', async () => {
   tauri.answer = () => Promise.resolve(true);
   expect(await hasApiKey()).toBe(true);
   expect(tauri.calls[0]?.command).toBe('has_api_key');
+  tauri.answer = () => Promise.resolve(false);
+  expect(await hasApiKey()).toBe(false);
 });
 
 test('check_stored_api_key_service_rejects_with_the_reason_text', async () => {

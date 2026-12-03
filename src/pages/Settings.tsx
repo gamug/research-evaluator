@@ -16,6 +16,8 @@ function reasonOf(error: unknown): string {
 export default function Settings() {
   const [key, setKey] = useState('');
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  // True while a save is in flight: the field and the button are locked so saves cannot race.
+  const [saving, setSaving] = useState(false);
   // Identifies the latest check, so a result for a key that was since edited is ignored.
   const latestCheck = useRef(0);
 
@@ -44,16 +46,20 @@ export default function Settings() {
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (key.trim() === '') {
+      latestCheck.current++;
       setStatus({ kind: 'invalid', reason: 'Enter the API key first.' });
       return;
     }
     const check = ++latestCheck.current;
+    setSaving(true);
     setStatus({ kind: 'checking' });
     try {
       await saveApiKey(key);
       if (check === latestCheck.current) setStatus({ kind: 'saved' });
     } catch (error) {
       if (check === latestCheck.current) setStatus({ kind: 'invalid', reason: reasonOf(error) });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -67,9 +73,11 @@ export default function Settings() {
             id="api-key"
             type="password"
             autoComplete="off"
+            disabled={saving}
             className="rounded-md border border-border px-3 py-2 font-normal"
             value={key}
             onChange={(event) => {
+              if (saving) return;
               latestCheck.current++;
               setKey(event.target.value);
               setStatus({ kind: 'idle' });
@@ -78,7 +86,7 @@ export default function Settings() {
         </label>
         <button
           type="submit"
-          disabled={status.kind === 'checking'}
+          disabled={saving}
           className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
         >
           Validate and save key

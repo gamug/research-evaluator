@@ -62,17 +62,6 @@ test('settings_clears_the_result_when_the_key_is_edited', async () => {
   expect(screen.queryByText('The API key was validated and saved.')).toBeNull();
 });
 
-test('settings_ignores_a_result_that_arrives_after_the_key_was_edited', async () => {
-  let finish: () => void = () => {};
-  service.save = () => new Promise<void>((resolve) => (finish = resolve));
-  render(<Settings />);
-  submit('sk-test');
-  fireEvent.change(screen.getByLabelText('DeepSeek API key'), { target: { value: 'sk-other' } });
-  finish();
-  await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(screen.queryByText('The API key was validated and saved.')).toBeNull();
-});
-
 test('settings_tells_that_no_key_is_saved_on_first_run', async () => {
   render(<Settings />);
   expect(await screen.findByText('No API key is saved yet.')).toBeTruthy();
@@ -91,4 +80,32 @@ test('stored_key_rejected_by_deepseek_prompts_to_re_enter_it', async () => {
   render(<Settings />);
   const alert = await screen.findByRole('alert');
   expect(alert.textContent).toBe('The saved API key was rejected by DeepSeek. Enter it again.');
+});
+
+test('settings_blocks_a_second_save_while_one_is_in_flight', async () => {
+  let finish: () => void = () => {};
+  service.save = () => new Promise<void>((resolve) => (finish = resolve));
+  render(<Settings />);
+  submit('sk-first');
+  const input = screen.getByLabelText('DeepSeek API key') as HTMLInputElement;
+  const button = screen.getByRole('button', { name: 'Validate and save key' }) as HTMLButtonElement;
+  expect(input.disabled).toBe(true);
+  expect(button.disabled).toBe(true);
+  fireEvent.change(input, { target: { value: 'sk-second' } });
+  expect(button.disabled).toBe(true);
+  expect(service.saved).toEqual(['sk-first']);
+  finish();
+  await screen.findByText('The API key was validated and saved.');
+  expect(button.disabled).toBe(false);
+});
+
+test('settings_keeps_the_empty_key_message_when_the_open_check_finishes_late', async () => {
+  let answer: (saved: boolean) => void = () => {};
+  service.hasKey = () => new Promise<boolean>((resolve) => (answer = resolve));
+  render(<Settings />);
+  // The field is untouched, so no change event invalidates the open check.
+  fireEvent.click(screen.getByRole('button', { name: 'Validate and save key' }));
+  answer(false);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.getByRole('alert').textContent).toBe('Enter the API key first.');
 });

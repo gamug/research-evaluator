@@ -100,6 +100,26 @@ async fn a_stored_key_that_deepseek_accepts_passes_the_check() {
     assert_eq!(check_stored_with(&provider, &store).await, Ok(()));
 }
 
+/// True when `text` uses `name` as a macro or path on its own, not inside a longer identifier
+/// such as `dialog::` or `eprintln!` when looking for `println!`.
+fn uses_macro(text: &str, name: &str) -> bool {
+    text.match_indices(name).any(|(at, _)| {
+        text[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|before| !(before.is_alphanumeric() || before == '_'))
+    })
+}
+
+#[test]
+fn uses_macro_ignores_longer_identifiers() {
+    assert!(uses_macro("println!(\"x\")", "println!"));
+    assert!(uses_macro("    log::info!(\"x\")", "log::"));
+    assert!(!uses_macro("eprintln!(\"x\")", "println!"));
+    assert!(!uses_macro("let _ = dialog::open();", "log::"));
+    assert!(!uses_macro("catalog::load()", "log::"));
+}
+
 /// The key must never reach a log. The application has no logging yet, so this guards the
 /// cheapest leak: a print or debug macro in the backend sources.
 #[test]
@@ -122,7 +142,7 @@ fn key_never_appears_in_log_output() {
                     "log::",
                 ] {
                     assert!(
-                        !text.contains(forbidden),
+                        !uses_macro(&text, forbidden),
                         "{} uses {forbidden}: add a logging policy that redacts the key first",
                         path.display()
                     );
