@@ -40,6 +40,17 @@ impl From<rusqlite::Error> for StoreError {
     }
 }
 
+/// A revision about to be stored.
+pub struct NewRevision<'a> {
+    pub project_id: i64,
+    pub label: Option<&'a str>,
+    pub file_name: Option<&'a str>,
+    pub content_hash: &'a str,
+    pub section_hashes: &'a str,
+    pub overall: Option<f64>,
+    pub payload: &'a str,
+}
+
 /// Key/value settings in a SQLite file. It is safe to share between threads.
 pub struct Store {
     connection: Mutex<Connection>,
@@ -104,6 +115,45 @@ impl Store {
             params![file_name, language, overall, payload],
         )?;
         Ok(connection.last_insert_rowid())
+    }
+
+    /// Adds a revision to a project and returns its id. `payload` is JSON text without the
+    /// verbatim quotes; `section_hashes` is a JSON object of hashes. See `config::history`.
+    pub fn insert_revision(&self, revision: &NewRevision<'_>) -> Result<i64, StoreError> {
+        let connection = self.lock();
+        connection.execute(
+            "INSERT INTO revisions
+               (project_id, label, file_name, content_hash, section_hashes, overall, payload)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                revision.project_id,
+                revision.label,
+                revision.file_name,
+                revision.content_hash,
+                revision.section_hashes,
+                revision.overall,
+                revision.payload
+            ],
+        )?;
+        Ok(connection.last_insert_rowid())
+    }
+
+    /// Replaces the scores of a revision, for a retried step. The content does not change.
+    pub fn update_revision_result(
+        &self,
+        id: i64,
+        overall: Option<f64>,
+        payload: &str,
+    ) -> Result<(), StoreError> {
+        let connection = self.lock();
+        let changed = connection.execute(
+            "UPDATE revisions SET overall = ?1, payload = ?2 WHERE id = ?3",
+            params![overall, payload, id],
+        )?;
+        if changed == 0 {
+            return Err(StoreError("the revision no longer exists".to_owned()));
+        }
+        Ok(())
     }
 
     /// The number of saved evaluations.

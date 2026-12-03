@@ -9,7 +9,8 @@ use tauri::{Emitter, State};
 
 use super::consent::consent_accepted_with;
 use crate::config::history::{
-    persist_evaluations_with, save_if_enabled, set_persist_evaluations_with,
+    persist_evaluations_with, save_if_enabled, save_revision, set_persist_evaluations_with,
+    update_revision,
 };
 use crate::config::projects::find_duplicate;
 use crate::config::secrets::os_store;
@@ -53,12 +54,33 @@ pub fn require_consent(store: &Store) -> Result<(), String> {
     }
 }
 
+/// The project an evaluation belongs to, and the revision it was stored as. A retried step
+/// updates that revision instead of adding another.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectBinding {
+    pub project_id: i64,
+    pub label: Option<String>,
+    pub revision_id: Option<i64>,
+}
+
+impl ProjectBinding {
+    /// A project choice for a new evaluation, before any revision is stored.
+    pub fn new(project_id: i64, label: Option<String>) -> Self {
+        Self {
+            project_id,
+            label,
+            revision_id: None,
+        }
+    }
+}
+
 #[derive(Default)]
 struct SessionState {
     document: Option<Document>,
     language: Option<ReportLanguage>,
     run: Option<EvaluationRun>,
     busy: bool,
+    project: Option<ProjectBinding>,
 }
 
 /// The evaluation in progress: the parsed document and the results so far, kept in the backend
@@ -85,6 +107,7 @@ impl EvaluationSession {
             language: Some(language),
             run: None,
             busy: false,
+            project: None,
         };
     }
 
@@ -95,7 +118,12 @@ impl EvaluationSession {
 
     /// Starts a new evaluation of `document` and marks the session busy; false, and nothing
     /// changes, when a run is already going.
-    fn begin(&self, document: Document, language: ReportLanguage) -> bool {
+    fn begin(
+        &self,
+        document: Document,
+        language: ReportLanguage,
+        project: Option<ProjectBinding>,
+    ) -> bool {
         let mut state = self.state();
         if state.busy {
             return false;
@@ -105,6 +133,7 @@ impl EvaluationSession {
             language: Some(language),
             run: None,
             busy: true,
+            project,
         };
         self.cancel.reset();
         true
@@ -129,6 +158,16 @@ impl EvaluationSession {
         state.busy = true;
         self.cancel.reset();
         true
+    }
+
+    fn project(&self) -> Option<ProjectBinding> {
+        self.state().project.clone()
+    }
+
+    fn set_revision(&self, id: i64) {
+        if let Some(project) = &mut self.state().project {
+            project.revision_id = Some(id);
+        }
     }
 
     fn release(&self, run: Option<EvaluationRun>) {
@@ -181,7 +220,7 @@ pub async fn retry_steps_observed_with<P: LlmProvider>(
     )
     .await;
     let mut report = run.report(&document, language);
-    save_when_enabled(store, &document, &mut report);
+    save_when_enabled(store, session, &document, &mut report);
     session.release(Some(run));
     Ok(report)
 }
@@ -296,12 +335,21 @@ pub async fn start_in_project_with<P: LlmProvider>(
     provider: &P,
     document: Document,
     confirmed: bool,
-    project_id: Option<i64>,
+    project: Option<ProjectBinding>,
     on_progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<RunReport, String> {
     require_consent(store)?;
-    refuse_duplicate_with(store, &document, project_id)?;
-    start_evaluation_observed_with(store, session, provider, document, confirmed, on_progress).await
+    refuse_duplicate_with(store, &document, project.as_ref().map(|p| p.project_id))?;
+    start_run(
+        store,
+        session,
+        provider,
+        document,
+        confirmed,
+        project,
+        on_progress,
+    )
+    .await
 }
 
 /// Starts the evaluation of `document` and returns the report. Above the cap, nothing is sent
@@ -326,6 +374,27 @@ pub async fn start_evaluation_observed_with<P: LlmProvider>(
     confirmed: bool,
     on_progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<RunReport, String> {
+    start_run(
+        store,
+        session,
+        provider,
+        document,
+        confirmed,
+        None,
+        on_progress,
+    )
+    .await
+}
+
+async fn start_run<P: LlmProvider>(
+    store: &Store,
+    session: &EvaluationSession,
+    provider: &P,
+    document: Document,
+    confirmed: bool,
+    project: Option<ProjectBinding>,
+    on_progress: &(dyn Fn(Progress) + Sync),
+) -> Result<RunReport, String> {
     let estimate = estimate_evaluation_with(store, &document)?;
     // The language is read from the settings when the evaluation starts, so a change in Settings
     // applies to the next evaluation and not to one in progress.
@@ -348,7 +417,7 @@ pub async fn start_evaluation_observed_with<P: LlmProvider>(
             estimate.estimate.usd, estimate.cap_usd
         ));
     }
-    if !session.begin(document.clone(), language) {
+    if !session.begin(document.clone(), language, project) {
         return Err("An evaluation is already running.".to_owned());
     }
     let observer = Observer {
@@ -358,7 +427,7 @@ pub async fn start_evaluation_observed_with<P: LlmProvider>(
     let run =
         evaluate_document_observed(&document, provider, language, BASE_DELAY, &observer).await;
     let mut report = run.report(&document, language);
-    save_when_enabled(store, &document, &mut report);
+    save_when_enabled(store, session, &document, &mut report);
     session.release(Some(run));
     Ok(report)
 }
@@ -394,6 +463,7 @@ pub async fn start_evaluation(
     path: String,
     confirmed: bool,
     project_id: Option<i64>,
+    label: Option<String>,
 ) -> Result<RunReport, String> {
     require_consent(&store)?;
     let document = read_document(path).await?;
@@ -404,7 +474,7 @@ pub async fn start_evaluation(
         &evaluation_provider(),
         document,
         confirmed,
-        project_id,
+        project_id.map(|id| ProjectBinding::new(id, label)),
         &emit,
     )
     .await
@@ -481,11 +551,48 @@ pub fn set_report_language(store: State<'_, Store>, language: String) -> Result<
     set_report_language_with(&store, &language)
 }
 
-/// Saves a complete evaluation when persistence is on. A failure does not fail the evaluation:
-/// the user gets the result, and the report says it could not be saved.
-fn save_when_enabled(store: &Store, document: &Document, report: &mut RunReport) {
-    if let Err(error) = save_if_enabled(store, document.name.as_deref(), report) {
+/// Saves a complete evaluation. Inside a project it is always stored as a revision of that
+/// project, whatever the persistence setting is; a retried step updates the revision already
+/// stored. Outside a project it is saved only when persistence is on. A failure does not fail the
+/// evaluation: the user gets the result, and the report says it could not be saved.
+fn save_when_enabled(
+    store: &Store,
+    session: &EvaluationSession,
+    document: &Document,
+    report: &mut RunReport,
+) {
+    let saved = match session.project() {
+        Some(project) => save_in_project(store, session, &project, document, report),
+        None => save_if_enabled(store, document.name.as_deref(), report).map(|_| ()),
+    };
+    if let Err(error) = saved {
         report.save_error = Some(format!("The evaluation could not be saved: {error}"));
+    }
+}
+
+fn save_in_project(
+    store: &Store,
+    session: &EvaluationSession,
+    project: &ProjectBinding,
+    document: &Document,
+    report: &RunReport,
+) -> Result<(), crate::config::store::StoreError> {
+    if report.overall.is_none() {
+        return Ok(());
+    }
+    match project.revision_id {
+        Some(id) => update_revision(store, id, report),
+        None => {
+            let id = save_revision(
+                store,
+                project.project_id,
+                project.label.as_deref(),
+                document,
+                report,
+            )?;
+            session.set_revision(id);
+            Ok(())
+        }
     }
 }
 

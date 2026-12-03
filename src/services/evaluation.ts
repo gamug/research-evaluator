@@ -111,9 +111,10 @@ export async function startEvaluation(
   path: string,
   confirmed: boolean,
   projectId: number | null = null,
+  label: string | null = null,
 ): Promise<RunReport> {
   try {
-    return await invoke<RunReport>('start_evaluation', { path, confirmed, projectId });
+    return await invoke<RunReport>('start_evaluation', { path, confirmed, projectId, label });
   } catch (reason) {
     throw reasonOf(reason, 'The evaluation could not be started.');
   }

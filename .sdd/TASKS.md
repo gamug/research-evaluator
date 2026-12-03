@@ -591,7 +591,7 @@ Parent: FR-020. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-058 — Store a revision when an evaluation completes
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-028
 - **Depends on:** WI-026, WI-027
 - **Acceptance criteria:** AC-FR020-01

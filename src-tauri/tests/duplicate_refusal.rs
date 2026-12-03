@@ -5,7 +5,7 @@ use std::sync::Mutex;
 
 use research_evaluator_lib::commands::consent::accept_consent_with;
 use research_evaluator_lib::commands::evaluation::{
-    estimate_in_project_with, start_in_project_with, EvaluationSession,
+    estimate_in_project_with, start_in_project_with, EvaluationSession, ProjectBinding,
 };
 use research_evaluator_lib::config::projects::create_project;
 use research_evaluator_lib::config::store::Store;
@@ -83,7 +83,7 @@ async fn a_duplicate_is_refused_and_names_the_revision() {
         &provider,
         document("We study X."),
         false,
-        Some(project),
+        Some(ProjectBinding::new(project, None)),
         &|_| {},
     )
     .await
@@ -104,7 +104,7 @@ async fn a_duplicate_makes_no_llm_call() {
         &provider,
         document("We study X."),
         true,
-        Some(project),
+        Some(ProjectBinding::new(project, None)),
         &|_| {},
     )
     .await
@@ -127,7 +127,7 @@ async fn the_same_content_in_another_project_is_accepted() {
         &provider,
         document("We study X."),
         false,
-        Some(paper),
+        Some(ProjectBinding::new(paper, None)),
         &|_| {},
     )
     .await
