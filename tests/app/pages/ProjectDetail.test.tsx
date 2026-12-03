@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ProjectDetail from '../../../src/pages/ProjectDetail';
 
@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   fail: false,
   requested: [] as number[],
   compared: [] as number[][],
+  deleted: [] as number[],
 }));
 
 vi.mock('../../../src/services/projects', () => ({
@@ -24,6 +25,11 @@ vi.mock('../../../src/services/projects', () => ({
           },
         ]),
   projectTimeline: () => Promise.resolve(state.points),
+  deleteRevision: (id: number) => {
+    state.deleted.push(id);
+    state.points = (state.points as { revision_id: number }[]).filter((p) => p.revision_id !== id);
+    return Promise.resolve();
+  },
   compareRevisions: (a: number, b: number) => {
     state.compared.push([a, b]);
     return new Promise(() => {});
@@ -55,6 +61,7 @@ beforeEach(() => {
   state.fail = false;
   state.requested = [];
   state.compared = [];
+  state.deleted = [];
   state.points = [
     {
       revision_id: 1,
@@ -145,4 +152,36 @@ test('compare_opens_the_view_with_the_older_revision_first', async () => {
   expect(state.compared).toEqual([[1, 2]]);
   fireEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
   expect(screen.queryByRole('heading', { name: 'Comparison' })).toBeNull();
+});
+
+test('delete_asks_for_confirmation_with_the_date', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  expect(screen.queryByRole('button', { name: 'Delete revision' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: /^first draft,/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete revision' }));
+  const dialog = screen.getByRole('alertdialog');
+  expect(dialog.textContent).toContain('first draft');
+  expect(dialog.textContent).toContain('2026-01-10');
+  expect(state.deleted).toEqual([]);
+});
+
+test('confirming_removes_the_point', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^first draft,/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete revision' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /^first draft,/ })).toBeNull());
+  expect(state.deleted).toEqual([1]);
+  expect(screen.getByRole('button', { name: /^Revision #2,/ })).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('cancelling_changes_nothing', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  fireEvent.click(await screen.findByRole('button', { name: /^first draft,/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete revision' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
+  expect(state.deleted).toEqual([]);
+  expect(screen.getByRole('button', { name: /^first draft,/ })).toBeTruthy();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });

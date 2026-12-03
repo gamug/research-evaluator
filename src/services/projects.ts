@@ -106,3 +106,12 @@ export async function compareRevisions(a: number, b: number): Promise<Comparison
     throw reasonOf(reason, 'The revisions could not be compared.');
   }
 }
+
+/** Deletes one revision of a project. */
+export async function deleteRevision(revisionId: number): Promise<void> {
+  try {
+    await invoke<void>('delete_revision', { revisionId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The revision could not be deleted.');
+  }
+}
