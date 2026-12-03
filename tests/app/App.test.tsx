@@ -54,6 +54,7 @@ vi.mock('../../src/services/projects', () => ({
       },
     ]),
   createProject: () => Promise.resolve(1),
+  cloneProject: () => Promise.resolve(2),
   renameProject: () => Promise.resolve(),
   deleteProject: () => Promise.resolve(),
 }));

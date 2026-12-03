@@ -115,3 +115,12 @@ export async function deleteRevision(revisionId: number): Promise<void> {
     throw reasonOf(reason, 'The revision could not be deleted.');
   }
 }
+
+/** Clones a project with all its revisions under a new name; resolves with the new id. */
+export async function cloneProject(sourceId: number, newName: string): Promise<number> {
+  try {
+    return await invoke<number>('clone_project', { sourceId, newName });
+  } catch (reason) {
+    throw reasonOf(reason, 'The project could not be cloned.');
+  }
+}

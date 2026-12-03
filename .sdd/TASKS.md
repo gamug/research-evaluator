@@ -700,7 +700,7 @@ Parent: FR-024. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-033 — Clone a project
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
 
@@ -714,7 +714,7 @@ Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-069 — Clone action in the project manager
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-033
 - **Depends on:** TASK-068, TASK-060
 - **Acceptance criteria:** AC-FR025-01

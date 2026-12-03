@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  cloneProject,
   createProject,
   deleteProject,
   listProjects,
@@ -18,6 +19,7 @@ export default function Projects({ onOpen }: { onOpen: (id: number) => void }) {
   const [name, setName] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
+  const [cloning, setCloning] = useState<{ id: number; name: string } | null>(null);
   const [deleting, setDeleting] = useState<ProjectSummary | null>(null);
 
   async function reload() {
@@ -122,7 +124,35 @@ export default function Projects({ onOpen }: { onOpen: (id: number) => void }) {
               key={project.id}
               className="flex items-center gap-3 rounded border border-border p-3 text-sm"
             >
-              {renaming?.id === project.id ? (
+              {cloning?.id === project.id ? (
+                <form
+                  className="flex flex-1 gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void act(
+                      async () => void (await cloneProject(project.id, cloning.name)),
+                      'Not cloned.',
+                    ).then((ok) => ok && setCloning(null));
+                  }}
+                >
+                  <input
+                    aria-label={`Name of the copy of ${project.name}`}
+                    value={cloning.name}
+                    onChange={(event) => setCloning({ id: project.id, name: event.target.value })}
+                    className="flex-1 rounded border border-border px-2 py-1"
+                  />
+                  <button type="submit" className="rounded border px-2 py-1">
+                    Create copy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCloning(null)}
+                    className="rounded border px-2 py-1"
+                  >
+                    Cancel
+                  </button>
+                </form>
+              ) : renaming?.id === project.id ? (
                 <form
                   className="flex flex-1 gap-2"
                   onSubmit={(event) => {
@@ -172,6 +202,14 @@ export default function Projects({ onOpen }: { onOpen: (id: number) => void }) {
                     aria-label={`Rename ${project.name}`}
                   >
                     Rename
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCloning({ id: project.id, name: `${project.name} copy` })}
+                    className="rounded border px-2 py-1"
+                    aria-label={`Clone ${project.name}`}
+                  >
+                    Clone
                   </button>
                   <button
                     type="button"
