@@ -137,6 +137,57 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Traceability**: `UC-004`
 - **Statement**: The system shall be distributable as a single Windows installer built from the repository.
 
+> **Added 2026-12-03, approved by gamug the same day (UC-005 in `docs/PRODUCT.md`, adr-016, `sha2`).** `FR-019` to `FR-025` bring the Phase 2 history work forward as projects with revisions. They need `UC-005` in `docs/PRODUCT.md`, the removal of the evaluation history screen from the MVP exclusions, and `adr-016` accepted. No Work Item `WI-026` to `WI-033` starts before that.
+
+### FR-019 — Create and manage projects
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-005`
+- **Statement**: WHEN the user creates a project, the system shall store it locally in SQLite and list it in the project manager, where the user can open, rename and delete it.
+
+### FR-020 — Keep each evaluation as a revision of a project
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-005`
+- **Statement**: WHEN an evaluation of a file completes inside a project, the system shall always store it in SQLite as a new revision of that project, with its date, file name, scores, metrics and content fingerprints, regardless of the persistence setting of `FR-015`.
+
+### FR-021 — Refuse a file whose content is already in the project
+
+- **Pattern**: Unwanted
+- **Priority**: Should Have
+- **Traceability**: `UC-005`
+- **Statement**: IF the content of the submitted file matches a revision already in the project, THEN the system shall refuse to evaluate it, name the matching revision, and make no LLM call.
+
+### FR-022 — Show the revision history as a timeline
+
+- **Pattern**: Ubiquitous
+- **Priority**: Should Have
+- **Traceability**: `UC-005`
+- **Statement**: The system shall show the revisions of a project on a timeline ordered by date, with each revision as a dated point carrying its overall score.
+
+### FR-023 — Compare two revisions
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-005`
+- **Statement**: WHEN the user selects two revisions, the system shall compare them locally and show the change in the overall score, each step score, each metric, and which sections changed, without calling the LLM.
+
+### FR-024 — Delete a revision
+
+- **Pattern**: Event-Driven
+- **Priority**: Could Have
+- **Traceability**: `UC-005`
+- **Statement**: WHEN the user selects a revision on the timeline and confirms, the system shall delete that revision and its stored evaluation from the project.
+
+### FR-025 — Clone a project
+
+- **Pattern**: Event-Driven
+- **Priority**: Could Have
+- **Traceability**: `UC-005`
+- **Statement**: WHEN the user clones a project in the project manager, the system shall create a new project with a new name that carries a copy of the revisions of the source project.
+
 **MVP Won't Have**: multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant, evaluation history screen.
 
 ## Acceptance criteria
@@ -387,6 +438,77 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND installing it on Windows 10 or 11 creates a Start menu shortcut that launches the application
   ```
 
+- **AC-FR019-01:**
+
+  ```gherkin
+  SCENARIO: Create and manage projects
+    GIVEN the project manager is open
+    WHEN the user creates a project named "Thesis"
+    THEN the project is stored in SQLite and listed
+    AND the user can open, rename and delete it, and a deleted project disappears with all its revisions
+  ```
+
+- **AC-FR020-01:**
+
+  ```gherkin
+  SCENARIO: Keep each evaluation as a revision
+    GIVEN a project exists and document persistence is disabled
+    WHEN an evaluation of a file completes in that project
+    THEN a new revision with its date, scores, metrics and content fingerprints is stored
+    AND no document text and no verbatim quote is stored
+    AND an incomplete or failed evaluation stores no revision
+  ```
+
+- **AC-FR021-01:**
+
+  ```gherkin
+  SCENARIO: Refuse a file whose content is already in the project
+    GIVEN a project holds a revision with some content
+    WHEN the user submits a file with the same extracted content, even under another name or format
+    THEN the evaluation is refused and the matching revision is named
+    AND no LLM call is made and no cost estimate is requested
+  ```
+
+- **AC-FR022-01:**
+
+  ```gherkin
+  SCENARIO: Show the revision history as a timeline
+    GIVEN a project has three revisions
+    WHEN the user opens the project
+    THEN a timeline shows three points ordered by date, each with its overall score
+    AND selecting a point shows that revision's evaluation
+  ```
+
+- **AC-FR023-01:**
+
+  ```gherkin
+  SCENARIO: Compare two revisions
+    GIVEN a project has two revisions
+    WHEN the user selects both and compares
+    THEN the overall score change, each step score change, each metric change and the sections that changed are shown
+    AND no LLM call is made
+  ```
+
+- **AC-FR024-01:**
+
+  ```gherkin
+  SCENARIO: Delete a revision
+    GIVEN a project has several revisions
+    WHEN the user selects one on the timeline and confirms the deletion
+    THEN that revision is removed and the others are unchanged
+    AND the same content can be evaluated again in that project
+  ```
+
+- **AC-FR025-01:**
+
+  ```gherkin
+  SCENARIO: Clone a project
+    GIVEN a project with revisions
+    WHEN the user clones it with a new name
+    THEN a new project holds copies of those revisions
+    AND changes to the clone do not affect the source
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -395,5 +517,5 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - Every task must identify exactly one parent WI.
 - Every task must reference the acceptance-criteria ID it implements.
 - No task may exist without a WI, and no WI may exist without FR-001.
-- Each product requirement `FR-002` through `FR-018` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
+- Each product requirement `FR-002` through `FR-025` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
 - Work Items and tasks for the product requirements are added to `PLAN.md` and `TASKS.md` before implementation starts, each with one parent FR.

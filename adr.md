@@ -377,3 +377,29 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: `rfd` behind our own command: the same dialogs with more code to own. Raw `windows` dialog: most code and most `unsafe`.
 - **Traceability**: `FR-004`, `FR-013`, `WI-025`, `TASK-051`
 - **External Docs**: https://v2.tauri.app/plugin/dialog/
+
+
+### `adr-016`: Store projects and revisions in SQLite, with local content fingerprints
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: The product owner wants projects that hold several revisions of a file, a dated history, comparison of two revisions, deletion of a revision, refusal of repeated content, and cloning. `adr-010` and `adr-014` already keep data in SQLite; `PRODUCT.md` lists the history screen as Phase 2.
+- **Decision Drivers**: Single-file installer and single user; LLM only for semantic steps; no document text in the database (`adr-014`); comparison must work without the LLM.
+- **Considered Options**: MySQL server (rejected); SQLite with `projects` and `revisions` tables; SQLite plus a copy of each file on disk.
+- **Decision**: Migration `003_projects.sql` adds `projects` and `revisions`. Each revision stores the report payload without evidence quotes, a SHA-256 of the normalized extracted text, and one SHA-256 per section. Projects always save, independent of `persist_evaluations`. Adds the `sha2` crate. Duplicates are detected within one project by the whole-text hash; a clone copies the hashes.
+- **Consequences (Positive)**: No server, works offline, the duplicate check and the comparison are local and free, section hashes show which sections changed without storing any text.
+- **Consequences (Trade-offs)**: No text-level diff, because the text is not stored. A revision can no longer be re-read from its file unless the user keeps the file. A one-character change is a new revision.
+- **Mitigation**: If a text diff is wanted later, store the files in a project folder under a new ADR.
+- **Rejected Options**: MySQL: needs a server and breaks the installer. Copying files: puts document text on disk without a consent decision.
+- **Traceability**: `FR-019` to `FR-025`, `UC-005`
+- **External Docs**: N/A

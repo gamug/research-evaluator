@@ -536,3 +536,186 @@ Parent: FR-013 (the picker in TASK-051 also serves AC-FR004-01). Start with TASK
 - **Depends on:** TASK-051, TASK-052
 - **Acceptance criteria:** AC-FR013-01
 - **Action:** Files: create `src/components/ExportPanel.tsx`; modify `src/pages/Home.tsx` (replace the typed-path export form), `src/services/evaluation.ts`, `src/services/dialogs.ts` (add `pickFolder(start?: string): Promise<string | null>`). The panel shows: the folder (Documents by default, from `default_report_folder`) with a `Choose folder…` button that opens the folder picker; a `File name` field already filled with the suggested name (`report_YYYY_MM_DD.pdf`, unique in that folder, asked again whenever the folder changes) that the user can replace with a name of their own; a line `Will be saved as: <folder>\<name>.pdf` that updates as they type and shows the `.pdf` that will be added when they leave it out; and the `Export PDF` button. A name the rules refuse shows the reason and disables the button. When the file already exists the panel asks `A file with this name already exists. Replace it?` with `Replace` and `Choose another name`; nothing is overwritten without that answer. Success shows the saved path; a failure shows the reason. Tests: `the_name_starts_as_a_report_name_with_todays_date`, `a_custom_name_is_kept`, `the_preview_adds_the_pdf_extension`, `choose_folder_changes_the_destination_and_the_suggestion`, `a_cancelled_folder_picker_changes_nothing`, `a_refused_name_shows_why_and_disables_export`, `an_existing_file_asks_before_replacing`, `export_sends_the_folder_the_name_and_the_overwrite_flag`. Manual check in the real window: export with the suggested name, with a custom name without `.pdf`, into another folder, and over an existing file (decline, then replace).
+
+## WI-026 — Project storage and store API
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-054 — Migration for projects and revisions
+
+- [ ] **Done**
+- **Work Item:** WI-026
+- **Depends on:** WI-022 (complete)
+- **Acceptance criteria:** AC-FR019-01
+- **Action:** Decision first: do not start until the owner approves the schema and it is recorded as `adr-016`. Files: create `src-tauri/migrations/003_projects.sql` (or the folder `store.rs` uses), modify `src-tauri/src/config/store.rs` to register it. Tables: `projects(id, name UNIQUE, created_at, cloned_from NULL)` and `revisions(id, project_id REFERENCES projects ON DELETE CASCADE, created_at, label, file_name, content_hash, section_hashes, overall, payload)` with an index on `(project_id, content_hash)`. Tests: `migration_003_creates_both_tables`, `migration_runs_once_on_an_existing_database`, `deleting_a_project_removes_its_revisions`.
+
+### TASK-055 — Project store functions and commands
+
+- [ ] **Done**
+- **Work Item:** WI-026
+- **Depends on:** TASK-054
+- **Acceptance criteria:** AC-FR019-01
+- **Action:** Files: create `src-tauri/src/config/projects.rs`, `src-tauri/src/commands/projects.rs`; modify `commands/mod.rs`, `lib.rs`. Functions: `create_project`, `list_projects` (name, revision count, last date, latest overall), `rename_project`, `delete_project`. Names are trimmed, non-empty, unique, at most 120 characters. Tests: `create_and_list_a_project`, `a_duplicate_or_empty_name_is_refused`, `rename_keeps_the_revisions`, `delete_removes_the_project`.
+
+
+## WI-027 — Content fingerprint and duplicate refusal
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-021. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-056 — Content and section fingerprints
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** WI-010 (complete), WI-026
+- **Acceptance criteria:** AC-FR021-01
+- **Action:** Decision first: the `sha2` crate needs the owner's approval, recorded in `adr-016`. Files: create `src-tauri/src/parser/fingerprint.rs`; modify `parser/mod.rs`, `Cargo.toml`. `fingerprint(document) -> Fingerprint { whole, sections }` hashes the normalized text (Unicode NFC not required; lowercase, whitespace collapsed). Tests: `same_text_in_pdf_and_docx_has_the_same_whole_hash`, `whitespace_and_case_changes_do_not_change_the_hash`, `one_changed_word_changes_the_hash_and_only_its_section`, `no_text_is_returned_only_hashes`.
+
+### TASK-057 — Refuse a duplicate before any cost or LLM call
+
+- [ ] **Done**
+- **Work Item:** WI-027
+- **Depends on:** TASK-056, TASK-055
+- **Acceptance criteria:** AC-FR021-01
+- **Action:** Files: modify `src-tauri/src/commands/evaluation.rs`, `src/services/evaluation.ts`, `src/pages/Home.tsx`. When a project is selected, the estimate command compares the whole hash with the project's revisions and returns `Duplicate { revision_id, created_at, label }`; the run command checks again. Home shows `This content is already in revision <label> (<date>).` Tests: `a_duplicate_is_refused_and_names_the_revision`, `a_duplicate_makes_no_llm_call`, `the_same_content_in_another_project_is_accepted`, `a_duplicate_is_refused_before_the_cost_estimate`.
+
+
+## WI-028 — Save revisions from the evaluation flow
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-020. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-058 — Store a revision when an evaluation completes
+
+- [ ] **Done**
+- **Work Item:** WI-028
+- **Depends on:** WI-026, WI-027
+- **Acceptance criteria:** AC-FR020-01
+- **Action:** Files: modify `src-tauri/src/config/history.rs`, `commands/evaluation.rs`. Reuse the evidence-stripping of `save_evaluation`. A revision is stored only for a complete run in a project, ignoring `persist_evaluations`; outside a project the old rule stays. A retry of a failed step updates the same revision instead of adding one (this fixes the ADR-014 trade-off for projects). Tests: `a_complete_run_in_a_project_adds_a_revision_with_persistence_off`, `a_failed_or_partial_run_adds_none`, `no_evidence_or_document_text_is_stored`, `a_retried_step_updates_the_same_revision`, `a_run_outside_a_project_still_follows_the_toggle`.
+
+### TASK-059 — Choose the project and label on Home
+
+- [ ] **Done**
+- **Work Item:** WI-028
+- **Depends on:** TASK-058
+- **Acceptance criteria:** AC-FR020-01
+- **Action:** Files: modify `src/pages/Home.tsx`, `src/services/evaluation.ts`; create `src/components/ProjectPicker.tsx`. A selector (`No project` by default, then the projects) and an optional revision label. Tests: `the_run_uses_the_chosen_project`, `no_project_keeps_the_old_flow`, `the_label_is_sent_with_the_run`.
+
+
+## WI-029 — Project manager screen
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-019. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-060 — Projects page: list, create, rename, delete
+
+- [ ] **Done**
+- **Work Item:** WI-029
+- **Depends on:** WI-026
+- **Acceptance criteria:** AC-FR019-01
+- **Action:** Files: create `src/pages/Projects.tsx`, `src/services/projects.ts`; modify `src/App.tsx`. Tests: `the_page_lists_projects_with_count_and_latest_score`, `creating_a_project_adds_it_to_the_list`, `a_refused_name_shows_why`, `deleting_asks_for_confirmation_first`.
+
+### TASK-061 — Open a project
+
+- [ ] **Done**
+- **Work Item:** WI-029
+- **Depends on:** TASK-060
+- **Acceptance criteria:** AC-FR019-01
+- **Action:** Files: create `src/pages/ProjectDetail.tsx`; modify `src/App.tsx`. Shows the project's name, its revisions as a list and a `New revision` action that goes to Home with the project selected. Tests: `opening_a_project_shows_its_revisions`, `new_revision_preselects_the_project`.
+
+
+## WI-030 — Revision history timeline
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-022. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-062 — Timeline data command
+
+- [ ] **Done**
+- **Work Item:** WI-030
+- **Depends on:** WI-028
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Files: modify `src-tauri/src/config/projects.rs`, `commands/projects.rs`. `project_timeline(project_id)` returns `[ { revision_id, created_at, label, overall } ]` ordered by date with no payload. `get_revision(revision_id)` returns the stored report. Tests: `the_timeline_is_ordered_by_date`, `the_timeline_carries_no_payload`, `get_revision_returns_the_stored_report`.
+
+### TASK-063 — Timeline component
+
+- [ ] **Done**
+- **Work Item:** WI-030
+- **Depends on:** TASK-062, TASK-061
+- **Acceptance criteria:** AC-FR022-01
+- **Action:** Files: create `src/components/Timeline.tsx`; modify `src/pages/ProjectDetail.tsx`. SVG, no chart library: points spaced by date, overall score on the vertical axis, label and date under each point, keyboard-focusable points, selection of one (shows its evaluation) or two (enables Compare). Tests: `three_revisions_show_three_ordered_points`, `selecting_a_point_shows_its_evaluation`, `selecting_two_points_enables_compare`, `points_are_reachable_by_keyboard`. Manual check in the real window.
+
+
+## WI-031 — Compare two revisions
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-023. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-064 — Local comparison of two revisions
+
+- [ ] **Done**
+- **Work Item:** WI-031
+- **Depends on:** WI-028
+- **Acceptance criteria:** AC-FR023-01
+- **Action:** Files: create `src-tauri/src/config/compare.rs`; modify `commands/projects.rs`. `compare_revisions(a, b)` returns the overall delta, a delta per step, a delta per metric, and `changed | unchanged | added | removed` per section from the section hashes. No LLM. Tests: `deltas_are_b_minus_a`, `swapping_the_revisions_flips_the_signs`, `unchanged_sections_are_flagged_by_hash`, `a_step_not_found_in_one_side_is_reported_not_zero`, `compare_makes_no_llm_call`.
+
+### TASK-065 — Comparison screen
+
+- [ ] **Done**
+- **Work Item:** WI-031
+- **Depends on:** TASK-064, TASK-063
+- **Acceptance criteria:** AC-FR023-01
+- **Action:** Files: create `src/components/CompareView.tsx`; modify `src/pages/ProjectDetail.tsx`. Two-column view with the score and metric deltas, improvements and regressions marked by symbol as well as colour, and the changed sections listed. Tests: `improvements_and_regressions_are_marked_with_text_not_only_colour`, `changed_sections_are_listed`, `the_view_shows_which_revision_is_older`.
+
+
+## WI-032 — Delete a revision
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-024. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-066 — Delete a revision (backend)
+
+- [ ] **Done**
+- **Work Item:** WI-032
+- **Depends on:** WI-030
+- **Acceptance criteria:** AC-FR024-01
+- **Action:** Files: modify `src-tauri/src/config/projects.rs`, `commands/projects.rs`. `delete_revision(revision_id)`. Tests: `deleting_a_revision_leaves_the_others`, `the_deleted_content_can_be_evaluated_again`, `deleting_an_unknown_revision_reports_it`.
+
+### TASK-067 — Delete a revision (timeline)
+
+- [ ] **Done**
+- **Work Item:** WI-032
+- **Depends on:** TASK-066
+- **Acceptance criteria:** AC-FR024-01
+- **Action:** Files: modify `src/components/Timeline.tsx`, `src/pages/ProjectDetail.tsx`. A `Delete revision` action on the selected point with a confirmation naming its date and label. Tests: `delete_asks_for_confirmation_with_the_date`, `confirming_removes_the_point`, `cancelling_changes_nothing`.
+
+
+## WI-033 — Clone a project
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Projects and revision history).
+
+### TASK-068 — Clone a project (backend)
+
+- [ ] **Done**
+- **Work Item:** WI-033
+- **Depends on:** WI-026
+- **Acceptance criteria:** AC-FR025-01
+- **Action:** Files: modify `src-tauri/src/config/projects.rs`, `commands/projects.rs`. `clone_project(source_id, new_name)` copies the project and its revisions in one transaction, keeping dates and hashes and setting `cloned_from`. Tests: `the_clone_has_the_same_revisions`, `editing_the_clone_does_not_change_the_source`, `the_clone_refuses_a_copied_content`, `a_failed_clone_leaves_nothing_behind`.
+
+### TASK-069 — Clone action in the project manager
+
+- [ ] **Done**
+- **Work Item:** WI-033
+- **Depends on:** TASK-068, TASK-060
+- **Acceptance criteria:** AC-FR025-01
+- **Action:** Files: modify `src/pages/Projects.tsx`, `src/services/projects.ts`. A `Clone` action that asks for the new name (prefilled `<name> copy`). Tests: `clone_asks_for_a_name_and_adds_the_project`, `a_refused_name_shows_why`.
