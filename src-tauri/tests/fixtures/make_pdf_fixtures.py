@@ -180,3 +180,6 @@ print("wrote not_a_pdf.pdf, truncated.pdf")
     build([[(B, "Secret.")]]).replace(b"/Root 1 0 R", b"/Root 1 0 R /Encrypt 99 0 R")
 )
 print("wrote scanned.pdf, encrypted.pdf")
+
+# A readable paper that only talks about the /Encrypt entry must not look encrypted.
+write("mentions_encrypt.pdf", [[(14, "1. Introduction"), (11, "The /Encrypt entry marks a protected PDF.")]])

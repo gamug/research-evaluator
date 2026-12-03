@@ -85,3 +85,27 @@ fn every_reason_reads_as_a_sentence_without_internals() {
         assert!(!text.contains("Error"), "{text}");
     }
 }
+
+#[test]
+fn a_paper_that_mentions_the_encrypt_entry_is_not_encrypted() {
+    assert_eq!(
+        validate_file(&fixture("mentions_encrypt.pdf")),
+        Ok(FileKind::Pdf)
+    );
+}
+
+#[test]
+fn an_oversized_file_is_not_read_into_memory() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("big.pdf");
+    let mut file = std::fs::File::create(&path).unwrap();
+    std::io::Write::write_all(
+        &mut file,
+        b"%PDF-1.4
+",
+    )
+    .unwrap();
+    file.set_len(65 * 1024 * 1024).unwrap();
+    // A PDF header followed by zeros, over the size limit.
+    assert_eq!(validate_file(&path), Err(ParseError::Corrupt));
+}
