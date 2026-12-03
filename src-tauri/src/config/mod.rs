@@ -3,5 +3,6 @@
 pub mod compare;
 pub mod history;
 pub mod projects;
+pub mod revision_text;
 pub mod secrets;
 pub mod store;
