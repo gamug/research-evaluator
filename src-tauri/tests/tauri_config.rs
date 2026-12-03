@@ -55,10 +55,9 @@ fn tauri_config_restricts_the_content_security_policy() {
 }
 
 #[test]
-fn frontend_placeholder_page_exists() {
-    let page = Path::new(env!("CARGO_MANIFEST_DIR")).join("../assets/index.html");
-    assert!(
-        page.is_file(),
-        "assets/index.html must exist until TASK-018"
-    );
+fn tauri_config_serves_the_vite_build() {
+    let config = config();
+    assert_eq!(config["build"]["frontendDist"], "../dist");
+    assert_eq!(config["build"]["devUrl"], "http://localhost:1420");
+    assert_eq!(config["build"]["beforeBuildCommand"], "pnpm build");
 }

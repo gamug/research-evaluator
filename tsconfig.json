@@ -10,6 +10,8 @@
     "noEmit": true,
     "skipLibCheck": true,
     "isolatedModules": true,
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] },
     "types": ["node"]
   },
   "include": ["src", "tests/app", "*.config.ts", "*.config.js"]
