@@ -181,6 +181,14 @@ Cumulative likely days, using the execution order above, with the PDF spike's 2 
 | `FR-016` | Should Have | WI-017 | M | 2.5 / 3 / 4 | Yes |
 | `FR-017` | Must Have | WI-009 | M | 2.5 / 3 / 4 | Yes |
 | `FR-018` | Must Have | WI-023 | M | 2.5 / 3 / 4 | Yes |
+| `FR-019` | Should Have | WI-026 | S | 1.5 / 2 / 2.5 | After the MVP |
+| `FR-021` | Should Have | WI-027 | M | 2.5 / 3 / 4 | After the MVP |
+| `FR-020` | Should Have | WI-028 | M | 2.5 / 3 / 4 | After the MVP |
+| `FR-019` | Should Have | WI-029 | M | 2.5 / 3 / 4 | After the MVP |
+| `FR-022` | Should Have | WI-030 | M | 2.5 / 3 / 4 | After the MVP |
+| `FR-023` | Should Have | WI-031 | M | 3 / 4 / 5 | After the MVP |
+| `FR-024` | Could Have | WI-032 | S | 1 / 1.5 / 2 | After the MVP |
+| `FR-025` | Could Have | WI-033 | S | 1 / 1.5 / 2 | After the MVP |
 
 #### WI-007 — Application shell and API key validation
 
@@ -373,6 +381,90 @@ Added after the product owner tested WI-024: the uploader only accepts a dragged
 **Exit criteria:** A user can browse the file system to pick the document, and can export with the suggested name `report_YYYY_MM_DD.pdf` or a name of their own, in a folder they choose, with `.pdf` always present and an existing file never replaced without asking.
 
 Order: TASK-052 (the file name rules, in Rust, no new dependency) can start at once. TASK-051 and TASK-053 need the product owner's approval of the dialog plugin first.
+
+### Projects and revision history (proposed 2026-12-03)
+
+Added after the product owner asked for projects whose revisions can be tracked, compared, deleted and cloned. Storage stays in SQLite (`adr-010`, `adr-014`), not MySQL, so the installer stays a single file. Projects always save their evaluations, independent of the `FR-015` toggle. The LLM is used only by the existing evaluation steps: fingerprints, duplicate checks, the timeline, the comparison, deletion and cloning are local code. **Gate (cleared by gamug on 2026-12-03):** the product owner re-approved `docs/PRODUCT.md` (new `UC-005`, history screen removed from the exclusions), and approved the schema change, the `sha2` crate and `adr-016`, before WI-026 starts (`CLAUDE.md`: ask before schema changes and new dependencies). Order: WI-026, WI-027, WI-028, WI-029, WI-030, then WI-031, WI-032, WI-033 in any order.
+
+#### WI-026 — Project storage and store API
+
+**Parent:** FR-019  
+**Depends on:** WI-022  
+**Acceptance criteria:** AC-FR019-01
+
+Add migration `003_projects.sql` with a `projects` table and a `revisions` table, and the Rust store functions to create, list, rename and delete projects. Deleting a project removes its revisions.
+
+**Exit criteria:** `cargo test` shows projects created, listed, renamed and deleted, and a deleted project leaves no revision rows. The migration is applied once on an existing database.
+
+#### WI-027 — Content fingerprint and duplicate refusal
+
+**Parent:** FR-021  
+**Depends on:** WI-026, WI-010  
+**Acceptance criteria:** AC-FR021-01
+
+Compute locally a SHA-256 fingerprint of the normalized extracted text (whitespace, case and line breaks normalized) and one per detected section, so a document saved again in another format or by Word with new timestamps still matches. Refuse a file whose fingerprint matches a revision of the project before the cost estimate and before any LLM call. Needs the `sha2` crate approved.
+
+**Exit criteria:** Submitting the same content twice to one project is refused with the matching revision named and zero LLM calls; the same content in another project is accepted.
+
+#### WI-028 — Save revisions from the evaluation flow
+
+**Parent:** FR-020  
+**Depends on:** WI-026, WI-027, WI-024  
+**Acceptance criteria:** AC-FR020-01
+
+When an evaluation finishes in a project, store a revision (date, file name, overall, per-step results, metrics, fingerprints; no document text, no evidence quotes) whatever the `persist_evaluations` setting says. Let the Home screen choose the project, with an optional revision label. A partial or failed run stores nothing.
+
+**Exit criteria:** A completed evaluation in a project adds exactly one revision with persistence off; an evaluation outside a project still follows `FR-015`; a failed run adds none.
+
+#### WI-029 — Project manager screen
+
+**Parent:** FR-019  
+**Depends on:** WI-026, WI-024  
+**Acceptance criteria:** AC-FR019-01
+
+A Projects screen in the navigation that lists projects (name, revision count, last revision date, latest score), creates, renames, deletes (with confirmation) and opens them.
+
+**Exit criteria:** A user can create, rename and delete a project from the screen and open one to see its revisions.
+
+#### WI-030 — Revision history timeline
+
+**Parent:** FR-022  
+**Depends on:** WI-028, WI-029  
+**Acceptance criteria:** AC-FR022-01
+
+An SVG timeline on the project screen with one dated point per revision (overall score, label), ordered by date, with selection of one or two points and a view of the selected revision's results. Built from stored data only.
+
+**Exit criteria:** A project with three revisions shows three dated points in order; selecting one shows its evaluation.
+
+#### WI-031 — Compare two revisions
+
+**Parent:** FR-023  
+**Depends on:** WI-028, WI-030  
+**Acceptance criteria:** AC-FR023-01
+
+A local comparison in Rust: deltas of the overall score, each step score, each metric, and a changed or unchanged flag per section from the section fingerprints. The screen shows it with improvements and regressions marked. Document text is not stored (`adr-014`), so there is no text diff.
+
+**Exit criteria:** Selecting two revisions shows every delta and the changed sections with no LLM call; a swapped selection gives the opposite signs.
+
+#### WI-032 — Delete a revision
+
+**Parent:** FR-024  
+**Depends on:** WI-030  
+**Acceptance criteria:** AC-FR024-01
+
+Delete the revision selected on the timeline after confirmation, remove its fingerprints from the duplicate check, and refresh the timeline.
+
+**Exit criteria:** Deleting a revision removes its point, leaves the others, and lets the same content be evaluated again in that project.
+
+#### WI-033 — Clone a project
+
+**Parent:** FR-025  
+**Depends on:** WI-026, WI-029  
+**Acceptance criteria:** AC-FR025-01
+
+A clone action in the project manager that asks for a new name and copies the project's revisions into a new project (new ids, same dates and fingerprints, a record of the source project). The clone's duplicate check includes the copied revisions.
+
+**Exit criteria:** The clone has the same revisions as the source, edits to one do not change the other, and re-submitting a copied revision's content to the clone is refused.
 
 ## Planning rules
 

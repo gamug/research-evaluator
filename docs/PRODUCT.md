@@ -101,10 +101,27 @@
 #### Exception Flow `UC-004-EX1`: WebView2 runtime missing
 1. At step 2, if the WebView2 runtime is not installed, the installer installs it before continuing.
 
+### Use Case `UC-005`: Keep revisions of a document in a project
+
+- **Primary Actor**: Researcher
+- **Preconditions**: `UC-001` is complete.
+- **Triggers**: The user opens the project manager, or picks a project before evaluating a file.
+
+#### Basic Flow (Happy Path)
+1. The Researcher creates a project and opens it.
+2. The Researcher evaluates a file inside the project (`UC-002`).
+3. The system stores the result as a new revision with its date, scores, metrics and content fingerprints.
+4. The system shows the revisions of the project on a timeline.
+5. The Researcher selects two revisions and the system shows the change in scores, metrics and sections, locally, without the LLM.
+6. The Researcher may delete a revision or clone the project.
+
+#### Exception Flow `UC-005-EX1`: Same content already in the project
+1. At step 2, if the content matches a revision of the project, the system refuses the file, names the matching revision, and makes no LLM call.
+
 ### Scope Boundary
 
 - **In scope**: Single-user Windows desktop, PDF/DOCX input, DeepSeek, scoring, PDF report.
-- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations, and an evaluation history screen (Phase 2).
+- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03.)
 
 ---
 
@@ -132,13 +149,13 @@
 | `FR-017` | Event-Driven | WHEN the application is launched for the first time, the system shall show a notice that document text is sent to DeepSeek and require acceptance before any evaluation. | Must Have | `UC-001` |
 | `FR-018` | Ubiquitous | The system shall be distributable as a single Windows installer built from the repository. | Must Have | `UC-004` |
 
-- **MVP Won't Have**: Multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant, evaluation history screen.
+- **MVP Won't Have**: Multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant.
 
 Decisions recorded with the user:
 
 - The MVP covers all seven evaluation dimensions of the PRD rubric, delivered as one evaluation skill with step-by-step instructions, as `sdd-init` works, so the PRD's seven separate skills and orchestrator collapse into one skill (`adr-002`).
 - Deterministic work (parsing, section detection, metrics) runs in local scripts so the LLM receives only the section text for each step. This keeps token consumption and cost low (`adr-003`).
-- Document persistence stays off by default and the history screen is Phase 2.
+- Document persistence stays off by default. Projects always save their revisions (`UC-005`, approved 2026-12-03).
 
 ### User Story `US-001`: Configure the API key
 
@@ -367,7 +384,7 @@ Source is `PRODUCT.md § <section>` (an existing heading, or its number, with no
 | `governance.last_amended` | 2026-12-02 | user, 2026-12-02 |
 | `governance.ratified` | 2026-12-02 | user, 2026-12-02 |
 | `governance.version` | 1.0.0 | PRODUCT.md § 8 |
-| `known_constraints` | ["Scanned PDFs are unsupported in the MVP (no OCR).","PDF-derived metrics are approximate.","Evaluation cost is targeted under $0.50 per evaluation.","The application targets Windows 10 and Windows 11 only.","The evaluation history screen is Phase 2."] | user, 2026-12-02 |
+| `known_constraints` | ["Scanned PDFs are unsupported in the MVP (no OCR).","PDF-derived metrics are approximate.","Evaluation cost is targeted under $0.50 per evaluation.","The application targets Windows 10 and Windows 11 only.","Projects keep revisions without document text; there is no text diff."] | user, 2026-12-02 |
 | `naming.mappings` | {"evaluation":"one run over a document","step":"one evaluation dimension inside the evaluation skill","report":"the exported PDF","section":"a detected part of the document in the normalized document model"} | user, 2026-12-02 |
 | `project.excluded_components` | ["Multi-user support","Cloud synchronization","Plagiarism detection","Citation verification","Collaborative review","LMS integrations"] | user, 2026-12-02 |
 | `project.integration_branch` | master | PRODUCT.md § 8 |
