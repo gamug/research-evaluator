@@ -3,37 +3,17 @@
 //! step whose section was not found makes no call. Every step reports on its own, so one
 //! failure never hides the others.
 
-use std::fmt;
+use std::time::Duration;
 
 use serde_json::json;
 
-use super::schema::{load_prompt, SchemaError, StepResult};
+pub use super::retry::StepError;
+use super::retry::{with_retries_after, ATTEMPTS, BASE_DELAY};
+use super::schema::{load_prompt, StepResult};
 use super::{ReportLanguage, Step};
-use crate::llm::{CompletionRequest, LlmError, LlmProvider};
+use crate::llm::{CompletionRequest, LlmProvider};
 use crate::parser::metrics::{compute_metrics, Metrics};
 use crate::parser::model::{Document, SectionPresence};
-
-/// Why a step has no result.
-#[derive(Debug, Clone, PartialEq)]
-pub enum StepError {
-    /// The document has no section for this step (or, for the last step, no other step
-    /// succeeded), so no call was made (adr-007).
-    NotFound,
-    /// The provider failed.
-    Llm(LlmError),
-    /// The provider answered, but not in the format the step requires.
-    Schema(SchemaError),
-}
-
-impl fmt::Display for StepError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotFound => write!(f, "Not found"),
-            Self::Llm(error) => write!(f, "{error}"),
-            Self::Schema(error) => write!(f, "{error}"),
-        }
-    }
-}
 
 /// The outcome of every step, in the order they ran.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,11 +21,22 @@ pub struct EvaluationRun {
     pub steps: Vec<(Step, Result<StepResult, StepError>)>,
 }
 
-/// Runs all seven steps. One attempt per step; retries are added around this call.
+/// Runs all seven steps. A step that fails in a way that can pass on its own is tried up to
+/// three times, with a growing pause between the tries (see [`super::retry`]).
 pub async fn evaluate_document<P: LlmProvider>(
     doc: &Document,
     provider: &P,
     language: ReportLanguage,
+) -> EvaluationRun {
+    evaluate_document_with_delay(doc, provider, language, BASE_DELAY).await
+}
+
+/// Like [`evaluate_document`] with a custom first pause between tries.
+pub async fn evaluate_document_with_delay<P: LlmProvider>(
+    doc: &Document,
+    provider: &P,
+    language: ReportLanguage,
+    base_delay: Duration,
 ) -> EvaluationRun {
     let metrics = compute_metrics(doc);
     let mut steps: Vec<(Step, Result<StepResult, StepError>)> = Vec::new();
@@ -62,7 +53,7 @@ pub async fn evaluate_document<P: LlmProvider>(
                         "section_text": section.text,
                         "metrics": metrics_json(&metrics),
                     });
-                    run_step(provider, step, language, &payload).await
+                    run_step(provider, step, language, &payload, base_delay).await
                 }
                 // A heading with nothing under it has nothing to judge.
                 _ => Err(StepError::NotFound),
@@ -90,7 +81,7 @@ pub async fn evaluate_document<P: LlmProvider>(
                         "previous_steps": previous,
                         "metrics": metrics_json(&metrics),
                     });
-                    run_step(provider, step, language, &payload).await
+                    run_step(provider, step, language, &payload, base_delay).await
                 }
             }
         };
@@ -118,6 +109,7 @@ async fn run_step<P: LlmProvider>(
     step: Step,
     language: ReportLanguage,
     payload: &serde_json::Value,
+    base_delay: Duration,
 ) -> Result<StepResult, StepError> {
     let system = load_prompt(step)
         .body
@@ -127,6 +119,9 @@ async fn run_step<P: LlmProvider>(
         system,
         user: payload.to_string(),
     };
-    let answer = provider.complete(&request).await.map_err(StepError::Llm)?;
-    StepResult::parse(&answer).map_err(StepError::Schema)
+    with_retries_after(ATTEMPTS, base_delay, || async {
+        let answer = provider.complete(&request).await.map_err(StepError::Llm)?;
+        StepResult::parse(&answer).map_err(StepError::Schema)
+    })
+    .await
 }
