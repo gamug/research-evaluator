@@ -336,11 +336,11 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ## WI-015 — Weighted overall score
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 ### TASK-035 — Compute the overall score
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-015
 - **Depends on:** WI-014 (complete)
 - **Acceptance criteria:** AC-FR008-01
