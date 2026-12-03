@@ -683,7 +683,7 @@ Parent: FR-024. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-066 — Delete a revision (backend)
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-032
 - **Depends on:** WI-030
 - **Acceptance criteria:** AC-FR024-01

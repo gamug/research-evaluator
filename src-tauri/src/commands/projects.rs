@@ -53,3 +53,9 @@ pub fn get_revision(
 pub fn compare_revisions(store: State<'_, Store>, a: i64, b: i64) -> Result<Comparison, String> {
     compare::compare_revisions(&store, a, b)
 }
+
+/// Deletes one revision of a project.
+#[tauri::command]
+pub fn delete_revision(store: State<'_, Store>, revision_id: i64) -> Result<(), String> {
+    projects::delete_revision(&store, revision_id)
+}
