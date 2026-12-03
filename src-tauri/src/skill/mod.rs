@@ -6,13 +6,17 @@ pub mod rubric;
 pub mod run;
 pub mod schema;
 
+use serde::{Deserialize, Serialize};
+
 use crate::parser::model::SectionKind;
 
 /// One step of the evaluation, one per rubric dimension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Step {
     Problem,
     Objectives,
+    #[serde(rename = "literature")]
     LiteratureReview,
     Methodology,
     Results,
