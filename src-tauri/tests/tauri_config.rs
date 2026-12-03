@@ -9,6 +9,20 @@ fn config() -> serde_json::Value {
     serde_json::from_str(&text).expect("tauri.conf.json must be valid JSON")
 }
 
+/// The directive that governs scripts: `script-src` when present, otherwise `default-src`.
+fn effective_script_src(csp: &str) -> &str {
+    let directives: Vec<&str> = csp.split(';').map(str::trim).collect();
+    let find = |name: &str| {
+        directives
+            .iter()
+            .copied()
+            .find(|d| d.split_whitespace().next() == Some(name))
+    };
+    find("script-src")
+        .or_else(|| find("default-src"))
+        .expect("the CSP must define script-src or default-src")
+}
+
 #[test]
 fn tauri_config_names_the_application() {
     let config = config();
@@ -51,11 +65,29 @@ fn tauri_config_restricts_the_content_security_policy() {
         .as_str()
         .expect("app.security.csp must be a restrictive policy, not null");
     assert!(csp.contains("default-src 'self'"));
-    assert!(!csp.contains("unsafe-eval"));
+    let scripts = effective_script_src(csp);
     assert!(
-        !csp.contains("unsafe-inline") || !csp.contains("script-src"),
-        "the production CSP must not allow inline scripts"
+        !scripts.contains("'unsafe-inline'") && !scripts.contains("'unsafe-eval'"),
+        "the production CSP must not allow inline or eval scripts, got: {scripts}"
     );
+}
+
+#[test]
+fn effective_script_src_ignores_inline_styles() {
+    let csp = "default-src 'self'; style-src 'self' 'unsafe-inline'";
+    assert_eq!(effective_script_src(csp), "default-src 'self'");
+}
+
+#[test]
+fn effective_script_src_prefers_the_script_directive() {
+    let csp = "default-src 'self' 'unsafe-inline'; script-src 'self'";
+    assert_eq!(effective_script_src(csp), "script-src 'self'");
+}
+
+#[test]
+fn effective_script_src_falls_back_to_default_src() {
+    let csp = "img-src 'self'; default-src 'self' 'unsafe-inline'";
+    assert!(effective_script_src(csp).contains("'unsafe-inline'"));
 }
 
 #[test]
