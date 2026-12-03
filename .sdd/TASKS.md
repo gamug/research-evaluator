@@ -660,7 +660,7 @@ Parent: FR-023. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ### TASK-064 — Local comparison of two revisions
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-031
 - **Depends on:** WI-028
 - **Acceptance criteria:** AC-FR023-01

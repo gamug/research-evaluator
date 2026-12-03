@@ -50,7 +50,8 @@ pub fn run() {
             commands::projects::rename_project,
             commands::projects::delete_project,
             commands::projects::project_timeline,
-            commands::projects::get_revision
+            commands::projects::get_revision,
+            commands::projects::compare_revisions
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");
