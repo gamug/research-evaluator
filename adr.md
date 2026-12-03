@@ -227,3 +227,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Traceability**: `FR-003`, `UC-001`
 - **External Docs**: N/A
 
+### `adr-010`: Store non-secret settings in SQLite with rusqlite (bundled)
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-017` needs persisted settings, starting with the consent flag, and the plan names SQLite. CLAUDE.md requires approval for a new dependency and for SQLite schema changes.
+- **Decision Drivers**: Settings must survive a restart; no external database service; no SQLite installation required on the user's machine; the API key must never be in the database.
+- **Considered Options**: `rusqlite` with the bundled SQLite; `rusqlite` against a system SQLite; a JSON settings file.
+- **Decision**: Use `rusqlite` with the `bundled` feature and one migration, `migrations/001_settings.sql`, that creates the single table `settings(key TEXT PRIMARY KEY, value TEXT)`. Any further table or column needs a new approval and a new migration. `tempfile` is added as a dev-dependency for tests.
+- **Consequences (Positive)**: One self-contained binary, a tested persistence layer, and a test that proves no secret is in the file.
+- **Consequences (Trade-offs)**: A longer cold build because SQLite is compiled from C; mitigated by the CI Rust cache.
+- **Mitigation**: The CI `quality` job caches the Rust build.
+- **Rejected Options**: JSON file: no atomic updates and no path to the later history feature. System SQLite: not present on Windows by default.
+- **Traceability**: `FR-017`, `UC-001`
+- **External Docs**: N/A
+

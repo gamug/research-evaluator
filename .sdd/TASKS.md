@@ -220,7 +220,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-023 — Add the SQLite settings store
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-009
 - **Depends on:** WI-007 (complete)
 - **Acceptance criteria:** AC-FR017-01
