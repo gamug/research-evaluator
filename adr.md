@@ -277,3 +277,27 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Traceability**: `FR-004`, `UC-001`
 - **External Docs**: N/A
 
+### `adr-012`: Read PDF text with pdf-extract
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-004` requires local parsing of PDF files into sections without any model call (adr-003). A PDF has no heading styles, so sections must be found from the extracted text. The crate choice (`pdf-extract` or `lopdf`) was approved on condition that a spike on the fixtures picked one.
+- **Decision Drivers**: Keep line breaks so headings can be told from body text, survive damaged files, keep the dependency set small, and stay local.
+- **Considered Options**: `pdf-extract`; `lopdf` alone (its `extract_text`); an external converter such as `pdftotext`.
+- **Decision**: Use `pdf-extract` 0.12 (MIT; it builds on `lopdf`). Spike result on the three fixtures: `pdf-extract` returned every line separately and per page; `lopdf::Document::extract_text` returned each page as one run of text with no separator between lines, so `Abstract`, a heading and the next sentence were glued together and headings could not be found without writing our own layout code. Both reject a non-PDF; on a file cut short `pdf-extract` returned an error and `lopdf` returned an empty page. Headings are then detected from the text: a short line that does not end like a sentence and either names a known section (adr-006) or starts with a section number (`1.`, `2.1`; a bare `3 Related Work` only when it names a known section). Captions (`Table 1:`, `Figura 2.`) give the table and figure counts, and the page count is the number of pages extracted.
+- **Consequences (Positive)**: Line structure for free, bilingual accents extracted correctly, no external process, the file is read from memory and never executed.
+- **Consequences (Trade-offs)**: About 70 extra crates in the tree (`lopdf`, font and encoding parsers). The library can panic on hostile input, so the call runs inside `catch_unwind`. Scanned PDFs (images of text) yield no text and therefore no sections; two-column layouts can interleave lines; tables and figures without a caption are not counted. Repeated page headers and footers stay in the text, and words hyphenated at a line end are not rejoined.
+- **Mitigation**: A PDF with no detectable sections is reported as such and every step shows Not found rather than a wrong match (adr-007). The fixtures are hand-built; real papers must be tried by the owner before release.
+- **Rejected Options**: `lopdf` alone: no line structure. External converter: needs an installed tool.
+- **Traceability**: `FR-004`, `UC-001`
+- **External Docs**: N/A
