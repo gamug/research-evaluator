@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ConsentGate from '../../../src/components/ConsentGate';
 
@@ -87,5 +87,6 @@ test('consent_notice_says_that_checking_the_key_contacts_deepseek', async () => 
 test('consent_dialog_moves_focus_to_the_accept_button', async () => {
   renderGate();
   const button = await screen.findByRole('button', { name: 'I understand and accept' });
-  expect(document.activeElement).toBe(button);
+  // Focus moves in a passive effect, which may run just after the button appears.
+  await waitFor(() => expect(document.activeElement).toBe(button));
 });
