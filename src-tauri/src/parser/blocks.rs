@@ -35,6 +35,7 @@ pub(super) fn assemble(blocks: Vec<Block>, source: FileKind) -> Document {
     for block in blocks {
         match block {
             Block::Heading(level, title) if Some(level) <= section_level => {
+                document.headings += 1;
                 in_references = is_references_heading(&title);
                 document.sections.push(Section {
                     kind: classify_heading(&title),
@@ -43,6 +44,7 @@ pub(super) fn assemble(blocks: Vec<Block>, source: FileKind) -> Document {
                 });
             }
             Block::Heading(_, title) => {
+                document.headings += 1;
                 if let Some(section) = document.sections.last_mut() {
                     push_line(&mut section.text, &title);
                 }

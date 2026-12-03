@@ -33,6 +33,8 @@ pub struct Section {
 pub struct Document {
     pub sections: Vec<Section>,
     pub paragraphs: Vec<String>,
+    /// Every heading of the body, including those deeper than a section.
+    pub headings: usize,
     pub tables: usize,
     pub figures: usize,
     pub citations: usize,
@@ -47,6 +49,7 @@ impl Document {
         Self {
             sections: Vec::new(),
             paragraphs: Vec::new(),
+            headings: 0,
             tables: 0,
             figures: 0,
             citations: 0,

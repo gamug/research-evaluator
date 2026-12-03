@@ -1,5 +1,7 @@
 //! Local metrics computed from text. Nothing here calls the language model.
 
+use super::model::{Document, FileKind};
+
 /// Counts citations in `text`: numeric brackets such as `[1]`, `[2, 3]` and `[4-6]`, and
 /// parenthetical author-year citations such as `(Smith, 2020)`, counting each `;`-separated
 /// citation in a parenthesis. The rules are deliberately conservative: a bare year in
@@ -60,4 +62,50 @@ fn has_year(text: &str) -> bool {
                     .parse::<u32>()
                     .is_ok_and(|year| (1900..=2030).contains(&year))
         })
+}
+
+/// The numbers shown for a document, all computed locally from the parsed model.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Metrics {
+    /// `None` when the file does not say (a DOCX without `app.xml`).
+    pub pages: Option<usize>,
+    pub sections: usize,
+    pub words: usize,
+    pub paragraphs: usize,
+    pub tables: usize,
+    pub figures: usize,
+    pub citations: usize,
+    pub references: usize,
+    pub avg_paragraph_words: f32,
+    pub headings: usize,
+    /// True for a PDF: its sections, tables and figures come from text patterns, not structure.
+    pub approximate: bool,
+}
+
+/// Computes the metrics of `doc`. Words are whitespace-separated tokens in the body paragraphs,
+/// which include the reference list and exclude table cells. An empty document gives zeros.
+pub fn compute_metrics(doc: &Document) -> Metrics {
+    let words: usize = doc
+        .paragraphs
+        .iter()
+        .map(|paragraph| paragraph.split_whitespace().count())
+        .sum();
+    let paragraphs = doc.paragraphs.len();
+    Metrics {
+        pages: doc.pages,
+        sections: doc.sections.len(),
+        words,
+        paragraphs,
+        tables: doc.tables,
+        figures: doc.figures,
+        citations: doc.citations,
+        references: doc.references,
+        avg_paragraph_words: if paragraphs == 0 {
+            0.0
+        } else {
+            words as f32 / paragraphs as f32
+        },
+        headings: doc.headings,
+        approximate: doc.source == FileKind::Pdf,
+    }
 }
