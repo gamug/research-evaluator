@@ -27,7 +27,11 @@ pub fn run() {
             commands::consent::consent_accepted,
             commands::consent::accept_consent,
             commands::evaluation::inspect_file,
-            commands::evaluation::retry_steps
+            commands::evaluation::retry_steps,
+            commands::evaluation::estimate_evaluation,
+            commands::evaluation::start_evaluation,
+            commands::evaluation::get_cost_cap,
+            commands::evaluation::set_cost_cap
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");

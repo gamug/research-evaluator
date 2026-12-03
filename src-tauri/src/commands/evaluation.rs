@@ -12,8 +12,10 @@ use crate::config::secrets::os_store;
 use crate::config::store::Store;
 use crate::llm::{DeepSeekProvider, LlmProvider, DEEPSEEK_BASE_URL};
 use crate::parser::model::{Document, FileKind};
+use crate::parser::parse_document;
 use crate::parser::validate::validate_file;
-use crate::skill::run::{retry_steps as rerun_steps, EvaluationRun, RunReport};
+use crate::skill::cost::{estimate_cost, CostEstimate, DEFAULT_CAP_USD};
+use crate::skill::run::{evaluate_document, retry_steps as rerun_steps, EvaluationRun, RunReport};
 use crate::skill::{ReportLanguage, Step};
 
 /// The kind of file as the frontend names it, or the reason it cannot be evaluated.
@@ -80,6 +82,22 @@ impl EvaluationSession {
         self.state().run = Some(run);
     }
 
+    /// Starts a new evaluation of `document` and marks the session busy; false, and nothing
+    /// changes, when a run is already going.
+    fn begin(&self, document: Document, language: ReportLanguage) -> bool {
+        let mut state = self.state();
+        if state.busy {
+            return false;
+        }
+        *state = SessionState {
+            document: Some(document),
+            language: Some(language),
+            run: None,
+            busy: true,
+        };
+        true
+    }
+
     /// Marks the session busy; false when a run is already going.
     pub fn try_lock_for_run(&self) -> bool {
         let mut state = self.state();
@@ -140,4 +158,154 @@ pub async fn retry_steps(
     steps: Vec<Step>,
 ) -> Result<RunReport, String> {
     retry_steps_with(&store, &session, &evaluation_provider(), &steps).await
+}
+
+/// The settings key of the cost cap in US dollars.
+const COST_CAP_KEY: &str = "cost_cap_usd";
+/// The largest cap that can be set: a typing slip such as `5000` is refused.
+const MAX_COST_CAP_USD: f64 = 1000.0;
+
+/// The cost cap: the saved value, or the default when none is saved or the saved value is not a
+/// usable number.
+pub fn cost_cap_with(store: &Store) -> f64 {
+    store
+        .get(COST_CAP_KEY)
+        .ok()
+        .flatten()
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|cap| cap.is_finite() && (0.0..=MAX_COST_CAP_USD).contains(cap))
+        .unwrap_or(DEFAULT_CAP_USD)
+}
+
+/// Saves the cost cap. A cap of zero asks before every evaluation.
+pub fn set_cost_cap_with(store: &Store, cap_usd: f64) -> Result<(), String> {
+    if !cap_usd.is_finite() || !(0.0..=MAX_COST_CAP_USD).contains(&cap_usd) {
+        return Err(format!(
+            "The cost cap must be a number from 0 to {MAX_COST_CAP_USD} dollars."
+        ));
+    }
+    store
+        .set(COST_CAP_KEY, &cap_usd.to_string())
+        .map_err(|error| error.to_string())
+}
+
+/// The estimate the user sees before an evaluation, with the cap it is compared with.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct EvaluationEstimate {
+    pub estimate: CostEstimate,
+    pub cap_usd: f64,
+    /// True when the estimate is above the cap: the user must confirm before the model is called.
+    pub needs_confirmation: bool,
+}
+
+/// Estimates the cost of evaluating `document`. Refuses without consent, like every evaluation
+/// command.
+pub fn estimate_evaluation_with(
+    store: &Store,
+    document: &Document,
+) -> Result<EvaluationEstimate, String> {
+    require_consent(store)?;
+    let estimate = estimate_cost(document);
+    let cap_usd = cost_cap_with(store);
+    Ok(EvaluationEstimate {
+        needs_confirmation: estimate.exceeds(cap_usd),
+        estimate,
+        cap_usd,
+    })
+}
+
+/// Starts the evaluation of `document` and returns the report. Above the cap, nothing is sent
+/// unless `confirmed` is true; a section too long for the model is never sent cut down, so the
+/// evaluation does not start.
+pub async fn start_evaluation_with<P: LlmProvider>(
+    store: &Store,
+    session: &EvaluationSession,
+    provider: &P,
+    document: Document,
+    language: ReportLanguage,
+    confirmed: bool,
+) -> Result<RunReport, String> {
+    let estimate = estimate_evaluation_with(store, &document)?;
+    if !estimate.estimate.over_limit.is_empty() {
+        let names: Vec<&str> = estimate
+            .estimate
+            .over_limit
+            .iter()
+            .map(|s| s.key())
+            .collect();
+        return Err(format!(
+            "These sections are too long for the model and are not cut down: {}.",
+            names.join(", ")
+        ));
+    }
+    if estimate.needs_confirmation && !confirmed {
+        return Err(format!(
+            "Confirmation is required: the estimated cost (${:.2}) is above the cap (${:.2}).",
+            estimate.estimate.usd, estimate.cap_usd
+        ));
+    }
+    if !session.begin(document.clone(), language) {
+        return Err("An evaluation is already running.".to_owned());
+    }
+    let run = evaluate_document(&document, provider, language).await;
+    let report = run.report();
+    session.release(Some(run));
+    Ok(report)
+}
+
+/// Reads the document at `path` on a worker thread, so a large file does not block the app.
+async fn read_document(path: String) -> Result<Document, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        parse_document(Path::new(&path)).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|_| "The file could not be read.".to_owned())?
+}
+
+/// Estimates the cost of evaluating the file at `path`.
+#[tauri::command]
+pub async fn estimate_evaluation(
+    store: State<'_, Store>,
+    path: String,
+) -> Result<EvaluationEstimate, String> {
+    require_consent(&store)?;
+    let document = read_document(path).await?;
+    estimate_evaluation_with(&store, &document)
+}
+
+/// Starts the evaluation of the file at `path`. `language` is `en` or `es`; `confirmed` is true
+/// when the user accepted a cost above the cap.
+#[tauri::command]
+pub async fn start_evaluation(
+    store: State<'_, Store>,
+    session: State<'_, EvaluationSession>,
+    path: String,
+    language: String,
+    confirmed: bool,
+) -> Result<RunReport, String> {
+    require_consent(&store)?;
+    let language = ReportLanguage::from_code(&language)
+        .ok_or_else(|| "The report language must be en or es.".to_owned())?;
+    let document = read_document(path).await?;
+    start_evaluation_with(
+        &store,
+        &session,
+        &evaluation_provider(),
+        document,
+        language,
+        confirmed,
+    )
+    .await
+}
+
+/// The cost cap in dollars.
+#[tauri::command]
+pub fn get_cost_cap(store: State<'_, Store>) -> f64 {
+    cost_cap_with(&store)
+}
+
+/// Saves the cost cap in dollars.
+#[tauri::command]
+pub fn set_cost_cap(store: State<'_, Store>, cap_usd: f64) -> Result<(), String> {
+    set_cost_cap_with(&store, cap_usd)
 }
