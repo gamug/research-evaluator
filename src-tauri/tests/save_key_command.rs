@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use research_evaluator_lib::commands::settings::{check_stored_with, has_key_with, save_with};
 use research_evaluator_lib::config::secrets::{MemoryBackend, SecretStore};
-use research_evaluator_lib::llm::{LlmError, LlmProvider};
+use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 
 struct FakeProvider {
     answer: Result<(), LlmError>,
@@ -21,6 +21,10 @@ impl FakeProvider {
 }
 
 impl LlmProvider for FakeProvider {
+    async fn complete(&self, _request: &CompletionRequest) -> Result<String, LlmError> {
+        Err(LlmError::Other("not used by this test".to_owned()))
+    }
+
     async fn validate_key(&self, _key: &str) -> Result<(), LlmError> {
         *self.calls.lock().unwrap() += 1;
         self.answer.clone()

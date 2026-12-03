@@ -3,7 +3,7 @@
 use research_evaluator_lib::commands::settings::save_with;
 use research_evaluator_lib::config::secrets::{MemoryBackend, SecretStore};
 use research_evaluator_lib::config::store::Store;
-use research_evaluator_lib::llm::{LlmError, LlmProvider};
+use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 
 #[test]
 fn store_returns_none_for_a_missing_key() {
@@ -66,6 +66,10 @@ fn the_database_has_only_the_settings_table() {
 struct AcceptingProvider;
 
 impl LlmProvider for AcceptingProvider {
+    async fn complete(&self, _request: &CompletionRequest) -> Result<String, LlmError> {
+        Err(LlmError::Other("not used by this test".to_owned()))
+    }
+
     async fn validate_key(&self, _key: &str) -> Result<(), LlmError> {
         Ok(())
     }

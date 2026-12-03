@@ -3,7 +3,7 @@
 use std::sync::Mutex;
 
 use research_evaluator_lib::commands::settings::validate_with;
-use research_evaluator_lib::llm::{LlmError, LlmProvider};
+use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 
 /// A provider that records the key it receives and answers with a canned result.
 struct FakeProvider {
@@ -21,6 +21,10 @@ impl FakeProvider {
 }
 
 impl LlmProvider for FakeProvider {
+    async fn complete(&self, _request: &CompletionRequest) -> Result<String, LlmError> {
+        Err(LlmError::Other("not used by this test".to_owned()))
+    }
+
     async fn validate_key(&self, key: &str) -> Result<(), LlmError> {
         self.seen.lock().unwrap().push(key.to_owned());
         self.answer.clone()
