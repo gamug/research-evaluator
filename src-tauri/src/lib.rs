@@ -2,6 +2,7 @@
 //! added by product Work Items.
 
 pub mod commands;
+pub mod config;
 pub mod llm;
 
 /// Builds and runs the Tauri application.

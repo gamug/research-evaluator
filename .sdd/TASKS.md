@@ -200,7 +200,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-021 — Add the secret store
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-008
 - **Depends on:** WI-007 (complete)
 - **Acceptance criteria:** AC-FR003-01

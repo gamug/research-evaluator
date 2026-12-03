@@ -12,6 +12,7 @@ crate-type = ["rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+keyring = { version = "4.2.0", default-features = false, features = ["v1", "windows-native-keyring-store"] }
 reqwest = "0.13.5"
 tauri = { version = "2", features = [] }
 

@@ -202,3 +202,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Traceability**: `FR-002`, `FR-010`
 - **External Docs**: N/A
 
+### `adr-009`: Store the API key with keyring (v1 mode, Windows store only)
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-03
+- **Approved by**: gamug
+- **Approved on**: 2026-12-03
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-003` requires the API key to live only in encrypted local storage, and CLAUDE.md forbids changing secret storage or adding heavy dependencies without approval.
+- **Decision Drivers**: Use the Windows Credential Manager, keep the key out of SQLite and logs, keep tests free of the OS store, and avoid pulling Linux and macOS stores into a Windows-only app.
+- **Considered Options**: `keyring` with the `v1` feature and only `windows-native-keyring-store`; `keyring-core` plus the Windows store directly; an encrypted file with a derived key.
+- **Decision**: Use `keyring` 4 with `default-features = false` and the features `v1` and `windows-native-keyring-store`, behind a `SecretBackend` trait. Tests use an in-memory backend, and one ignored test exercises the real Credential Manager.
+- **Consequences (Positive)**: The OS protects the key per user; the application holds no encryption key; tests are deterministic.
+- **Consequences (Trade-offs)**: The `keyring` crate recommends `keyring-core` for applications; the `v1` mode is simpler and enough for one secret, and the trait lets us switch later without touching callers.
+- **Mitigation**: The `SecretBackend` trait isolates the crate.
+- **Rejected Options**: Encrypted file: the application would have to protect the encryption key itself.
+- **Traceability**: `FR-003`, `UC-001`
+- **External Docs**: N/A
+
