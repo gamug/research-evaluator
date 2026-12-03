@@ -126,3 +126,53 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: N/A
 - **Traceability**: `FR-013`, `UC-003`
 - **External Docs**: N/A
+
+### `adr-006`: Detect section headings in English and Spanish
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-02
+- **Approved by**: gamug
+- **Approved on**: 2026-12-02
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: Section detection (`adr-003`) classifies headings by keyword, so the languages it knows decide which documents can be evaluated. The report language is configurable (`FR-014`) and the target users include thesis advisors and students who write in Spanish.
+- **Decision Drivers**: Cover the likely document languages; keep detection local and deterministic.
+- **Considered Options**: English only; English and Spanish.
+- **Decision**: Recognize English and Spanish heading keywords for the seven section kinds. Other languages yield no detected sections and are reported as Not found.
+- **Consequences (Positive)**: Spanish theses can be evaluated without sending the whole document to the LLM for structure.
+- **Consequences (Trade-offs)**: Two keyword lists to maintain and test; other languages are unsupported in the MVP.
+- **Mitigation**: N/A
+- **Rejected Options**: English only: smaller, but non-English documents would get no sections.
+- **Traceability**: `FR-004`, `FR-009`, `UC-002`
+- **External Docs**: N/A
+
+### `adr-007`: Exclude Not found sections from the overall score and renormalize the weights
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-02
+- **Approved by**: gamug
+- **Approved on**: 2026-12-02
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: N/A
+- **Superseded By**: N/A
+- **Context**: `FR-009` marks an undetected section Not found and `FR-008` computes a weighted overall score, so a rule is needed for the missing weight.
+- **Decision Drivers**: Do not penalize a section the document may not contain; keep the score explainable.
+- **Considered Options**: Exclude and renormalize the remaining weights; score the section 0.
+- **Decision**: A Not found section is excluded from the overall score and the remaining rubric weights are renormalized to sum to 1. The Results screen and the report list the excluded sections.
+- **Consequences (Positive)**: A partial document is scored fairly on what it contains and the exclusion is visible.
+- **Consequences (Trade-offs)**: Scores of documents with different sections are not directly comparable; mitigated by listing the excluded sections.
+- **Mitigation**: N/A
+- **Rejected Options**: Score 0: pushes users to complete the document, but rates a partial document badly.
+- **Traceability**: `FR-008`, `FR-009`, `UC-002`
+- **External Docs**: N/A

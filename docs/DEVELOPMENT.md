@@ -48,3 +48,7 @@ gitleaks dir . --redact --no-banner
 ## Commits
 
 Commit subjects use Conventional Commits with the traceability suffix, for example `feat(env): add the tooling [FR-001][WI-005][TASK-013]`. Do not commit directly to `master`; open a pull request from a branch.
+
+## Releases
+
+This applies once the installer Work Item (WI-023) is done. Set the same version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` in one pull request; a test fails when the three differ. After it is merged into `master`, push the tag `vX.Y.Z` on `master`. The `bundle` CI job builds the Windows installer and uploads it as the artifact of that run. The installer is unsigned in the MVP, so Windows SmartScreen shows a warning on first run: the README explains how to continue.

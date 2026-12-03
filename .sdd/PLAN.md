@@ -2,7 +2,7 @@
 
 ## FR-001 — Discover and initialize the project
 
-FR-001 is the only functional requirement. It is fulfilled by completing WI-001 through WI-006 in order. The project remains intentionally undefined until discovery produces `docs/PRODUCT.md`.
+FR-001 is the initialization requirement. It is fulfilled by completing WI-001 through WI-006 in order; the product requirements `FR-002` to `FR-018` are planned in the Product delivery plan below. The project remains intentionally undefined until discovery produces `docs/PRODUCT.md`.
 
 ### Acceptance criteria
 
@@ -80,28 +80,276 @@ Create the automation needed to reproduce the environment setup from a clean che
 
 **Exit criteria:** Re-running the initialization automation produces the documented environment or reports actionable errors, the procedure is documented for contributors, and the pre-commit hook and CI run the project's quality gates.
 
-## Product requirements
+## Product delivery plan
 
-The approved `docs/PRODUCT.md` defines the product requirements `FR-002` through `FR-017`, specified in [`SPEC.md`](./SPEC.md#product-functional-requirements). Their Work Items are not planned yet: initialization (FR-001) must finish first, and the roadmap in `docs/PRODUCT.md` section 7 defines the MVP scope.
+This plan implements `FR-002` through `FR-018` from the approved `docs/PRODUCT.md`, specified in [`SPEC.md`](./SPEC.md#product-functional-requirements). Each requirement has exactly one Work Item, and the tasks are in [`TASKS.md`](./TASKS.md). Implementation starts only after the plan is approved.
 
-| Requirement | Priority | Work Items |
-| :--- | :--- | :--- |
-| `FR-002` | Must Have | Not planned yet |
-| `FR-003` | Must Have | Not planned yet |
-| `FR-004` | Must Have | Not planned yet |
-| `FR-005` | Must Have | Not planned yet |
-| `FR-006` | Must Have | Not planned yet |
-| `FR-007` | Must Have | Not planned yet |
-| `FR-008` | Must Have | Not planned yet |
-| `FR-009` | Must Have | Not planned yet |
-| `FR-010` | Must Have | Not planned yet |
-| `FR-011` | Should Have | Not planned yet |
-| `FR-012` | Must Have | Not planned yet |
-| `FR-013` | Must Have | Not planned yet |
-| `FR-014` | Should Have | Not planned yet |
-| `FR-015` | Could Have | Not planned yet |
-| `FR-016` | Should Have | Not planned yet |
-| `FR-017` | Must Have | Not planned yet |
+**Architecture**: Tauri shell with a React and TypeScript UI; a Rust backend that owns local extraction, the single evaluation skill behind an `LlmProvider` interface (DeepSeek `deepseek-chat`), SQLite settings, and the OS credential store; the report is HTML printed to PDF by the webview (`adr-001` to `adr-005`).
+
+### Plan approval
+
+- **Approved by**: pending (manager review of PR #7)
+- **Approved on**: pending
+- **Gate**: no Work Item from WI-007 starts until both lines above are filled in.
+
+### Execution order
+
+WI-007, then only the PDF printing spike (TASK-043) of WI-020 as soon as WI-007 is done, then the remaining Work Items in dependency order. WI-020 stays open until its second task, which needs WI-019.
+
+Rule: a Work Item may be started early only for a task whose own `Depends on` line is already satisfied, and its header then lists each dependency with the task it applies to. WI-020 is the only Work Item written this way.
+
+### Global constraints
+
+- CI runs the project gates on Windows (the target platform); the Python template tests stay on Ubuntu.
+- Windows 10 and 11 only; Node 22.23.5, Rust stable, `pnpm`.
+- One LLM call per evaluation step, sending only that step's section; temperature 0; model `deepseek-chat`.
+- Estimated cost per evaluation stays under $0.50 and is confirmed above the cap.
+- The API key lives only in Windows Credential Manager; document text is never logged; persistence is off by default.
+- Scanned PDFs are rejected; there is no OCR; PDF-derived metrics are labeled approximate.
+- Tests are hermetic: DeepSeek is always mocked; fixtures are sample PDF and DOCX files in `src-tauri/tests/fixtures/`.
+- Rust unit tests sit beside the code; integration tests are in `src-tauri/tests/`; frontend tests are in `tests/app/` and mirror `src/`.
+- New dependencies, SQLite schema changes and secret-storage changes need your approval before the task that adds them; commits carry the `[FR][WI][TASK]` suffix.
+
+### Task method
+
+Every task follows the same steps: write the failing test, run it and see it fail, write the minimal implementation, run it and see it pass, run `pnpm run precommit`, then commit with the suffix.
+
+### Review focus
+
+These cases are implied by the use cases but easy to miss. Each has a test in the named task.
+
+- A document with no headings or unusual heading names yields no sections instead of wrong ones (`unheaded_pdf_yields_no_sections`, WI-010).
+- A password-protected, corrupt or scanned PDF gets a specific reason and no AI call (`password_protected_pdf_is_encrypted`, `scanned_pdf_without_text_has_no_text`, WI-011).
+- The model returns malformed JSON or an out-of-range score (`parse_rejects_a_score_above_5`, `malformed_json_is_retried_then_fails_the_step`, WI-014 and WI-016).
+- The key is revoked or the network drops mid-run, leaving a partial result that is never shown as final (`partial_run_has_no_overall_score`, `key_revoked_mid_run_fails_remaining_steps_with_unauthorized`, WI-016).
+- A section larger than the per-call limit is reported, not silently cut (`section_over_the_token_limit_is_reported_not_truncated`, WI-017).
+
+### Decisions
+
+Decided (recorded in `adr.md`):
+
+- Section detection recognizes English and Spanish headings (`adr-006`).
+- A Not found section is excluded from the overall score and the remaining weights are renormalized (`adr-007`).
+
+Still open. Dates follow the schedule once the start date is set; until then the deadline is the start of the named Work Item.
+
+| Decision | Owner | Needed by | Notes |
+| :--- | :--- | :--- | :--- |
+| Consistency step input: the other steps' justifications, not full text | Developer proposes, product owner confirms | Start of WI-014 | Keeps the one-section-per-call rule |
+| Current DeepSeek prices and context limit | Developer | Start of WI-017 | Taken from the provider documentation |
+| WebView2 print-to-PDF acceptable, or a new ADR | Developer, then product owner | End of the spike (two working days after WI-007) | Fallback: propose an ADR |
+| New dependencies: `reqwest`, `wiremock`, `keyring`, `rusqlite`, `zip`, `quick-xml`, a PDF crate, a charting library, `webview2-com` | Product owner approves | Task that adds each one | Each task names its dependency |
+
+### Estimates and MVP cut
+
+Sizes are rough developer-day estimates for one developer who is new to Rust: S is up to 2 days, M is 3 to 4, L is 5 or more. The MVP is every Must Have requirement plus `FR-016` (cost confirmation, which protects the $0.50 target; its Should Have label in PRODUCT.md is unchanged). `FR-011`, `FR-014` and `FR-015` follow the MVP.
+
+MVP effort in developer-days: best 38.5, likely 47.5, worst 66. Best is 80 percent of likely; worst is 150 percent of likely for the least certain items (WI-007, WI-010, WI-014, WI-020) and 125 percent for the rest. On top of the likely figure there is a contingency of 3.8 days, 20 percent of the likely effort of WI-010, WI-014 and WI-020, covering parser library surprises, prompt tuning and the PDF printing outcome. Likely plus contingency is 51.3 days, about 10.3 weeks at 5 days a week, against the PRD's 3 to 5 weeks, so the MVP does not fit the PRD estimate as scoped. The work after the MVP is 6 days.
+
+Options for fitting the PRD estimate, in the order I would cut: the installer (WI-023, 3 days) before the cost confirmation (WI-017, 3 days), because the confirmation protects the only success metric. Cutting both still leaves 41.5 likely days, about 8.3 weeks, so the PRD's 3 to 5 weeks is not reachable either way. Both are in the approved MVP in PRODUCT.md, so cutting either needs a re-approval.
+
+### Milestones
+
+Cumulative likely days, using the execution order above, with the PDF spike's 2 days counted in M1.
+
+| Milestone | Work Items | Cumulative days | Demo |
+| :--- | :--- | :--- | :--- |
+| M1 | WI-007, WI-008, WI-009, PDF spike | 11.5 | The app opens, accepts and stores a key, shows the consent notice, and the spike result is written. |
+| M2 | WI-010 to WI-013 | 24.5 | A PDF and a DOCX are parsed with sections and metrics; invalid files are rejected with a reason. |
+| M3 | WI-014 to WI-017 | 37.5 | A document is evaluated end to end with the cost confirmation and a failed step can be retried. |
+| M4 | WI-019, WI-020, WI-023 | 47.5 | The Results screen, the PDF report, and the Windows installer. |
+
+### Product Work Items
+
+| Requirement | Priority | Work Item | Size | Best / likely / worst (days) | In MVP |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `FR-002` | Must Have | WI-007 | L | 4 / 5 / 7.5 | Yes |
+| `FR-003` | Must Have | WI-008 | S | 1 / 1.5 / 2 | Yes |
+| `FR-004` | Must Have | WI-010 | L | 6.5 / 8 / 12 | Yes |
+| `FR-005` | Must Have | WI-011 | S | 1.5 / 2 / 2.5 | Yes |
+| `FR-006` | Must Have | WI-012 | S | 1.5 / 2 / 2.5 | Yes |
+| `FR-007` | Must Have | WI-014 | L | 5 / 6 / 9 | Yes |
+| `FR-008` | Must Have | WI-015 | S | 1 / 1 / 1 | Yes |
+| `FR-009` | Must Have | WI-013 | S | 1 / 1 / 1 | Yes |
+| `FR-010` | Must Have | WI-016 | M | 2.5 / 3 / 4 | Yes |
+| `FR-011` | Should Have | WI-018 | M | 2.5 / 3 / 4 | After the MVP |
+| `FR-012` | Must Have | WI-019 | M | 3 / 4 / 5 | Yes |
+| `FR-013` | Must Have | WI-020 | L | 4 / 5 / 7.5 | Yes |
+| `FR-014` | Should Have | WI-021 | S | 1 / 1 / 1 | After the MVP |
+| `FR-015` | Could Have | WI-022 | S | 1.5 / 2 / 2.5 | After the MVP |
+| `FR-016` | Should Have | WI-017 | M | 2.5 / 3 / 4 | Yes |
+| `FR-017` | Must Have | WI-009 | M | 2.5 / 3 / 4 | Yes |
+| `FR-018` | Must Have | WI-023 | M | 2.5 / 3 / 4 | Yes |
+
+#### WI-007 — Application shell and API key validation
+
+**Parent:** FR-002  
+**Depends on:** WI-006  
+**Acceptance criteria:** AC-FR002-01
+
+Create the Tauri, React, TypeScript, Tailwind and shadcn/ui shell, the `LlmProvider` abstraction, and the Settings screen that validates a DeepSeek key before anything is stored.
+
+**Exit criteria:** A user can open the app, enter a key in Settings, and see it accepted or rejected with the reason; no key is stored yet.
+
+#### WI-008 — Encrypted API key storage
+
+**Parent:** FR-003  
+**Depends on:** WI-007  
+**Acceptance criteria:** AC-FR003-01
+
+Store the validated key only in Windows Credential Manager and keep it away from the frontend, SQLite and logs.
+
+**Exit criteria:** A saved key survives a restart, is retrievable only by the Rust backend, and appears nowhere else.
+
+#### WI-009 — SQLite settings and first-run consent
+
+**Parent:** FR-017  
+**Depends on:** WI-007  
+**Acceptance criteria:** AC-FR017-01
+
+Add the SQLite settings store and the consent notice that blocks evaluation until accepted.
+
+**Exit criteria:** On first launch the notice is shown and no evaluation can start until it is accepted; acceptance persists.
+
+#### WI-010 — Document parsing and section detection
+
+**Parent:** FR-004  
+**Depends on:** WI-007  
+**Acceptance criteria:** AC-FR004-01
+
+Parse PDF and DOCX locally into one normalized document model and detect sections without calling the LLM.
+
+**Exit criteria:** `parse_document` returns the section model for the DOCX and PDF fixtures; sections that cannot be found are absent, never guessed.
+
+#### WI-011 — Reject invalid files
+
+**Parent:** FR-005  
+**Depends on:** WI-010  
+**Acceptance criteria:** AC-FR005-01
+
+Reject files that are not readable PDF or DOCX and explain why, before any AI call.
+
+**Exit criteria:** Each invalid input class produces a specific, user-readable reason and no evaluation starts.
+
+#### WI-012 — Local document metrics
+
+**Parent:** FR-006  
+**Depends on:** WI-010  
+**Acceptance criteria:** AC-FR006-01
+
+Compute the PRD metrics from the document model, locally.
+
+**Exit criteria:** `compute_metrics` returns every metric for the fixtures and marks PDF-derived values as approximate.
+
+#### WI-013 — Handle missing sections
+
+**Parent:** FR-009  
+**Depends on:** WI-010  
+**Acceptance criteria:** AC-FR009-01
+
+Represent absent sections explicitly so later steps never guess.
+
+**Exit criteria:** A document missing a section still evaluates; the section is marked Not found.
+
+#### WI-014 — Evaluation skill steps
+
+**Parent:** FR-007  
+**Depends on:** WI-008, WI-013  
+**Acceptance criteria:** AC-FR007-01
+
+Implement the single evaluation skill: versioned prompts, strict result schema, and one step per rubric dimension, each seeing only its section.
+
+**Exit criteria:** A run over a parsed document returns a schema-valid result for each of the seven steps using a fake provider.
+
+#### WI-015 — Weighted overall score
+
+**Parent:** FR-008  
+**Depends on:** WI-014  
+**Acceptance criteria:** AC-FR008-01
+
+Compute the overall score from step scores with the PRD rubric weights.
+
+**Exit criteria:** The overall score equals the weighted sum, with the missing-section rule applied.
+
+#### WI-016 — Retry and failed-step reporting
+
+**Parent:** FR-010  
+**Depends on:** WI-014  
+**Acceptance criteria:** AC-FR010-01
+
+Retry transient failures with bounded backoff, report failed steps, and never present a partial score as final.
+
+**Exit criteria:** A run with a failing step reports it, lets the user retry only that step, and shows no overall score until all required steps succeed.
+
+#### WI-017 — Cost estimate and confirmation
+
+**Parent:** FR-016  
+**Depends on:** WI-014  
+**Acceptance criteria:** AC-FR016-01
+
+Estimate the cost before any call and require confirmation above the cap.
+
+**Exit criteria:** Starting an evaluation above the cap asks for confirmation first; no LLM call precedes it.
+
+#### WI-018 — Progress and cancel
+
+**Parent:** FR-011  
+**Depends on:** WI-014  
+**Acceptance criteria:** AC-FR011-01
+
+Stream per-step progress to the UI and let the user cancel a running evaluation.
+
+**Exit criteria:** The UI shows each step's status as it runs and cancel stops further calls.
+
+#### WI-019 — Results screen
+
+**Parent:** FR-012  
+**Depends on:** WI-015, WI-016, WI-012  
+**Acceptance criteria:** AC-FR012-01
+
+Show the overall score, radar chart, score matrix, metrics and recommendations.
+
+**Exit criteria:** After a successful run the Results screen shows all four elements from the evaluation payload.
+
+#### WI-020 — PDF report export
+
+**Parent:** FR-013  
+**Depends on:** WI-007 (spike task), WI-019 (export task)  
+**Acceptance criteria:** AC-FR013-01
+
+Render the report as HTML in the webview and print it to PDF.
+
+**Exit criteria:** Export writes a PDF with every section of the PRD report structure at the chosen path.
+
+#### WI-021 — Report language
+
+**Parent:** FR-014  
+**Depends on:** WI-014  
+**Acceptance criteria:** AC-FR014-01
+
+Make evaluation text follow the configured language.
+
+**Exit criteria:** Changing the language changes the instruction sent with every step.
+
+#### WI-022 — Optional evaluation persistence
+
+**Parent:** FR-015  
+**Depends on:** WI-009, WI-019  
+**Acceptance criteria:** AC-FR015-01
+
+Store evaluations and reports only when persistence is enabled.
+
+**Exit criteria:** With persistence off nothing is written; with it on a finished evaluation is stored.
+
+#### WI-023 — Windows installer
+
+**Parent:** FR-018  
+**Depends on:** WI-020  
+**Acceptance criteria:** AC-FR018-01
+
+Build a single Windows installer from the repository and check it installs and launches.
+
+**Exit criteria:** The installer build produces one installer that installs on Windows 10 and 11 and starts the application.
 
 ## Planning rules
 

@@ -130,6 +130,13 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Traceability**: `UC-001`
 - **Statement**: WHEN the application is launched for the first time, the system shall show a notice that document text is sent to DeepSeek and require acceptance before any evaluation.
 
+### FR-018 — Build a Windows installer
+
+- **Pattern**: Ubiquitous
+- **Priority**: Must Have
+- **Traceability**: `UC-004`
+- **Statement**: The system shall be distributable as a single Windows installer built from the repository.
+
 **MVP Won't Have**: multi-user support, cloud synchronization, plagiarism detection, citation verification, collaborative review, LMS integrations, multiple AI providers, custom rubrics, Research Maturity Index, benchmark mode, AI improvement assistant, evaluation history screen.
 
 ## Acceptance criteria
@@ -370,6 +377,16 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     THEN no evaluation can start until it is accepted
   ```
 
+- **AC-FR018-01:**
+
+  ```gherkin
+  SCENARIO: Build a Windows installer
+    GIVEN the repository at a release commit
+    WHEN the installer build runs
+    THEN a single Windows installer is produced
+    AND installing it on Windows 10 or 11 creates a Start menu shortcut that launches the application
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -378,5 +395,5 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - Every task must identify exactly one parent WI.
 - Every task must reference the acceptance-criteria ID it implements.
 - No task may exist without a WI, and no WI may exist without FR-001.
-- Each product requirement `FR-002` through `FR-017` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
+- Each product requirement `FR-002` through `FR-018` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
 - Work Items and tasks for the product requirements are added to `PLAN.md` and `TASKS.md` before implementation starts, each with one parent FR.
