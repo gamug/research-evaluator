@@ -424,7 +424,7 @@ Every Work Item and task carries a checkbox: `[ ]` is the template value and `[x
 
 ### TASK-043 — Spike printing HTML to PDF
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-020
 - **Depends on:** WI-007 (complete)
 - **Acceptance criteria:** AC-FR013-01
