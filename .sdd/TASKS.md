@@ -940,7 +940,7 @@ Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-089 — Retrieve the chunks for a question
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-042
 - **Depends on:** TASK-077
 - **Acceptance criteria:** AC-FR029-01

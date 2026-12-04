@@ -7,6 +7,7 @@ pub mod history;
 pub mod index_worker;
 pub mod indexing;
 pub mod projects;
+pub mod rag;
 pub mod revision_text;
 pub mod secrets;
 pub mod section_diff;

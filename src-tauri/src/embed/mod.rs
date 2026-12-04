@@ -28,6 +28,12 @@ pub trait Embedder: Send + Sync {
     /// because their vectors are not comparable.
     fn model_id(&self) -> &str;
 
+    /// The least cosine similarity at which a chunk counts as bearing on a question. Models
+    /// spread their similarities differently, so the floor belongs to the model.
+    fn min_similarity(&self) -> f32 {
+        0.3
+    }
+
     /// One vector per text, in the same order. An empty batch gives an empty list.
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError>;
 

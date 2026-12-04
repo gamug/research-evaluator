@@ -232,6 +232,14 @@ impl Embedder for OnnxEmbedder {
         MODEL_ID
     }
 
+    /// The e5 models give every pair of texts a high similarity. Measured with this model on
+    /// short passages and questions in English and Spanish: a question about a passage scored
+    /// 0.81 to 0.88 with it, unrelated questions 0.65 to 0.74 with every passage. 0.78 keeps the
+    /// first and drops the second; see `a_question_the_document_does_not_touch_finds_nothing`.
+    fn min_similarity(&self) -> f32 {
+        0.78
+    }
+
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError> {
         self.run(PASSAGE_PREFIX, texts)
     }

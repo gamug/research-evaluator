@@ -134,6 +134,38 @@ pub fn read_chunks(store: &Store, revision_id: i64) -> Result<Vec<StoredChunk>, 
         .map_err(|error| error.to_string())
 }
 
+/// The chunks of a revision with the given ids, in reading order. An id that is not a chunk of
+/// this revision is ignored, so a chunk of another revision can never be returned.
+pub fn read_chunks_by_id(
+    store: &Store,
+    revision_id: i64,
+    ids: &[i64],
+) -> Result<Vec<StoredChunk>, String> {
+    if ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let marks = vec!["?"; ids.len()].join(", ");
+    store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(&format!(
+                "SELECT id, ordinal, section, text FROM revision_chunks
+                 WHERE revision_id = ?1 AND id IN ({marks}) ORDER BY ordinal"
+            ))?;
+            let mut values: Vec<i64> = vec![revision_id];
+            values.extend_from_slice(ids);
+            let rows = statement.query_map(rusqlite::params_from_iter(values), |row| {
+                Ok(StoredChunk {
+                    id: row.get(0)?,
+                    ordinal: row.get(1)?,
+                    section: row.get(2)?,
+                    text: row.get(3)?,
+                })
+            })?;
+            rows.collect()
+        })
+        .map_err(|error| error.to_string())
+}
+
 /// The text of every section of a revision, each as its chunks joined in order, by section label.
 /// A revision with no text gives an empty map.
 pub fn section_texts(
