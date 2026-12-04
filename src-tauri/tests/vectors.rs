@@ -198,3 +198,70 @@ fn migration_005_applies_once_on_an_existing_database() {
     Store::open(&path).unwrap();
     assert_eq!(version(&path), 5);
 }
+
+#[test]
+fn a_batch_with_one_bad_vector_stores_none_of_it() {
+    let (_dir, path, store, project) = setup();
+    let revision = add_revision(&path, project, "a");
+    write_chunks(
+        &store,
+        revision,
+        &[
+            NewChunk {
+                section: "problem",
+                text: "first",
+            },
+            NewChunk {
+                section: "problem",
+                text: "second",
+            },
+        ],
+    )
+    .unwrap();
+    let ids: Vec<i64> = read_chunks(&store, revision)
+        .unwrap()
+        .iter()
+        .map(|c| c.id)
+        .collect();
+    let good = query("first");
+    let result = put_vectors(
+        &store,
+        revision,
+        &[(ids[0], good.clone()), (ids[1], vec![0.0; 3])],
+    );
+    assert!(result.is_err());
+    assert!(nearest(&store, revision, &good, 10).unwrap().is_empty());
+}
+
+#[test]
+fn a_chunk_that_gets_a_new_vector_keeps_one_row_with_the_new_vector() {
+    let (_dir, path, store, project) = setup();
+    let revision = add_revision(&path, project, "a");
+    let ids = index(&store, revision, &["the old text about sampling"]);
+    let replacement = query("completely different words about mitochondria");
+    put_vectors(&store, revision, &[(ids[0], replacement.clone())]).unwrap();
+    let found = nearest(&store, revision, &replacement, 10).unwrap();
+    assert_eq!(found.len(), 1, "still one row for the chunk");
+    assert_eq!(found[0].chunk_id, ids[0]);
+    assert!(
+        found[0].distance < 1e-4,
+        "the new vector is the one stored: {}",
+        found[0].distance
+    );
+}
+
+#[test]
+fn k_of_zero_finds_nothing_and_a_large_k_finds_what_exists() {
+    let (_dir, path, store, project) = setup();
+    let revision = add_revision(&path, project, "a");
+    index(&store, revision, &["one chunk", "another chunk"]);
+    assert!(nearest(&store, revision, &query("chunk"), 0)
+        .unwrap()
+        .is_empty());
+    assert_eq!(
+        nearest(&store, revision, &query("chunk"), 500)
+            .unwrap()
+            .len(),
+        2
+    );
+}
