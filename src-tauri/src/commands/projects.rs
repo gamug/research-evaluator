@@ -1,11 +1,18 @@
 //! The project manager commands (FR-019). The rules live in `config::projects`.
 
+use std::sync::Arc;
+use std::time::Duration;
+
 use tauri::State;
 
+use crate::commands::evaluation::{evaluation_provider, require_consent};
 use crate::config::compare::{self, Comparison};
 use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
+use crate::config::rag::{
+    answer_question, check_question, retrieve, Answer, AskLock, QueryEmbedder, ASK_EXCERPTS,
+};
 use crate::config::store::Store;
 
 /// Creates a project and returns its id.
@@ -89,4 +96,49 @@ pub async fn index_revision_from_file(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+/// Answers a question about a revision from the excerpts of it that bear on the question, after
+/// the person has confirmed that they will be sent to DeepSeek. A question with no relevant
+/// excerpt is answered here with no call, and needs no confirmation.
+#[tauri::command]
+pub async fn ask_revision(
+    store: State<'_, Store>,
+    embedder: State<'_, Arc<QueryEmbedder>>,
+    lock: State<'_, AskLock>,
+    revision_id: i64,
+    question: String,
+    confirmed: bool,
+) -> Result<Answer, String> {
+    require_consent(&store)?;
+    check_question(&question)?;
+    // Loading the model and embedding the question must not freeze the window.
+    let (store, embedder, asked) = (
+        store.inner().clone(),
+        Arc::clone(&embedder),
+        question.clone(),
+    );
+    let excerpts = tauri::async_runtime::spawn_blocking(move || {
+        let model = embedder.get().map_err(|error| error.to_string())?;
+        retrieve(&store, model.as_ref(), revision_id, &asked, ASK_EXCERPTS)
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    // One question per revision at a time, from the moment something is about to be sent.
+    let _guard = if confirmed && !excerpts.is_empty() {
+        Some(
+            lock.acquire(revision_id)
+                .ok_or("A question about this revision is already being answered.")?,
+        )
+    } else {
+        None
+    };
+    answer_question(
+        &evaluation_provider(),
+        &question,
+        &excerpts,
+        confirmed,
+        Duration::from_secs(2),
+    )
+    .await
 }

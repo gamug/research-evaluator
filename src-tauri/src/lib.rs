@@ -25,6 +25,7 @@ pub fn run() {
             let _ =
                 config::revision_text::fail_unfinished(&store, config::index_worker::INTERRUPTED);
             let model = commands::indexing::model_folder(app.handle());
+            let query_model = model.clone();
             let worker = config::index_worker::IndexWorker::start(
                 store.clone(),
                 Box::new(move || {
@@ -40,6 +41,14 @@ pub fn run() {
             app.manage(session);
             app.manage(worker);
             app.manage(config::change_report::ReportLock::default());
+            app.manage(config::rag::AskLock::default());
+            app.manage(std::sync::Arc::new(config::rag::QueryEmbedder::new(
+                Box::new(move || {
+                    embed::onnx::OnnxEmbedder::load(&query_model).map(|loaded| {
+                        std::sync::Arc::new(loaded) as std::sync::Arc<dyn embed::Embedder>
+                    })
+                }),
+            )));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -79,7 +88,8 @@ pub fn run() {
             commands::projects::index_revision_from_file,
             commands::change_reports::estimate_change_reports,
             commands::change_reports::list_change_reports,
-            commands::change_reports::write_change_reports
+            commands::change_reports::write_change_reports,
+            commands::projects::ask_revision
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");

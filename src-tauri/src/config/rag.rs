@@ -2,12 +2,21 @@
 //! is embedded on this computer and compared with the vectors of that revision's chunks; nothing
 //! here calls the language model, so nothing leaves the machine.
 
-use serde::Serialize;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+
+use super::index_worker::EmbedderLoader;
 use super::revision_text::{index_state, read_chunks_by_id, IndexState};
 use super::store::Store;
 use super::vectors::nearest;
-use crate::embed::Embedder;
+use crate::embed::{EmbedError, Embedder};
+use crate::llm::{CompletionRequest, LlmProvider};
+use crate::skill::retry::{with_retries_after, StepError};
+use crate::skill::schema::{split_version, Prompt, SchemaError};
 
 /// The most excerpts ever returned, whatever `k` is asked: a question is answered from a few
 /// excerpts, and a larger number would only be a way to send the whole document.
@@ -96,4 +105,223 @@ pub fn retrieve(
             })
         })
         .collect())
+}
+
+/// How many excerpts a question is answered from.
+pub const ASK_EXCERPTS: usize = 6;
+
+/// The longest question, in characters. It travels to the provider, so it is bounded too.
+pub const MAX_QUESTION_CHARS: usize = 2_000;
+
+/// What a question with no relevant excerpt is answered with, here, with no call.
+pub const NOT_FOUND: &str = "The document does not answer this.";
+
+/// Starts the refusal given when the excerpts would be sent and the person has not confirmed.
+pub const CONFIRMATION_REQUIRED: &str = "Confirmation is required";
+
+/// How many times an answer is tried: once, and once more after an answer in the wrong format.
+pub const ATTEMPTS: u32 = 2;
+
+/// The answer to a question, and the sections it came from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Answer {
+    pub answer: String,
+    /// The labels of the sections of the excerpts the answer used, in the order the excerpts were
+    /// sent, without repeats. Empty for an answer that used none.
+    pub sources: Vec<String>,
+    /// How many excerpts were sent to the provider: 0 when the answer was given here.
+    pub excerpts_sent: usize,
+}
+
+/// What the model returns.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModelAnswer {
+    answer: String,
+    sections: Vec<String>,
+}
+
+/// The prompt, compiled into the application.
+pub fn load_prompt() -> Prompt {
+    split_version(include_str!(
+        "../../../skills/research-evaluator/prompts/ask-revision.md"
+    ))
+}
+
+/// The instructions. They carry neither the question nor any text of the document.
+pub fn system_prompt() -> String {
+    load_prompt().body
+}
+
+/// What the user message carries: the question and the excerpts, as data.
+fn payload(question: &str, excerpts: &[Excerpt]) -> serde_json::Value {
+    json!({
+        "task": "ask_revision",
+        "question": question,
+        "excerpts": excerpts
+            .iter()
+            .map(|e| json!({ "section": e.section, "position": e.ordinal, "text": e.text }))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// Parses a model answer: one JSON object with a non-blank answer and the sections it used. The
+/// sections are kept only if they were among the excerpts sent, once each, in the order sent.
+fn parse_answer(json: &str, excerpts: &[Excerpt]) -> Result<(String, Vec<String>), SchemaError> {
+    let parsed: ModelAnswer = serde_json::from_str(json.trim()).map_err(|error| {
+        SchemaError::Invalid(
+            match error.classify() {
+                serde_json::error::Category::Syntax => "not valid JSON",
+                serde_json::error::Category::Eof => "cut short",
+                serde_json::error::Category::Data => "wrong fields or types",
+                serde_json::error::Category::Io => "unreadable",
+            }
+            .to_owned(),
+        )
+    })?;
+    if parsed.answer.trim().is_empty() {
+        return Err(SchemaError::Invalid("no answer".to_owned()));
+    }
+    let named: HashSet<&str> = parsed.sections.iter().map(String::as_str).collect();
+    let mut seen = HashSet::new();
+    let sources = excerpts
+        .iter()
+        .filter(|e| named.contains(e.section.as_str()) && seen.insert(e.section.as_str()))
+        .map(|e| e.section.clone())
+        .collect();
+    Ok((parsed.answer.trim().to_owned(), sources))
+}
+
+/// Answers a question from excerpts already found. With none, the answer is [`NOT_FOUND`], made
+/// here with no call and no confirmation. Otherwise the excerpts and the question go to the
+/// provider, but only when `confirmed`. The provider reads the API key itself.
+pub async fn answer_question<P: LlmProvider>(
+    provider: &P,
+    question: &str,
+    excerpts: &[Excerpt],
+    confirmed: bool,
+    base_delay: Duration,
+) -> Result<Answer, String> {
+    if excerpts.is_empty() {
+        return Ok(Answer {
+            answer: NOT_FOUND.to_owned(),
+            sources: vec![],
+            excerpts_sent: 0,
+        });
+    }
+    if !confirmed {
+        return Err(format!(
+            "{CONFIRMATION_REQUIRED}: answering sends {} excerpt{} of the revision and your \
+             question to DeepSeek.",
+            excerpts.len(),
+            if excerpts.len() == 1 { "" } else { "s" }
+        ));
+    }
+    let request = CompletionRequest {
+        system: system_prompt(),
+        user: payload(question.trim(), excerpts).to_string(),
+    };
+    let (answer, sources) = with_retries_after(ATTEMPTS, base_delay, || async {
+        let reply = provider.complete(&request).await.map_err(StepError::Llm)?;
+        parse_answer(&reply, excerpts).map_err(StepError::Schema)
+    })
+    .await
+    .map_err(|error| error.to_string())?;
+    Ok(Answer {
+        answer,
+        sources,
+        excerpts_sent: excerpts.len(),
+    })
+}
+
+/// Checks the question before anything is embedded or sent.
+pub fn check_question(question: &str) -> Result<(), String> {
+    if question.trim().chars().count() > MAX_QUESTION_CHARS {
+        return Err(format!(
+            "The question is too long: keep it under {MAX_QUESTION_CHARS} characters."
+        ));
+    }
+    Ok(())
+}
+
+/// Answers a question about a revision: finds the excerpts that bear on it, and answers from
+/// those only (see [`answer_question`]). The embedding runs on the calling thread; the
+/// application runs [`retrieve`] on a blocking thread and calls [`answer_question`] itself.
+pub async fn ask_revision<P: LlmProvider>(
+    store: &Store,
+    embedder: &dyn Embedder,
+    provider: &P,
+    revision_id: i64,
+    question: &str,
+    confirmed: bool,
+    base_delay: Duration,
+) -> Result<Answer, String> {
+    check_question(question)?;
+    let excerpts = retrieve(store, embedder, revision_id, question, ASK_EXCERPTS)?;
+    answer_question(provider, question, &excerpts, confirmed, base_delay).await
+}
+
+/// The embedding model for questions, loaded the first time it is needed and kept. The indexing
+/// worker loads its own copy for the documents; a question loads this one, so asking never waits
+/// behind an index being built.
+pub struct QueryEmbedder {
+    loader: Mutex<EmbedderLoader>,
+    loaded: Mutex<Option<Arc<dyn Embedder>>>,
+}
+
+impl QueryEmbedder {
+    pub fn new(loader: EmbedderLoader) -> Self {
+        Self {
+            loader: Mutex::new(loader),
+            loaded: Mutex::new(None),
+        }
+    }
+
+    /// The embedder, loading it on the first call. A failed load is tried again next time.
+    pub fn get(&self) -> Result<Arc<dyn Embedder>, EmbedError> {
+        let mut loaded = self.loaded.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(embedder) = loaded.as_ref() {
+            return Ok(Arc::clone(embedder));
+        }
+        let mut loader = self.loader.lock().unwrap_or_else(|p| p.into_inner());
+        let embedder = (*loader)()?;
+        *loaded = Some(Arc::clone(&embedder));
+        Ok(embedder)
+    }
+}
+
+/// Remembers which revisions have a question on its way to the provider, so a double click does
+/// not pay twice.
+#[derive(Default)]
+pub struct AskLock {
+    asking: Mutex<HashSet<i64>>,
+}
+
+/// Holds a revision in an [`AskLock`] until it is dropped.
+pub struct AskGuard<'a> {
+    lock: &'a AskLock,
+    revision_id: i64,
+}
+
+impl AskLock {
+    /// Takes the revision, or `None` when a question about it is already being answered.
+    pub fn acquire(&self, revision_id: i64) -> Option<AskGuard<'_>> {
+        let mut asking = self.asking.lock().unwrap_or_else(|p| p.into_inner());
+        // `then`, not `then_some`: a guard built for a taken revision would release the other
+        // holder's claim when dropped.
+        asking.insert(revision_id).then(|| AskGuard {
+            lock: self,
+            revision_id,
+        })
+    }
+}
+
+impl Drop for AskGuard<'_> {
+    fn drop(&mut self) {
+        self.lock
+            .asking
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&self.revision_id);
+    }
 }
