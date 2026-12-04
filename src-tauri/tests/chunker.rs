@@ -178,7 +178,7 @@ fn text_before_the_first_heading_is_kept_as_preamble() {
 }
 
 #[test]
-fn a_second_section_of_the_same_kind_is_labelled_other() {
+fn every_section_of_a_kind_carries_its_key() {
     let doc = document(vec![
         section(SectionKind::Problem, "Problem", &paragraphs("first", 1, 50)),
         section(
@@ -190,6 +190,7 @@ fn a_second_section_of_the_same_kind_is_labelled_other() {
     ]);
     let chunks = chunk(&doc);
     let labels: Vec<&str> = chunks.iter().map(|c| c.section.as_str()).collect();
-    // Only the first section of a kind carries its key, as in the fingerprint.
-    assert_eq!(labels, ["problem", "other", "other"]);
+    // Every section of a kind carries its key, so the stored text of the kind is what the
+    // fingerprint and the evaluation read; `Other` is still `other`.
+    assert_eq!(labels, ["problem", "problem", "other"]);
 }

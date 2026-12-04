@@ -1,6 +1,8 @@
 //! The normalized document model every parser produces, and the heading classifier that maps a
 //! heading to one of the section kinds. English and Spanish headings are recognized (adr-006).
 
+use std::borrow::Cow;
+
 /// The kind of file a document was read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileKind {
@@ -50,23 +52,45 @@ pub struct Document {
 
 /// Whether a section kind was found in the document. A section that is not found is excluded
 /// from the score and the weights are renormalized (adr-007); it is never a zero.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SectionPresence<'a> {
-    Found(&'a Section),
+    /// Borrowed when the document has one section of the kind, owned when several were joined.
+    Found(Cow<'a, Section>),
     NotFound,
 }
 
 impl Document {
-    /// The first section of `kind`; when a heading of the same kind appears twice, the first one
-    /// wins. `SectionKind::Other` is never found, because it is not a section to evaluate.
+    /// The section of `kind`: every section of that kind in document order, their texts joined
+    /// with a blank line and the title of the first (a thesis can state its problem in the
+    /// introduction and again under its own heading, and both are read). A part with no text adds
+    /// nothing. `SectionKind::Other` is never found, because it is not a section to evaluate.
     pub fn section(&self, kind: SectionKind) -> SectionPresence<'_> {
         if kind == SectionKind::Other {
             return SectionPresence::NotFound;
         }
-        self.sections
-            .iter()
-            .find(|section| section.kind == kind)
-            .map_or(SectionPresence::NotFound, SectionPresence::Found)
+        let mut parts = self.sections.iter().filter(|section| section.kind == kind);
+        let Some(first) = parts.next() else {
+            return SectionPresence::NotFound;
+        };
+        let rest: Vec<&Section> = parts.collect();
+        if rest.is_empty() {
+            return SectionPresence::Found(Cow::Borrowed(first));
+        }
+        let text = std::iter::once(first)
+            .chain(rest)
+            .map(|section| section.text.as_str())
+            .filter(|text| !text.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join(
+                "
+
+",
+            );
+        SectionPresence::Found(Cow::Owned(Section {
+            kind,
+            title: first.title.clone(),
+            text,
+        }))
     }
 
     /// An empty document read from a file of kind `source`.

@@ -243,24 +243,35 @@ mod presence {
     }
 
     #[test]
-    fn duplicate_headings_use_the_first_section() {
+    fn two_sections_of_one_kind_are_joined_in_order() {
         let mut document = Document::new(FileKind::Docx);
         document
             .sections
             .push(section(SectionKind::Results, "Results", "first"));
+        document
+            .sections
+            .push(section(SectionKind::Problem, "Introduction", "other kind"));
         document.sections.push(section(
             SectionKind::Results,
             "Results and Discussion",
             "second",
         ));
         match document.section(SectionKind::Results) {
-            SectionPresence::Found(found) => assert_eq!(found.text, "first"),
+            SectionPresence::Found(found) => {
+                assert_eq!(
+                    found.text,
+                    "first
+
+second"
+                );
+                assert_eq!(found.title, "Results", "the title is the first one");
+            }
             SectionPresence::NotFound => panic!("expected a section"),
         }
     }
 
     #[test]
-    fn other_is_never_found() {
+    fn an_other_section_is_still_never_found() {
         let mut document = Document::new(FileKind::Docx);
         document
             .sections

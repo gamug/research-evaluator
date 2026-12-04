@@ -3,8 +3,7 @@
 //! is "MARCO CONCEPTUAL" and "ESTADO DEL ARTE", both one level below "MARCO REFERENCIAL", and the
 //! problem is stated in "INTRODUCCIÓN" and again in "PLANTEAMIENTO DEL PROBLEMA".
 //!
-//! These tests fail today. They are ignored so the integration branch stays green; TASK-107 and TASK-108 remove
-//! the `ignore` attributes and make them pass.
+//! They were written failing and ignored (WI-048); TASK-107 and TASK-108 made them pass.
 
 use std::path::{Path, PathBuf};
 
@@ -46,7 +45,6 @@ fn a_known_heading_below_an_unknown_chapter_heading_is_a_section() {
 }
 
 #[test]
-#[ignore = "WI-048 TASK-107 and TASK-108: the literature review is not found, and a step reads only the first section of its kind"]
 fn the_literature_review_holds_both_of_its_sections_and_their_subsections() {
     let document = parse_docx(&fixture()).unwrap();
     let text = found_text(&document, SectionKind::LiteratureReview);
@@ -59,7 +57,6 @@ fn the_literature_review_holds_both_of_its_sections_and_their_subsections() {
 }
 
 #[test]
-#[ignore = "WI-048 TASK-108: a step reads only the first section of its kind"]
 fn the_problem_holds_the_introduction_and_the_problem_statement() {
     let document = parse_docx(&fixture()).unwrap();
     let text = found_text(&document, SectionKind::Problem);

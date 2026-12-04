@@ -119,6 +119,26 @@ async fn each_step_sends_only_its_own_section() {
 }
 
 #[tokio::test]
+async fn a_step_sends_every_section_of_its_kind() {
+    let mut document = complete_document();
+    document.sections.insert(
+        5,
+        section(SectionKind::Results, "5b. More results", "TEXT-RESULTS-TWO"),
+    );
+    let provider = FakeProvider::default();
+    evaluate_document(&document, &provider, ReportLanguage::En).await;
+    let calls = provider.calls();
+    let call = calls.iter().find(|c| c["step"] == "results").unwrap();
+    assert_eq!(
+        call["section_text"],
+        "TEXT-RESULTS
+
+TEXT-RESULTS-TWO"
+    );
+    assert_eq!(call["section_title"], "5. Results");
+}
+
+#[tokio::test]
 async fn the_consistency_step_gets_justifications_and_metrics_but_no_section_text() {
     let provider = FakeProvider::default();
     evaluate_document(&complete_document(), &provider, ReportLanguage::Es).await;
