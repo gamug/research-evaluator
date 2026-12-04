@@ -326,7 +326,7 @@ pub fn refuse_duplicate_with(
         return Ok(());
     };
     let whole = fingerprint(document).whole;
-    match find_duplicate(store, project_id, &whole)? {
+    match find_duplicate(store, Some(project_id), &whole)? {
         Some(duplicate) => Err(duplicate.message()),
         None => Ok(()),
     }
@@ -602,7 +602,7 @@ fn save_in_project(
         None => {
             let id = save_revision(
                 store,
-                project.project_id,
+                Some(project.project_id),
                 project.label.as_deref(),
                 document,
                 report,

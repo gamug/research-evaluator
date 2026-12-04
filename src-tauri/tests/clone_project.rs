@@ -40,8 +40,8 @@ fn the_clone_has_the_same_revisions() {
     let (_dir, path, store, source) = setup();
     let copy = clone_project(&store, source, "  Thesis copy ").unwrap();
     assert_ne!(copy, source);
-    let a = project_timeline(&store, source).unwrap();
-    let b = project_timeline(&store, copy).unwrap();
+    let a = project_timeline(&store, Some(source)).unwrap();
+    let b = project_timeline(&store, Some(copy)).unwrap();
     assert_eq!(b.len(), 2);
     for (x, y) in a.iter().zip(&b) {
         assert_eq!(
@@ -70,17 +70,19 @@ fn the_clone_has_the_same_revisions() {
 fn editing_the_clone_does_not_change_the_source() {
     let (_dir, _path, store, source) = setup();
     let copy = clone_project(&store, source, "Copy").unwrap();
-    let first_of_copy = project_timeline(&store, copy).unwrap()[0].revision_id;
+    let first_of_copy = project_timeline(&store, Some(copy)).unwrap()[0].revision_id;
     delete_revision(&store, first_of_copy).unwrap();
-    assert_eq!(project_timeline(&store, copy).unwrap().len(), 1);
-    assert_eq!(project_timeline(&store, source).unwrap().len(), 2);
+    assert_eq!(project_timeline(&store, Some(copy)).unwrap().len(), 1);
+    assert_eq!(project_timeline(&store, Some(source)).unwrap().len(), 2);
 }
 
 #[test]
 fn the_clone_refuses_a_copied_content() {
     let (_dir, _path, store, source) = setup();
     let copy = clone_project(&store, source, "Copy").unwrap();
-    let found = find_duplicate(&store, copy, "hash-2").unwrap().unwrap();
+    let found = find_duplicate(&store, Some(copy), "hash-2")
+        .unwrap()
+        .unwrap();
     assert_eq!(found.label.as_deref(), Some("v2"));
 }
 

@@ -34,7 +34,7 @@ fn every_revision_of_the_project_has_a_state_and_only_its_own() {
     set_index_state(&store, failed, IndexState::Failed, None, Some("It broke.")).unwrap();
     set_index_state(&store, foreign, IndexState::Ready, Some("m"), None).unwrap();
 
-    let states = project_index_states(&store, mine).unwrap();
+    let states = project_index_states(&store, Some(mine)).unwrap();
     let ids: Vec<i64> = states.iter().map(|(id, _)| *id).collect();
     assert_eq!(ids, [ready, failed, untouched]);
     assert_eq!(states[0].1.state, IndexState::Ready);
@@ -49,5 +49,7 @@ fn a_project_without_revisions_has_no_states() {
     let dir = tempfile::tempdir().unwrap();
     let store = Store::open(&dir.path().join("settings.db")).unwrap();
     let project = create_project(&store, "Empty").unwrap();
-    assert!(project_index_states(&store, project).unwrap().is_empty());
+    assert!(project_index_states(&store, Some(project))
+        .unwrap()
+        .is_empty());
 }

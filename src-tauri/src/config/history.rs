@@ -56,7 +56,7 @@ pub fn save_evaluation(
 /// The revision keeps the fingerprints of `document`, never its text.
 pub fn save_revision(
     store: &Store,
-    project_id: i64,
+    project_id: Option<i64>,
     label: Option<&str>,
     document: &Document,
     report: &RunReport,

@@ -9,7 +9,7 @@ use crate::commands::evaluation::{evaluation_provider, require_consent};
 use crate::config::compare::{self, Comparison};
 use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
-use crate::config::projects::{self, ProjectSummary, TimelinePoint};
+use crate::config::projects::{self, ProjectSummary, RevisionRow, TimelinePoint};
 use crate::config::rag::{
     answer_question, chat_context, chat_history as read_chat, check_question,
     clear_chat_unless_asking, keep_exchange, retrieve_in_context, Answer, AskLock, ChatMessage,
@@ -41,13 +41,20 @@ pub fn delete_project(store: State<'_, Store>, id: i64) -> Result<(), String> {
     projects::delete_project(&store, id)
 }
 
-/// The revisions of a project, oldest first, for the timeline.
+/// The revisions of a project, oldest first, for the timeline; no project means the Unfiled
+/// revisions.
 #[tauri::command]
 pub fn project_timeline(
     store: State<'_, Store>,
-    project_id: i64,
+    project_id: Option<i64>,
 ) -> Result<Vec<TimelinePoint>, String> {
     projects::project_timeline(&store, project_id)
+}
+
+/// Every revision of every project and every Unfiled one, newest first, for the sidebar.
+#[tauri::command]
+pub fn list_revisions(store: State<'_, Store>) -> Result<Vec<RevisionRow>, String> {
+    projects::list_revisions(&store)
 }
 
 /// The stored report of one revision.

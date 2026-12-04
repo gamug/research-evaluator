@@ -109,7 +109,7 @@ async fn the_evaluation_returns_before_indexing_finishes() {
     .await
     .expect("the evaluation must not wait for the index");
     assert!(report.overall.is_some() && report.save_error.is_none());
-    let revision = project_timeline(&store, project).unwrap()[0].revision_id;
+    let revision = project_timeline(&store, Some(project)).unwrap()[0].revision_id;
     let during = index_state(&store, revision).unwrap().state;
     assert!(
         matches!(during, IndexState::Pending | IndexState::Indexing),
@@ -138,13 +138,13 @@ async fn a_failed_index_does_not_fail_the_evaluation() {
     assert!(report.overall.is_some(), "the evaluation completed");
     assert!(report.save_error.is_none(), "{:?}", report.save_error);
     assert!(worker.wait_until_idle(Duration::from_secs(20)));
-    let revision = project_timeline(&store, project).unwrap()[0].revision_id;
+    let revision = project_timeline(&store, Some(project)).unwrap()[0].revision_id;
     assert_eq!(
         index_state(&store, revision).unwrap().state,
         IndexState::Failed
     );
     assert_eq!(
-        project_timeline(&store, project).unwrap().len(),
+        project_timeline(&store, Some(project)).unwrap().len(),
         1,
         "the revision is kept"
     );
@@ -169,7 +169,7 @@ async fn an_evaluation_without_a_worker_still_saves_the_revision() {
     let project = create_project(&store, "Thesis").unwrap();
     let report = run(&store, &EvaluationSession::default(), Some(project)).await;
     assert!(report.overall.is_some() && report.save_error.is_none());
-    let revision = project_timeline(&store, project).unwrap()[0].revision_id;
+    let revision = project_timeline(&store, Some(project)).unwrap()[0].revision_id;
     assert_eq!(
         index_state(&store, revision).unwrap().state,
         IndexState::None

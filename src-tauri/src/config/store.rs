@@ -53,7 +53,8 @@ impl From<rusqlite::Error> for StoreError {
 
 /// A revision about to be stored.
 pub struct NewRevision<'a> {
-    pub project_id: i64,
+    /// `None` for a revision that belongs to no project (Unfiled).
+    pub project_id: Option<i64>,
     pub label: Option<&'a str>,
     pub file_name: Option<&'a str>,
     pub content_hash: &'a str,

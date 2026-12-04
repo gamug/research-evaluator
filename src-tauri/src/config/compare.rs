@@ -115,7 +115,7 @@ pub struct Comparison {
 }
 
 struct Loaded {
-    project_id: i64,
+    project_id: Option<i64>,
     reference: RevisionRef,
     overall: Option<f64>,
     payload: Value,
@@ -146,7 +146,7 @@ fn load(store: &Store, id: i64) -> Result<Loaded, String> {
                             row.get::<_, Option<f64>>(2)?,
                             row.get::<_, String>(3)?,
                             row.get::<_, String>(4)?,
-                            row.get::<_, i64>(5)?,
+                            row.get::<_, Option<i64>>(5)?,
                         ))
                     },
                 )
@@ -226,6 +226,12 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
         return Err("Choose two different revisions to compare.".to_owned());
     }
     let (left, right) = (load(store, a)?, load(store, b)?);
+    if left.project_id.is_none() || right.project_id.is_none() {
+        return Err(
+            "A revision that is not in a project cannot be compared. Move it to a project first."
+                .to_owned(),
+        );
+    }
     if left.project_id != right.project_id {
         return Err(
             "These revisions belong to different projects, so they cannot be compared.".to_owned(),
