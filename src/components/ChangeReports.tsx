@@ -194,8 +194,8 @@ export default function ChangeReports({ older, newer, sections }: Props) {
         }
         if (item?.error) {
           return (
-            <div key={section} role="alert" className="flex flex-col gap-1 text-sm text-red-700">
-              <p>
+            <div key={section} className="flex flex-col gap-1 text-sm text-red-700">
+              <p role="alert">
                 <strong>{nameOf(section)}:</strong> the report could not be written. {item.error}
               </p>
               <button
@@ -228,6 +228,9 @@ export default function ChangeReports({ older, newer, sections }: Props) {
         <div
           role="alertdialog"
           aria-labelledby="change-reports-confirm"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setEstimate(null);
+          }}
           className="flex flex-col gap-2 rounded border p-3 text-sm"
         >
           <h4 id="change-reports-confirm" className="font-medium">

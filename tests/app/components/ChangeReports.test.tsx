@@ -119,6 +119,23 @@ test('cancelling_makes_no_call', async () => {
   expect(mocks.written).toEqual([]);
 });
 
+test('escape_cancels_the_dialog_and_makes_no_call', async () => {
+  await open();
+  const dialog = await ask();
+  fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(mocks.written).toEqual([]);
+});
+
+test('the_retry_button_is_not_part_of_the_announced_error', async () => {
+  mocks.write = () => Promise.resolve([failed('methodology')]);
+  await open();
+  fireEvent.click(within(await ask()).getByRole('button', { name: /send to deepseek/i }));
+  const alert = await screen.findByRole('alert');
+  expect(within(alert).queryByRole('button')).toBeNull();
+  expect(screen.getByRole('button', { name: /retry methodology/i })).toBeTruthy();
+});
+
 test('the_safe_choice_has_the_focus', async () => {
   await open();
   const dialog = await ask();
