@@ -315,7 +315,10 @@ test('the_notice_has_the_safe_choice_focused_and_escape_cancels', async () => {
   await open();
   ask('Q?');
   const dialog = await notice();
-  expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+  // The focus is set by an effect after the notice appears, so wait for it.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' })),
+  );
   fireEvent.keyDown(dialog, { key: 'Escape' });
   expect(screen.queryByRole('alertdialog')).toBeNull();
   expect(mocks.asked.map((a) => a[2])).toEqual([false]);

@@ -139,7 +139,10 @@ test('the_retry_button_is_not_part_of_the_announced_error', async () => {
 test('the_safe_choice_has_the_focus', async () => {
   await open();
   const dialog = await ask();
-  expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+  // The focus is set by an effect after the dialog appears, so wait for it.
+  await waitFor(() =>
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' })),
+  );
 });
 
 test('confirming_writes_with_confirmation_and_never_before', async () => {
