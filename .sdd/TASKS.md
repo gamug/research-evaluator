@@ -957,7 +957,7 @@ Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-043 — Chat tab
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -971,7 +971,7 @@ Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-092 — Chat consent notice and errors
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-043
 - **Depends on:** TASK-091
 - **Acceptance criteria:** AC-FR029-01
