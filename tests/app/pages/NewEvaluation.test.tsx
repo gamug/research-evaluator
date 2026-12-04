@@ -7,6 +7,7 @@ import { STEPS, type StepKey } from '../../../src/types/progress';
 
 const mocks = vi.hoisted(() => ({
   calls: [] as string[],
+  labels: [] as string[],
   inspect: (() => Promise.resolve('pdf')) as (p: string) => Promise<string>,
   estimate: (() => Promise.resolve({})) as (p: string) => Promise<unknown>,
   start: (() => Promise.resolve({})) as (p: string, c: boolean) => Promise<unknown>,
@@ -22,6 +23,7 @@ vi.mock('../../../src/services/evaluation', () => ({
     return mocks.estimate(p);
   },
   startEvaluation: (p: string, c: boolean, projectId: number | null = null, label = '') => {
+    mocks.labels.push(label);
     mocks.calls.push(
       `start ${p} ${c}${projectId === null ? '' : ` project=${projectId} label=${label}`}`,
     );
@@ -127,6 +129,7 @@ function show(initialProjectId: number | null = null, h = handlers()) {
 
 beforeEach(() => {
   mocks.calls.length = 0;
+  mocks.labels.length = 0;
   mocks.inspect = () => Promise.resolve('pdf');
   mocks.estimate = () => Promise.resolve(estimate(false));
   mocks.start = () => Promise.resolve(complete());
@@ -356,4 +359,26 @@ test('submitting_the_name_twice_in_one_tick_creates_one_project', async () => {
   });
   expect(mocks.calls.filter((c) => c.startsWith('create'))).toHaveLength(1);
   await act(async () => release(9));
+});
+
+test('a_project_that_is_not_in_the_list_is_shown_and_used_as_unfiled', async () => {
+  const h = show(99);
+  expect(saveTo().value).toBe('');
+  await chooseFile();
+  await waitFor(() => expect(h.onFinished).toHaveBeenCalled(), { timeout: 3000 });
+  expect(mocks.calls).toEqual(['estimate C:/thesis.pdf', 'start C:/thesis.pdf false']);
+  expect(h.onFinished).toHaveBeenCalledWith({ revisionId: 31, projectId: null });
+});
+
+test('a_label_typed_for_a_project_is_not_sent_after_switching_to_unfiled', async () => {
+  show(7);
+  fireEvent.change(screen.getByLabelText('Revision label (optional)'), {
+    target: { value: 'draft' },
+  });
+  fireEvent.change(saveTo(), { target: { value: '' } });
+  await chooseFile();
+  await waitFor(() => expect(mocks.calls).toContain('start C:/thesis.pdf false'), {
+    timeout: 3000,
+  });
+  expect(mocks.labels).toEqual(['']);
 });

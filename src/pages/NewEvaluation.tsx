@@ -72,6 +72,9 @@ export default function NewEvaluation({
   }, [naming]);
 
   const options = [...projects, ...made.filter((m) => !projects.some((p) => p.id === m.id))];
+  // What the selector shows is what is sent: an id that is not in the list counts as Unfiled.
+  const chosen = options.some((p) => p.id === projectId) ? projectId : null;
+  const sentLabel = chosen === null ? '' : label;
 
   /** Reports a stored run to the shell; a run that was not stored stays here with its results. */
   function finish(report: RunReport) {
@@ -82,7 +85,7 @@ export default function NewEvaluation({
       failedSteps(report).length === 0 &&
       report.overall !== null
     ) {
-      onFinished({ revisionId: report.revision_id, projectId });
+      onFinished({ revisionId: report.revision_id, projectId: chosen });
     }
   }
 
@@ -106,11 +109,11 @@ export default function NewEvaluation({
     setError(null);
     setView({ kind: 'estimating', path });
     try {
-      const estimate = await estimateEvaluation(path, projectId);
+      const estimate = await estimateEvaluation(path, chosen);
       if (estimate.needs_confirmation) {
         setView({ kind: 'confirm', path, estimate });
       } else {
-        await run(() => startEvaluation(path, false, projectId, label));
+        await run(() => startEvaluation(path, false, chosen, sentLabel));
       }
     } catch (reason) {
       setError(messageOf(reason, 'The cost could not be estimated.'));
@@ -154,7 +157,7 @@ export default function NewEvaluation({
       <CostConfirmDialog
         estimate={view.estimate}
         onDecline={() => setView({ kind: 'idle' })}
-        onConfirm={() => void run(() => startEvaluation(path, true, projectId, label))}
+        onConfirm={() => void run(() => startEvaluation(path, true, chosen, sentLabel))}
       />
     );
   }
@@ -181,7 +184,7 @@ export default function NewEvaluation({
             <select
               id="save-to"
               ref={selectRef}
-              value={naming ? NEW_PROJECT : (projectId ?? '')}
+              value={naming ? NEW_PROJECT : (chosen ?? '')}
               onChange={(event) => {
                 const value = event.target.value;
                 setNameError(null);
@@ -247,7 +250,7 @@ export default function NewEvaluation({
                 </div>
               </form>
             )}
-            {!naming && projectId !== null && (
+            {!naming && chosen !== null && (
               <>
                 <label htmlFor="revision-label" className="font-medium">
                   Revision label (optional)
