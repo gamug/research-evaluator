@@ -213,3 +213,10 @@ test('an_index_state_that_could_not_be_read_is_not_shown_as_no_text', () => {
   expect(screen.queryByRole('button', { name: /add text/i })).toBeNull();
   expect(box().disabled).toBe(true);
 });
+
+test('the_keys_are_explained_in_text_the_box_points_to', () => {
+  open();
+  const hint = screen.getByText('Enter sends. Shift+Enter adds a line.');
+  expect(box().getAttribute('aria-describedby')).toBe(hint.id);
+  expect(hint.id).not.toBe('');
+});

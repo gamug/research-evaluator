@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { askRevision, type IndexState } from '../services/projects';
 import IndexStatus from './IndexStatus';
 import { SECTION_NAMES } from './sectionNames';
@@ -79,6 +79,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const end = useRef<HTMLDivElement>(null);
+  const hintId = useId();
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -169,13 +170,17 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
           {error}
         </p>
       )}
+      <p id={hintId} className="text-xs text-muted-foreground">
+        Enter sends. Shift+Enter adds a line.
+      </p>
       <div className="flex items-end gap-2">
         <textarea
           aria-label="Question"
           value={draft}
           disabled={!ready}
           rows={2}
-          placeholder={ready ? 'Ask a question. Enter sends, Shift+Enter adds a line.' : undefined}
+          placeholder={ready ? 'Ask a question about this revision' : undefined}
+          aria-describedby={hintId}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKey}
           className="flex-1 rounded border p-2 text-sm"
