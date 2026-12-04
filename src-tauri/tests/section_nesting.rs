@@ -29,7 +29,6 @@ fn found_text(
 }
 
 #[test]
-#[ignore = "WI-048 TASK-107: a known heading below an unknown chapter heading is not a section yet"]
 fn a_known_heading_below_an_unknown_chapter_heading_is_a_section() {
     let document = parse_docx(&fixture()).unwrap();
     assert!(
@@ -72,7 +71,6 @@ fn the_problem_holds_the_introduction_and_the_problem_statement() {
 }
 
 #[test]
-#[ignore = "WI-048 TASK-107: the chapter heading must not swallow the text of its subsections"]
 fn the_unknown_chapter_does_not_keep_the_text_of_the_literature_review() {
     let document = parse_docx(&fixture()).unwrap();
     let swallowed = document
