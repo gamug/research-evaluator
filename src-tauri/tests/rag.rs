@@ -2,7 +2,7 @@
 //! is the deterministic fake; nothing here calls the language model.
 
 use research_evaluator_lib::config::projects::create_project;
-use research_evaluator_lib::config::rag::retrieve;
+use research_evaluator_lib::config::rag::{retrieve, MAX_EXCERPTS};
 use research_evaluator_lib::config::revision_text::{
     read_chunks, read_chunks_by_id, set_index_state, write_chunks, IndexState, NewChunk,
 };
@@ -345,4 +345,24 @@ fn only_the_chunks_asked_for_are_read_and_only_from_that_revision() {
         [mine_chunks[0].id, mine_chunks[2].id]
     );
     assert!(read_chunks_by_id(&f.store, mine, &[]).unwrap().is_empty());
+}
+
+#[test]
+fn a_huge_k_is_capped_so_the_document_cannot_be_sent_whole() {
+    let f = fixture();
+    let revision = add_revision(&f, "a");
+    let texts: Vec<String> = (0..MAX_EXCERPTS + 10)
+        .map(|n| format!("The sample of students number {n} was selected at random."))
+        .collect();
+    let chunks: Vec<(&str, &str)> = texts.iter().map(|t| ("methodology", t.as_str())).collect();
+    index(&f, revision, &chunks);
+    let found = retrieve(
+        &f.store,
+        &f.embedder,
+        revision,
+        "How was the sample of students selected at random?",
+        1_000_000,
+    )
+    .unwrap();
+    assert_eq!(found.len(), MAX_EXCERPTS);
 }

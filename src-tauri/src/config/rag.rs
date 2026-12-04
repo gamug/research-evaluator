@@ -9,6 +9,10 @@ use super::store::Store;
 use super::vectors::nearest;
 use crate::embed::Embedder;
 
+/// The most excerpts ever returned, whatever `k` is asked: a question is answered from a few
+/// excerpts, and a larger number would only be a way to send the whole document.
+pub const MAX_EXCERPTS: usize = 20;
+
 /// A chunk of a revision that bears on a question.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Excerpt {
@@ -50,7 +54,7 @@ fn not_ready(revision_id: i64, store: &Store, model: &str) -> Result<(), String>
     }
 }
 
-/// The at most `k` chunks of `revision_id` closest to `question`, closest first, leaving out those
+/// The at most `k` chunks (and never more than [`MAX_EXCERPTS`]) of `revision_id` closest to `question`, closest first, leaving out those
 /// below the embedder's similarity floor. An empty list means the document has nothing on the
 /// question. Refused, with the reason, when the revision's index is not ready.
 pub fn retrieve(
@@ -65,6 +69,7 @@ pub fn retrieve(
         return Err("Write a question first.".to_owned());
     }
     not_ready(revision_id, store, embedder.model_id())?;
+    let k = k.min(MAX_EXCERPTS);
     if k == 0 {
         return Ok(vec![]);
     }
