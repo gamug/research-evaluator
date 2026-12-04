@@ -28,6 +28,14 @@ test('a_failed_index_offers_retry', () => {
   expect(onRetry).toHaveBeenCalledTimes(1);
 });
 
+test('the_reason_is_the_retry_buttons_description', () => {
+  render(<IndexStatus state="failed" error="The model failed." onRetry={() => {}} />);
+  const button = screen.getByRole('button', { name: 'Retry' });
+  const described = button.getAttribute('aria-describedby');
+  expect(described).toBeTruthy();
+  expect(document.getElementById(described ?? '')?.textContent).toBe('The model failed.');
+});
+
 test('a_revision_without_an_index_shows_nothing', () => {
   const { container } = render(<IndexStatus state="none" error={null} onRetry={() => {}} />);
   expect(container.textContent).toBe('');

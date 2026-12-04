@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
     null | ((event: { revision_id: number; state: string; error: string | null }) => void),
   unlistened: 0,
   timelineReads: 0,
+  indexFails: false,
   indexGate: null as null | Promise<void>,
   retryGate: null as null | Promise<void>,
 }));
@@ -39,6 +40,7 @@ vi.mock('../../../src/services/projects', () => ({
   },
   listIndexStates: () => {
     // The answer is what was true when the read began, however late it is delivered.
+    if (state.indexFails) return Promise.reject(new Error('The index state could not be loaded.'));
     const snapshot = state.indexes;
     return state.indexGate ? state.indexGate.then(() => snapshot) : Promise.resolve(snapshot);
   },
@@ -98,6 +100,7 @@ beforeEach(() => {
   state.listener = null;
   state.unlistened = 0;
   state.timelineReads = 0;
+  state.indexFails = false;
   state.indexGate = null;
   state.retryGate = null;
   state.points = [
@@ -357,4 +360,12 @@ test('retry_shows_indexing_at_once_and_goes_back_when_refused', async () => {
   expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain('No text is held.');
   expect(state.retried).toEqual([1]);
+});
+
+test('a_failed_index_read_does_not_hide_the_project', async () => {
+  state.indexFails = true;
+  await open();
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(row(0).textContent).not.toMatch(/Indexing|Ready for chat/);
 });

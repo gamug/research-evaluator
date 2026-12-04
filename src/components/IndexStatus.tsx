@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import type { IndexState } from '../services/projects';
 
 type Props = {
@@ -12,6 +13,7 @@ type Props = {
  * waits for it.
  */
 export default function IndexStatus({ state, error, onRetry }: Props) {
+  const reasonId = useId();
   if (state === 'none') return null;
   if (state === 'failed') {
     return (
@@ -19,9 +21,15 @@ export default function IndexStatus({ state, error, onRetry }: Props) {
         <span title={error ?? undefined} className="text-red-700">
           Indexing failed
         </span>
+        {error && (
+          <span id={reasonId} className="sr-only">
+            {error}
+          </span>
+        )}
         <button
           type="button"
           onClick={onRetry}
+          aria-describedby={error ? reasonId : undefined}
           className="rounded-md border border-border px-2 py-0.5 text-xs"
         >
           Retry

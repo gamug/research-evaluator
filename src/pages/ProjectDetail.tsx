@@ -78,7 +78,12 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const load = useCallback(
     (active: () => boolean = () => true) => {
       const startedAt = events.current.count;
-      return Promise.all([listProjects(), projectTimeline(projectId), listIndexStates(projectId)])
+      return Promise.all([
+        listProjects(),
+        projectTimeline(projectId),
+        // The index state is extra information: without it the history still opens.
+        listIndexStates(projectId).catch((): RevisionIndex[] => []),
+      ])
         .then(([projects, timeline, states]) => {
           if (!active()) return;
           setProject(projects.find((p) => p.id === projectId) ?? null);
