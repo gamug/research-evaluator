@@ -95,3 +95,17 @@ fn a_dimension_of_zero_is_raised_to_one() {
     assert_eq!(embedder.dimension(), 1);
     assert_eq!(one(&embedder, "anything").len(), 1);
 }
+
+#[test]
+fn the_embedder_can_be_shared_between_threads_as_a_trait_object() {
+    let shared: std::sync::Arc<dyn Embedder> = std::sync::Arc::new(FakeEmbedder::new(32));
+    let worker = std::sync::Arc::clone(&shared);
+    let from_thread =
+        std::thread::spawn(move || worker.embed(&["shared text".to_owned()]).unwrap())
+            .join()
+            .unwrap();
+    assert_eq!(
+        from_thread,
+        shared.embed(&["shared text".to_owned()]).unwrap()
+    );
+}
