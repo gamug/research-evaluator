@@ -100,3 +100,18 @@ fn exceeding_the_cap_is_a_strict_comparison() {
     assert!(!at_cap.exceeds(0.5));
     assert!(at_cap.exceeds(0.49));
 }
+
+#[test]
+fn the_estimate_counts_every_section_of_a_kind() {
+    // Two Problem sections of 200,000 characters read as one of 400,000, so the estimate is that
+    // of the joined text and the cap check cannot under-report a thesis that states its problem
+    // twice.
+    let two = estimate_cost(&doc(&[
+        (SectionKind::Problem, 200_000),
+        (SectionKind::Problem, 200_000),
+    ]));
+    let one = estimate_cost(&doc(&[(SectionKind::Problem, 400_000)]));
+    let first_only = estimate_cost(&doc(&[(SectionKind::Problem, 200_000)]));
+    assert!(two.input_tokens >= one.input_tokens - 5, "{two:?} {one:?}");
+    assert!(two.input_tokens > first_only.input_tokens + 40_000);
+}
