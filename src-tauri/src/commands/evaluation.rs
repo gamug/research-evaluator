@@ -243,7 +243,7 @@ pub async fn retry_steps_observed_with<P: LlmProvider>(
 }
 
 /// The provider for evaluations: the key is read from the Credential Manager on each call.
-fn evaluation_provider() -> DeepSeekProvider {
+pub fn evaluation_provider() -> DeepSeekProvider {
     DeepSeekProvider::new(DEEPSEEK_BASE_URL.to_owned())
         .with_key_source(Arc::new(|| os_store().ok()?.load_api_key().ok().flatten()))
 }

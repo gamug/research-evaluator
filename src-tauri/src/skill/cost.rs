@@ -101,3 +101,18 @@ fn tokens(chars: usize) -> u64 {
 fn with_margin(tokens: u64) -> u64 {
     (tokens * (100 + SAFETY_MARGIN_PERCENT)).div_ceil(100)
 }
+
+/// The expected tokens and cost of calls whose requests are the given numbers of characters (the
+/// instructions and the payload together), each answered with a short JSON object. Returns the
+/// input tokens, the output tokens and the dollars, with the same margin and rates as
+/// [`estimate_cost`].
+pub fn estimate_calls(request_chars: &[usize]) -> (u64, u64, f64) {
+    let input_tokens: u64 = request_chars
+        .iter()
+        .map(|chars| with_margin(tokens(*chars) + PAYLOAD_OVERHEAD_TOKENS))
+        .sum();
+    let output_tokens = with_margin(OUTPUT_TOKENS_PER_CALL * request_chars.len() as u64);
+    let usd = input_tokens as f64 / 1e6 * INPUT_USD_PER_MILLION
+        + output_tokens as f64 / 1e6 * OUTPUT_USD_PER_MILLION;
+    (input_tokens, output_tokens, usd)
+}

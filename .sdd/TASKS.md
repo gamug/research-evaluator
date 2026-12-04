@@ -896,7 +896,7 @@ Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-040 — Change report of each section (backend)
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -910,7 +910,7 @@ Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-087 — Change reports: estimate, run and storage
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-040
 - **Depends on:** TASK-086, TASK-084
 - **Acceptance criteria:** AC-FR027-01
