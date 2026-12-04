@@ -199,25 +199,47 @@ async fn a_section_added_or_removed_is_sent_with_an_empty_side() {
 
 #[tokio::test]
 async fn the_api_key_is_never_in_the_prompt() {
-    // The provider reads the key itself and the builder takes none, so nothing here can carry it;
-    // this keeps the prompt text from ever talking about one.
-    let provider = Scripted::new(vec![Ok(GOOD.to_owned())]);
+    // The real provider, a canary key behind its key source, and a mock server that records what
+    // arrives. The key may be in the Authorization header and nowhere in the body.
+    use std::sync::Arc;
+
+    use research_evaluator_lib::llm::DeepSeekProvider;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    const CANARY: &str = "sk-canary-0123456789abcdef";
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "choices": [{ "message": { "role": "assistant", "content": GOOD } }]
+        })))
+        .mount(&server)
+        .await;
+    let provider =
+        DeepSeekProvider::new(server.uri()).with_key_source(Arc::new(|| Some(CANARY.to_owned())));
     let (a, b) = (evaluation(2.0, "Vague."), evaluation(3.5, "Better."));
-    write_change_report(&provider, ReportLanguage::En, &input(&a, &b), NO_WAIT)
+    let report = write_change_report(&provider, ReportLanguage::En, &input(&a, &b), NO_WAIT)
         .await
         .unwrap();
-    let request = provider.last();
-    let everything = format!("{} {}", request.system, request.user).to_lowercase();
-    for word in [
-        "api key",
-        "api_key",
-        "apikey",
-        "bearer",
-        "authorization",
-        "sk-",
-    ] {
-        assert!(!everything.contains(word), "the request mentions {word}");
-    }
+    assert_eq!(report.improvements.len(), 1);
+
+    let received = server.received_requests().await.unwrap();
+    assert_eq!(received.len(), 1);
+    // The key did reach the provider's header, so the check below is not vacuous.
+    let authorization = received[0]
+        .headers
+        .get("authorization")
+        .unwrap()
+        .to_str()
+        .unwrap();
+    assert!(authorization.contains(CANARY));
+    let body = String::from_utf8(received[0].body.clone()).unwrap();
+    assert!(!body.contains(CANARY), "the key is in the request body");
+    assert!(
+        !body.to_lowercase().contains("sk-"),
+        "something key-like is in the request body"
+    );
 }
 
 #[test]
