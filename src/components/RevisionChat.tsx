@@ -233,12 +233,17 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   return (
     <div className="flex flex-col gap-3">
       {!ready && <Reason index={index} subject={subject} onRetry={onRetry} onAddText={onAddText} />}
+      {loadState === 'loading' && (
+        <p role="status" className="text-sm">
+          Loading earlier messages…
+        </p>
+      )}
       <div
         role="log"
         aria-label="Conversation"
+        aria-busy={loadState === 'loading'}
         className="flex max-h-96 flex-col gap-2 overflow-y-auto rounded border p-2 text-sm"
       >
-        {loadState === 'loading' && <p role="status">Loading earlier messages…</p>}
         {messages.length === 0 && ready && loaded && (
           <p className="text-muted-foreground">
             Ask about this revision. Answers come from the parts of it that bear on the question.

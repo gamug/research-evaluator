@@ -611,3 +611,15 @@ test('a_saved_answer_has_no_such_note', async () => {
   await screen.findByText('Kept.');
   expect(screen.queryByText(/could not be saved/i)).toBeNull();
 });
+
+test('the_loading_notice_is_not_inside_the_live_log_so_it_is_read_once', async () => {
+  let release: () => void = () => {};
+  mocks.historyGate = new Promise((resolve) => (release = resolve));
+  renderChat('ready');
+  const status = screen.getByText('Loading earlier messages…');
+  expect(screen.getByRole('log').contains(status)).toBe(false);
+  expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('true');
+  release();
+  await waitFor(() => expect(screen.queryByText('Loading earlier messages…')).toBeNull());
+  expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false');
+});
