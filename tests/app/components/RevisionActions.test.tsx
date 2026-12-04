@@ -312,3 +312,41 @@ test('escape_closes_the_menu_variant_and_returns_focus_to_its_button', async () 
   expect(screen.queryByRole('menu')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
+
+test('a_failed_move_to_a_new_project_reuses_the_project_it_created_on_retry', async () => {
+  svc.create.mockResolvedValue(42);
+  svc.move.mockRejectedValueOnce(new Error('The revision could not be moved.'));
+  bar();
+  fireEvent.click(screen.getByRole('button', { name: 'Move to project' }));
+  fireEvent.change(screen.getByLabelText('Move to'), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText('Name of the new project'), {
+    target: { value: 'Fresh' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+  await screen.findByRole('alert');
+
+  svc.move.mockResolvedValueOnce(undefined);
+  fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  expect(svc.create).toHaveBeenCalledTimes(1);
+  expect(svc.move).toHaveBeenLastCalledWith(7, 42);
+});
+
+test('an_open_form_is_closed_when_another_revision_is_shown', () => {
+  const view = bar();
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  expect(screen.getByLabelText('New name for first draft')).toBeTruthy();
+
+  view.rerender(
+    <RevisionActions
+      revision={{ id: 8, label: 'second', projectId: 1 }}
+      projects={projects}
+      variant="bar"
+      onChanged={onChanged}
+      onDeleted={onDeleted}
+    />,
+  );
+
+  expect(screen.queryByLabelText(/New name for/)).toBeNull();
+});

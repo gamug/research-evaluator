@@ -45,6 +45,8 @@ export default function RevisionActions({
   const [projectName, setProjectName] = useState('');
   // Read by the click handlers, which may run twice before a re-render shows `busy`.
   const working = useRef(false);
+  // The project a move created before the move itself failed, so a retry does not make another.
+  const created = useRef<{ name: string; id: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const opener = useRef<Partial<Record<Mode, HTMLButtonElement | null>>>({});
   const nameInput = useRef<HTMLInputElement>(null);
@@ -60,6 +62,14 @@ export default function RevisionActions({
       .map((p) => ({ value: String(p.id), text: p.name })),
     { value: NEW_PROJECT, text: '+ New project…' },
   ];
+
+  // The open form belongs to one revision: showing another one closes it.
+  useEffect(() => {
+    setMode(null);
+    setMenuOpen(false);
+    setError(null);
+    created.current = null;
+  }, [revision.id]);
 
   useEffect(() => {
     if (mode === 'rename') nameInput.current?.focus();
@@ -89,6 +99,7 @@ export default function RevisionActions({
     if (next === 'move') {
       setTarget(places[0]!.value);
       setProjectName('');
+      created.current = null;
     }
     setMode(next);
   }
@@ -128,8 +139,11 @@ export default function RevisionActions({
     void run(
       async () => {
         if (target === NEW_PROJECT) {
-          const created = await createProject(projectName.trim());
-          await moveRevision(revision.id, created);
+          const wanted = projectName.trim();
+          if (created.current?.name !== wanted) {
+            created.current = { name: wanted, id: await createProject(wanted) };
+          }
+          await moveRevision(revision.id, created.current.id);
         } else {
           await moveRevision(revision.id, target === UNFILED ? null : Number(target));
         }

@@ -422,11 +422,11 @@ test('focus_goes_back_to_the_box_when_the_notice_closes', async () => {
   await open();
   ask('Q?');
   fireEvent.click(within(await notice()).getByRole('button', { name: 'Cancel' }));
-  expect(document.activeElement).toBe(box());
+  await waitFor(() => expect(document.activeElement).toBe(box()));
   ask('Q?');
   fireEvent.click(within(await notice()).getByRole('button', { name: 'Send to DeepSeek' }));
   await screen.findByText('By sampling.');
-  expect(document.activeElement).toBe(box());
+  await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
 const stored = (
