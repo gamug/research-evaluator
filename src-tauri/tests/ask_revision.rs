@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use research_evaluator_lib::config::projects::create_project;
 use research_evaluator_lib::config::rag::{
-    ask_revision, load_prompt, system_prompt, ASK_EXCERPTS, CONFIRMATION_REQUIRED,
-    MAX_QUESTION_CHARS, NOT_FOUND,
+    ask_revision, chat_history, keep_exchange, load_prompt, system_prompt, Answer, ChatRole,
+    ASK_EXCERPTS, CONFIRMATION_REQUIRED, MAX_QUESTION_CHARS, NOT_FOUND,
 };
 use research_evaluator_lib::config::revision_text::{
     read_chunks, set_index_state, write_chunks, IndexState, NewChunk,
@@ -434,4 +434,67 @@ fn the_refusal_starts_with_the_text_the_window_looks_for() {
     // src/services/chatConsent.ts matches the start of the message; changing this breaks the
     // notice, so the two are tied together here.
     assert_eq!(CONFIRMATION_REQUIRED, "Confirmation is required");
+}
+
+#[tokio::test]
+async fn every_question_and_answer_is_stored_in_the_chat() {
+    let f = three();
+    let provider = Provider::replying(GOOD);
+    let answer = ask(&f, &provider, QUESTION, true).await.unwrap();
+    assert!(answer.saved);
+    let history = chat_history(&f.store, f.revision).unwrap();
+    assert_eq!(history.len(), 2);
+    assert_eq!(
+        (history[0].role, history[0].content.as_str()),
+        (ChatRole::User, QUESTION)
+    );
+    assert_eq!(history[1].role, ChatRole::Assistant);
+    assert_eq!(history[1].content, "By stratified random sampling.");
+    assert_eq!(history[1].sources, ["methodology"]);
+}
+
+#[tokio::test]
+async fn an_answer_given_here_is_stored_too() {
+    let f = three();
+    let provider = Provider::replying(GOOD);
+    let answer = ask(
+        &f,
+        &provider,
+        "Who won the football world cup in 2018?",
+        false,
+    )
+    .await
+    .unwrap();
+    assert!(answer.saved);
+    let history = chat_history(&f.store, f.revision).unwrap();
+    assert_eq!(history[1].content, NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_question_that_was_not_answered_is_not_stored() {
+    let f = three();
+    // Refused for want of a confirmation, failed at the provider, and malformed: none is a
+    // message of the conversation.
+    let provider = Provider::replying(GOOD);
+    assert!(ask(&f, &provider, QUESTION, false).await.is_err());
+    let failing = Provider::failing(LlmError::Unreachable);
+    assert!(ask(&f, &failing, QUESTION, true).await.is_err());
+    let malformed = Provider::replying("not json");
+    assert!(ask(&f, &malformed, QUESTION, true).await.is_err());
+    assert!(chat_history(&f.store, f.revision).unwrap().is_empty());
+}
+
+#[test]
+fn an_answer_that_could_not_be_stored_still_comes_back_and_says_so() {
+    let f = three();
+    let answer = Answer {
+        answer: "Paid for.".to_owned(),
+        sources: vec![],
+        excerpts_sent: 1,
+        saved: true,
+    };
+    // A revision that does not exist cannot hold a chat.
+    let kept = keep_exchange(&f.store, 9999, "Q", answer);
+    assert_eq!(kept.answer, "Paid for.");
+    assert!(!kept.saved);
 }

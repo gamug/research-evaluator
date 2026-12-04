@@ -131,6 +131,9 @@ pub struct Answer {
     pub sources: Vec<String>,
     /// How many excerpts were sent to the provider: 0 when the answer was given here.
     pub excerpts_sent: usize,
+    /// Whether the question and this answer were stored in the revision's chat. False when they
+    /// could not be (the answer was paid for, so it is still returned).
+    pub saved: bool,
 }
 
 /// What the model returns.
@@ -207,6 +210,7 @@ pub async fn answer_question<P: LlmProvider>(
             answer: NOT_FOUND.to_owned(),
             sources: vec![],
             excerpts_sent: 0,
+            saved: false,
         });
     }
     if !confirmed {
@@ -231,6 +235,7 @@ pub async fn answer_question<P: LlmProvider>(
         answer,
         sources,
         excerpts_sent: excerpts.len(),
+        saved: false,
     })
 }
 
@@ -258,7 +263,20 @@ pub async fn ask_revision<P: LlmProvider>(
 ) -> Result<Answer, String> {
     check_question(question)?;
     let excerpts = retrieve(store, embedder, revision_id, question, ASK_EXCERPTS)?;
-    answer_question(provider, question, &excerpts, confirmed, base_delay).await
+    let answer = answer_question(provider, question, &excerpts, confirmed, base_delay).await?;
+    Ok(keep_exchange(store, revision_id, question, answer))
+}
+
+/// Stores the exchange in the revision's chat and marks the answer as saved. A failure to store
+/// does not take the answer away: it was paid for, and the window is told it was not saved.
+pub fn keep_exchange(
+    store: &Store,
+    revision_id: i64,
+    question: &str,
+    mut answer: Answer,
+) -> Answer {
+    answer.saved = save_exchange(store, revision_id, question.trim(), &answer).is_ok();
+    answer
 }
 
 /// The embedding model for questions, loaded the first time it is needed and kept. The indexing
@@ -324,4 +342,107 @@ impl Drop for AskGuard<'_> {
             .unwrap_or_else(|p| p.into_inner())
             .remove(&self.revision_id);
     }
+}
+
+/// Who wrote a message of the chat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatRole {
+    User,
+    Assistant,
+}
+
+impl ChatRole {
+    fn as_str(self) -> &'static str {
+        match self {
+            ChatRole::User => "user",
+            ChatRole::Assistant => "assistant",
+        }
+    }
+}
+
+/// One message of the chat of a revision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ChatMessage {
+    pub id: i64,
+    pub role: ChatRole,
+    pub content: String,
+    /// The labels of the sections an answer used; empty for a question.
+    pub sources: Vec<String>,
+    pub created_at: String,
+}
+
+/// Stores a question and its answer as the next two messages of the revision's chat, together:
+/// either both are kept or neither is.
+pub fn save_exchange(
+    store: &Store,
+    revision_id: i64,
+    question: &str,
+    answer: &Answer,
+) -> Result<(), String> {
+    let sources = serde_json::to_string(&answer.sources).map_err(|error| error.to_string())?;
+    store
+        .with_connection(|connection| {
+            let transaction = connection.transaction()?;
+            let insert = "INSERT INTO chat_messages (revision_id, role, content, sources)
+                          VALUES (?1, ?2, ?3, ?4)";
+            transaction.execute(
+                insert,
+                rusqlite::params![revision_id, ChatRole::User.as_str(), question, "[]"],
+            )?;
+            transaction.execute(
+                insert,
+                rusqlite::params![
+                    revision_id,
+                    ChatRole::Assistant.as_str(),
+                    answer.answer,
+                    sources
+                ],
+            )?;
+            transaction.commit()
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// The messages of a revision's chat, oldest first. A revision with no chat, or that does not
+/// exist, gives an empty list.
+pub fn chat_history(store: &Store, revision_id: i64) -> Result<Vec<ChatMessage>, String> {
+    store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT id, role, content, sources, created_at FROM chat_messages
+                  WHERE revision_id = ?1 ORDER BY id",
+            )?;
+            let rows = statement.query_map([revision_id], |row| {
+                let role: String = row.get(1)?;
+                let sources: String = row.get(3)?;
+                Ok(ChatMessage {
+                    id: row.get(0)?,
+                    role: if role == "user" {
+                        ChatRole::User
+                    } else {
+                        ChatRole::Assistant
+                    },
+                    content: row.get(2)?,
+                    // A list that cannot be read is shown as no sources, not as a failure.
+                    sources: serde_json::from_str(&sources).unwrap_or_default(),
+                    created_at: row.get(4)?,
+                })
+            })?;
+            rows.collect()
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// Removes every message of a revision's chat, and returns how many there were. The chats of
+/// other revisions are not touched.
+pub fn clear_chat(store: &Store, revision_id: i64) -> Result<usize, String> {
+    store
+        .with_connection(|connection| {
+            connection.execute(
+                "DELETE FROM chat_messages WHERE revision_id = ?1",
+                [revision_id],
+            )
+        })
+        .map_err(|error| error.to_string())
 }

@@ -282,6 +282,8 @@ export type Answer = {
   sources: string[];
   /** How many excerpts were sent to DeepSeek; 0 when the answer was given on this computer. */
   excerpts_sent: number;
+  /** Whether the question and answer were stored in the revision's chat. */
+  saved: boolean;
 };
 
 /**
