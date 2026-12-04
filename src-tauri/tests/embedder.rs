@@ -76,3 +76,22 @@ fn an_empty_batch_gives_no_vectors_and_the_model_has_a_name() {
         "a different size is a different model, so the index is rebuilt"
     );
 }
+
+#[test]
+fn cosine_of_vectors_that_cannot_be_compared_is_zero() {
+    assert_eq!(cosine(&[1.0, 0.0], &[1.0, 0.0, 0.0]), 0.0);
+    assert_eq!(cosine(&[0.0, 0.0], &[1.0, 0.0]), 0.0);
+    assert_eq!(cosine(&[], &[]), 0.0);
+    assert!(
+        (cosine(&[3.0, 4.0], &[3.0, 4.0]) - 1.0).abs() < 1e-6,
+        "not only unit vectors"
+    );
+    assert!((cosine(&[1.0, 0.0], &[-1.0, 0.0]) + 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_dimension_of_zero_is_raised_to_one() {
+    let embedder = FakeEmbedder::new(0);
+    assert_eq!(embedder.dimension(), 1);
+    assert_eq!(one(&embedder, "anything").len(), 1);
+}
