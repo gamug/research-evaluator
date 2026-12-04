@@ -115,6 +115,7 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Priority**: Could Have
 - **Traceability**: `UC-002`
 - **Statement**: WHERE document persistence is enabled, the system shall store evaluations and reports locally in SQLite.
+- **Note (2026-12-04)**: Superseded in practice by `FR-032` and `adr-021`: every evaluation is now stored as a revision (in a project or in Unfiled) and the persistence setting is removed. The older `evaluations` table is no longer written.
 
 ### FR-016 — Confirm cost above the cap
 

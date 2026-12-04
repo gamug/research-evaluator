@@ -509,3 +509,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: No confirmation: hides cost and transmission. Local rules only for the reports: cheap but not the readable summaries the owner asked for.
 - **Traceability**: `FR-027`, `FR-029`, `WI-040`, `WI-042`
 - **External Docs**: N/A
+
+### `adr-021`: Store every evaluation as a revision and remove the persistence setting
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-04
+- **Approved by**: gamug
+- **Approved on**: 2026-12-04
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: `adr-014` (the `persist_evaluations` setting; the table stays)
+- **Superseded By**: N/A
+- **Context**: Until now an evaluation outside a project was stored only when `persist_evaluations` was on, in the `evaluations` table, while a project always stored its revisions. The owner wants to evaluate without a project and file the result later, rename it, chat with it and compare it once filed; all of that needs a stored revision.
+- **Decision Drivers**: One way to keep an evaluation; no feature that works only for stored revisions but is offered for one-off ones; the owner is the only user and is the one who chose this.
+- **Considered Options**: Always store and remove the setting; add a "Don't save" choice and keep one-off runs; keep the setting as it was.
+- **Decision**: Migration `008_revisions_without_project.sql` makes `revisions.project_id` nullable. An evaluation with no project is stored as a revision that belongs to no project ("Unfiled"). The setting `persist_evaluations`, its commands and its switch are removed. The `evaluations` table and its rows stay in the database, untouched and no longer written.
+- **Consequences (Positive)**: Every evaluation can be renamed, filed, chatted with and compared; one storage path.
+- **Consequences (Trade-offs)**: The application now keeps the scores and the text of every document the user evaluates until the user deletes the revision; there is no one-off mode. This reverses the "no persistence by default" stance of `FR-015`, `RSK-004` and the security rule in `config.yaml`.
+- **Mitigation**: A revision can be deleted at any time from the sidebar, with its chunks, vectors, reports and chat; the data stays in the local SQLite file and never leaves the computer except as described in `adr-020`. The `config.yaml` rule that names `FR-015` is rendered into the constitution and is not edited here: it is left for the owner to change.
+- **Rejected Options**: A "Don't save" choice: more states to explain and no chat for those runs. Keeping the setting: Unfiled would exist only when it is on.
+- **Traceability**: `FR-032`, `FR-015`, `WI-045`, `TASK-100`
+- **External Docs**: N/A

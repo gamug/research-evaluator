@@ -206,7 +206,7 @@ Decisions recorded with the user:
 
 - The MVP covers all seven evaluation dimensions of the PRD rubric, delivered as one evaluation skill with step-by-step instructions, as `sdd-init` works, so the PRD's seven separate skills and orchestrator collapse into one skill (`adr-002`).
 - Deterministic work (parsing, section detection, metrics) runs in local scripts so the LLM receives only the section text for each step. This keeps token consumption and cost low (`adr-003`).
-- Document persistence stays off by default. Projects always save their revisions (`UC-005`, approved 2026-12-03).
+- Document persistence stays off by default. Projects always save their revisions (`UC-005`, approved 2026-12-03). From 2026-12-04 every evaluation is stored as a revision, in a project or in Unfiled, and the setting is removed (`adr-021`).
 
 ### User Story `US-001`: Configure the API key
 
