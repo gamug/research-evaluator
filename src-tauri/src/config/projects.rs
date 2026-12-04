@@ -178,11 +178,12 @@ impl Duplicate {
     }
 }
 
-/// The newest revision of `project_id` whose whole-text hash is `content_hash`, if any. Other
-/// projects are not looked at: the same content may be a revision of two projects.
+/// The newest revision of `project_id` whose whole-text hash is `content_hash`, if any. `None`
+/// looks among the revisions that belong to no project. Other projects are not looked at: the
+/// same content may be a revision of two projects.
 pub fn find_duplicate(
     store: &Store,
-    project_id: i64,
+    project_id: Option<i64>,
     content_hash: &str,
 ) -> Result<Option<Duplicate>, String> {
     store
@@ -190,7 +191,7 @@ pub fn find_duplicate(
             connection
                 .query_row(
                     "SELECT id, created_at, label FROM revisions
-                     WHERE project_id = ?1 AND content_hash = ?2
+                     WHERE project_id IS ?1 AND content_hash = ?2
                      ORDER BY created_at DESC, id DESC LIMIT 1",
                     params![project_id, content_hash],
                     |row| {
@@ -216,13 +217,17 @@ pub struct TimelinePoint {
     pub overall: Option<f64>,
 }
 
-/// The revisions of a project, oldest first. The payload is not read.
-pub fn project_timeline(store: &Store, project_id: i64) -> Result<Vec<TimelinePoint>, String> {
+/// The revisions of a project, oldest first; `None` lists the revisions that belong to no project
+/// (Unfiled). The payload is not read.
+pub fn project_timeline(
+    store: &Store,
+    project_id: Option<i64>,
+) -> Result<Vec<TimelinePoint>, String> {
     store
         .with_connection(|connection| {
             let mut statement = connection.prepare(
                 "SELECT id, created_at, label, file_name, overall FROM revisions
-                 WHERE project_id = ?1 ORDER BY created_at ASC, id ASC",
+                 WHERE project_id IS ?1 ORDER BY created_at ASC, id ASC",
             )?;
             let rows = statement
                 .query_map([project_id], |row| {
@@ -232,6 +237,43 @@ pub fn project_timeline(store: &Store, project_id: i64) -> Result<Vec<TimelinePo
                         label: row.get(2)?,
                         file_name: row.get(3)?,
                         overall: row.get(4)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+        .map_err(|error| error.to_string())
+}
+
+/// One revision as the sidebar lists it: no stored report, only what a row shows.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct RevisionRow {
+    pub revision_id: i64,
+    /// `None` for a revision that belongs to no project (Unfiled).
+    pub project_id: Option<i64>,
+    pub created_at: String,
+    pub label: Option<String>,
+    pub file_name: Option<String>,
+    pub overall: Option<f64>,
+}
+
+/// Every revision, newest first, whatever project it belongs to. The payload is not read.
+pub fn list_revisions(store: &Store) -> Result<Vec<RevisionRow>, String> {
+    store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT id, project_id, created_at, label, file_name, overall FROM revisions
+                 ORDER BY created_at DESC, id DESC",
+            )?;
+            let rows = statement
+                .query_map([], |row| {
+                    Ok(RevisionRow {
+                        revision_id: row.get(0)?,
+                        project_id: row.get(1)?,
+                        created_at: row.get(2)?,
+                        label: row.get(3)?,
+                        file_name: row.get(4)?,
+                        overall: row.get(5)?,
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;

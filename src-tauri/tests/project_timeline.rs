@@ -60,7 +60,7 @@ fn the_timeline_is_ordered_by_date() {
         Some(1.0),
         "{}",
     );
-    let points = project_timeline(&store, project).unwrap();
+    let points = project_timeline(&store, Some(project)).unwrap();
     let dates: Vec<&str> = points.iter().map(|p| p.created_at.as_str()).collect();
     assert_eq!(
         dates,
@@ -73,7 +73,7 @@ fn the_timeline_is_ordered_by_date() {
     assert_eq!(points[0].label.as_deref(), Some("first"));
     assert_eq!(points[1].overall, None);
     assert_eq!(points[2].overall, Some(4.5));
-    assert!(project_timeline(&store, 999).unwrap().is_empty());
+    assert!(project_timeline(&store, Some(999)).unwrap().is_empty());
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn the_timeline_carries_no_payload() {
         Some(3.0),
         r#"{"steps":["PAYLOAD-MARK"]}"#,
     );
-    let points = project_timeline(&store, project).unwrap();
+    let points = project_timeline(&store, Some(project)).unwrap();
     let json = serde_json::to_string(&points).unwrap();
     assert!(!json.contains("PAYLOAD-MARK") && !json.contains("payload"));
 }

@@ -147,7 +147,7 @@ fn a_clone_carries_chunks_vectors_and_state() {
     .unwrap();
 
     let clone = clone_project(&store, source, "Thesis copy").unwrap();
-    let copies: Vec<i64> = project_timeline(&store, clone)
+    let copies: Vec<i64> = project_timeline(&store, Some(clone))
         .unwrap()
         .iter()
         .map(|p| p.revision_id)
@@ -211,7 +211,7 @@ fn a_clone_does_not_copy_an_unfinished_index() {
     // Queued but not done: there are no chunks yet, and the job belongs to the source.
     set_index_state(&store, revision, IndexState::Pending, Some("fake"), None).unwrap();
     let clone = clone_project(&store, source, "Thesis copy").unwrap();
-    let copy = project_timeline(&store, clone).unwrap()[0].revision_id;
+    let copy = project_timeline(&store, Some(clone)).unwrap()[0].revision_id;
     assert_eq!(index_state(&store, copy).unwrap().state, IndexState::None);
     assert!(read_chunks(&store, copy).unwrap().is_empty());
 }
@@ -254,7 +254,7 @@ fn a_failed_clone_leaves_no_vectors_behind() {
         .query_row("SELECT COUNT(*) FROM revision_chunks", [], |row| row.get(0))
         .unwrap();
     assert_eq!(chunk_rows, 2);
-    assert_eq!(project_timeline(&store, source).unwrap().len(), 1);
+    assert_eq!(project_timeline(&store, Some(source)).unwrap().len(), 1);
 }
 
 #[test]

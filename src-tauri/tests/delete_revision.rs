@@ -34,14 +34,14 @@ fn deleting_a_revision_leaves_the_others() {
     let second = add(&path, project, "2026-02-01T10:00:00Z", "b");
     let elsewhere = add(&path, other, "2026-01-01T10:00:00Z", "a");
     delete_revision(&store, first).unwrap();
-    let left: Vec<i64> = project_timeline(&store, project)
+    let left: Vec<i64> = project_timeline(&store, Some(project))
         .unwrap()
         .iter()
         .map(|p| p.revision_id)
         .collect();
     assert_eq!(left, [second]);
     assert_eq!(
-        project_timeline(&store, other).unwrap()[0].revision_id,
+        project_timeline(&store, Some(other)).unwrap()[0].revision_id,
         elsewhere
     );
     // The project itself stays, with its count updated.
@@ -60,11 +60,11 @@ fn deleting_a_revision_leaves_the_others() {
 fn the_deleted_content_can_be_evaluated_again() {
     let (_dir, path, store, project) = setup();
     let id = add(&path, project, "2026-01-01T10:00:00Z", "same-hash");
-    assert!(find_duplicate(&store, project, "same-hash")
+    assert!(find_duplicate(&store, Some(project), "same-hash")
         .unwrap()
         .is_some());
     delete_revision(&store, id).unwrap();
-    assert!(find_duplicate(&store, project, "same-hash")
+    assert!(find_duplicate(&store, Some(project), "same-hash")
         .unwrap()
         .is_none());
 }

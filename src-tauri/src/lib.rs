@@ -79,6 +79,7 @@ pub fn run() {
             commands::projects::rename_project,
             commands::projects::delete_project,
             commands::projects::project_timeline,
+            commands::projects::list_revisions,
             commands::projects::get_revision,
             commands::projects::compare_revisions,
             commands::projects::delete_revision,

@@ -73,11 +73,11 @@ pub struct RevisionIndex {
     pub error: Option<String>,
 }
 
-/// The index state of every revision of a project.
+/// The index state of every revision of a project; no project means the Unfiled revisions.
 #[tauri::command]
 pub fn project_index_state(
     store: State<'_, Store>,
-    project_id: i64,
+    project_id: Option<i64>,
 ) -> Result<Vec<RevisionIndex>, String> {
     Ok(project_index_states(&store, project_id)?
         .into_iter()

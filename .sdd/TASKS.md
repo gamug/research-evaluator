@@ -1032,7 +1032,7 @@ Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-098 — Unfiled revisions in the store and the queries
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-045
 - **Depends on:** TASK-097
 - **Acceptance criteria:** AC-FR032-01
