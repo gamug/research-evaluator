@@ -755,7 +755,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-072 — Embedder trait and the fake embedder
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-035
 - **Depends on:** TASK-071
 - **Acceptance criteria:** AC-FR028-01
