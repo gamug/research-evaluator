@@ -390,6 +390,16 @@ fn a_follow_up_finds_what_the_previous_question_was_about() {
         ],
     );
     let previous = "How was the sample selected?";
+    // An unrelated question after it borrows nothing from it.
+    for unrelated in [
+        "Who won the 2018 football world cup?",
+        "How do I bake bread?",
+    ] {
+        let found =
+            retrieve_in_context(&f.store, &embedder, revision, unrelated, Some(previous), 3)
+                .unwrap();
+        assert!(found.is_empty(), "{unrelated}: {found:?}");
+    }
     for follow_up in [
         "And why was it done that way?",
         "How many were there?",

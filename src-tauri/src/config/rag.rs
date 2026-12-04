@@ -74,6 +74,25 @@ pub fn retrieve(
     question: &str,
     k: usize,
 ) -> Result<Vec<Excerpt>, String> {
+    retrieve_above(
+        store,
+        embedder,
+        revision_id,
+        question,
+        k,
+        embedder.min_similarity(),
+    )
+}
+
+/// [`retrieve`] with the similarity floor given.
+fn retrieve_above(
+    store: &Store,
+    embedder: &dyn Embedder,
+    revision_id: i64,
+    question: &str,
+    k: usize,
+    floor: f32,
+) -> Result<Vec<Excerpt>, String> {
     let question = question.trim();
     if question.is_empty() {
         return Err("Write a question first.".to_owned());
@@ -84,7 +103,6 @@ pub fn retrieve(
         return Ok(vec![]);
     }
     let vector = embedder.embed_query(question).map_err(|e| e.to_string())?;
-    let floor = embedder.min_similarity();
     // The table gives a cosine distance: 0 is identical. Closest first.
     let close: Vec<(i64, f32)> = nearest(store, revision_id, &vector, k)?
         .into_iter()
@@ -207,7 +225,7 @@ pub fn chat_context(store: &Store, revision_id: i64) -> Result<ChatContext, Stri
 /// [`retrieve`] for a question in a conversation. A follow-up such as "and why that way?" has
 /// little of its own to match, so the search is made twice: for the question alone, and for the
 /// question joined with the last question. The excerpts the question finds on its own come first,
-/// then those only the joined search found, up to `k`. (Measured with the real model: a generic
+/// then those only the joined search found with a higher similarity (see [`Embedder::min_follow_up_similarity`]), up to `k`. (Measured with the real model: a generic
 /// follow-up matched one wrong chunk alone, and the right one only when joined.)
 pub fn retrieve_in_context(
     store: &Store,
@@ -227,7 +245,8 @@ pub fn retrieve_in_context(
         previous.trim(),
         question.trim()
     );
-    for excerpt in retrieve(store, embedder, revision_id, &joined, k)? {
+    let floor = embedder.min_follow_up_similarity();
+    for excerpt in retrieve_above(store, embedder, revision_id, &joined, k, floor)? {
         if found.len() >= k.min(MAX_EXCERPTS) {
             break;
         }
