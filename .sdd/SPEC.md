@@ -234,6 +234,8 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Traceability**: `UC-006`, `UC-007`
 - **Statement**: WHEN the user chooses a file for a revision that has no stored text, the system shall accept it only if its content fingerprint equals the revision's, then keep and index its text; otherwise it shall refuse and say the file is not that revision.
 
+> **Proposed and approved by gamug on 2026-12-04 (approval of `UC-008`, the design and the stage 1 plan; migration `008` is approved with them).** `FR-032` and `FR-033` replace the Home, Projects and Project pages with one workspace and let an evaluation exist without a project.
+
 ### FR-032 — Evaluate without a project and file it later
 
 - **Pattern**: Event-Driven

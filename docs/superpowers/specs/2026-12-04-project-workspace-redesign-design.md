@@ -1,6 +1,6 @@
 # Project workspace and chat redesign: design
 
-Status: draft for approval, 2026-12-04. Not yet committed (master takes no direct commits; it goes in with the first stage's branch).
+Status: approved by the owner on 2026-12-04. Stage 1 is planned in `docs/superpowers/plans/2026-12-04-stage-1-workspace-shell.md`.
 
 ## Intent and why
 
