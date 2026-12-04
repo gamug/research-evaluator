@@ -2,7 +2,7 @@
 //! is the deterministic fake; nothing here calls the language model.
 
 use research_evaluator_lib::config::projects::create_project;
-use research_evaluator_lib::config::rag::{retrieve, MAX_EXCERPTS};
+use research_evaluator_lib::config::rag::{retrieve, retrieve_in_context, MAX_EXCERPTS};
 use research_evaluator_lib::config::revision_text::{
     read_chunks, read_chunks_by_id, set_index_state, write_chunks, IndexState, NewChunk,
 };
@@ -365,4 +365,56 @@ fn a_huge_k_is_capped_so_the_document_cannot_be_sent_whole() {
     )
     .unwrap();
     assert_eq!(found.len(), MAX_EXCERPTS);
+}
+
+/// A follow-up with no words of its own finds what the question before it was about, with the
+/// real model. Run with `cargo test -- --ignored`.
+#[test]
+#[ignore = "needs the model files from scripts/fetch-model.mjs"]
+fn a_follow_up_finds_what_the_previous_question_was_about() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("resources")
+        .join("models")
+        .join("multilingual-e5-small");
+    let embedder = OnnxEmbedder::load(&folder).unwrap();
+    let f = fixture();
+    let revision = add_revision(&f, "a");
+    index_with(
+        &f,
+        &embedder,
+        revision,
+        &[
+            ("methodology", "The sample was selected by stratified random sampling of 240 secondary school students from four public schools."),
+            ("methodology", "Participants completed a reading comprehension test before and after the intervention, and scores were compared with a paired t-test."),
+            ("results", "The results show a significant improvement in comprehension scores (p < 0.01) with a medium effect size."),
+        ],
+    );
+    let previous = "How was the sample selected?";
+    // An unrelated question after it borrows nothing from it.
+    for unrelated in [
+        "Who won the 2018 football world cup?",
+        "How do I bake bread?",
+    ] {
+        let found =
+            retrieve_in_context(&f.store, &embedder, revision, unrelated, Some(previous), 3)
+                .unwrap();
+        assert!(found.is_empty(), "{unrelated}: {found:?}");
+    }
+    for follow_up in [
+        "And why was it done that way?",
+        "How many were there?",
+        "Y por qué?",
+    ] {
+        let alone = retrieve(&f.store, &embedder, revision, follow_up, 3).unwrap();
+        let joined =
+            retrieve_in_context(&f.store, &embedder, revision, follow_up, Some(previous), 3)
+                .unwrap();
+        println!("{follow_up}: alone {} joined {}", alone.len(), joined.len());
+        assert!(
+            joined
+                .iter()
+                .any(|e| e.text.contains("stratified random sampling")),
+            "{follow_up}: {joined:?}"
+        );
+    }
 }

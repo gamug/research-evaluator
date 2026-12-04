@@ -34,6 +34,14 @@ pub trait Embedder: Send + Sync {
         0.3
     }
 
+    /// The least similarity for a chunk found only by searching the question joined with the one
+    /// before it. Joining adds the earlier question's topic to the search, so a chunk of that
+    /// topic scores higher for any question, related or not; this floor is above
+    /// [`Embedder::min_similarity`] by that margin.
+    fn min_follow_up_similarity(&self) -> f32 {
+        self.min_similarity() + 0.1
+    }
+
     /// One vector per text, in the same order. An empty batch gives an empty list.
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError>;
 

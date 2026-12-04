@@ -11,8 +11,9 @@ use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::rag::{
-    answer_question, chat_history as read_chat, check_question, clear_chat_unless_asking,
-    keep_exchange, retrieve, Answer, AskLock, ChatMessage, QueryEmbedder, ASK_EXCERPTS,
+    answer_question, chat_context, chat_history as read_chat, check_question,
+    clear_chat_unless_asking, keep_exchange, retrieve_in_context, Answer, AskLock, ChatMessage,
+    QueryEmbedder, ASK_EXCERPTS,
 };
 use crate::config::store::Store;
 
@@ -119,9 +120,18 @@ pub async fn ask_revision(
         Arc::clone(&embedder),
         question.clone(),
     );
-    let excerpts = tauri::async_runtime::spawn_blocking(move || {
+    let (context, excerpts) = tauri::async_runtime::spawn_blocking(move || {
         let model = embedder.get().map_err(|error| error.to_string())?;
-        retrieve(&owned, model.as_ref(), revision_id, &asked, ASK_EXCERPTS)
+        let context = chat_context(&owned, revision_id)?;
+        let excerpts = retrieve_in_context(
+            &owned,
+            model.as_ref(),
+            revision_id,
+            &asked,
+            context.previous_question.as_deref(),
+            ASK_EXCERPTS,
+        )?;
+        Ok::<_, String>((context, excerpts))
     })
     .await
     .map_err(|error| error.to_string())??;
@@ -137,6 +147,7 @@ pub async fn ask_revision(
     let answer = answer_question(
         &evaluation_provider(),
         &question,
+        &context.recent,
         &excerpts,
         confirmed,
         Duration::from_secs(2),

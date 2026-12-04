@@ -94,7 +94,7 @@ pub fn estimate_cost_with_limit(doc: &Document, context_limit: u64) -> CostEstim
     }
 }
 
-fn tokens(chars: usize) -> u64 {
+pub(crate) fn tokens(chars: usize) -> u64 {
     (chars as u64).div_ceil(CHARS_PER_TOKEN)
 }
 

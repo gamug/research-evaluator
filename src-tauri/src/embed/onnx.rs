@@ -240,6 +240,13 @@ impl Embedder for OnnxEmbedder {
         0.78
     }
 
+    /// Measured the same way, for a question joined with the one before it: follow-ups scored
+    /// 0.83 to 0.88 with the chunk the earlier question was about, unrelated questions 0.80 at
+    /// most. See `a_follow_up_finds_what_the_previous_question_was_about`.
+    fn min_follow_up_similarity(&self) -> f32 {
+        0.82
+    }
+
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError> {
         self.run(PASSAGE_PREFIX, texts)
     }
