@@ -81,6 +81,28 @@ export type SectionChange = 'changed' | 'unchanged' | 'added' | 'removed';
 
 export type RevisionRef = { revision_id: number; created_at: string; label: string | null };
 
+/** What changed in the text of one section; every delta is the newer minus the older. */
+export type SectionDiff = {
+  words_a: number;
+  words_b: number;
+  words_delta: number;
+  paragraphs_kept: number;
+  paragraphs_added: number;
+  paragraphs_removed: number;
+  /** The first added paragraphs; the count above is complete. */
+  added: string[];
+  removed: string[];
+  /** True when the section was too long to match in order. */
+  approximate: boolean;
+};
+
+/** How the findings of one step changed from the older revision to the newer one. */
+export type FindingChanges = {
+  resolved: string[];
+  new: string[];
+  remaining: { a: string; b: string }[];
+};
+
 export type Comparison = {
   a: RevisionRef;
   b: RevisionRef;
@@ -94,9 +116,14 @@ export type Comparison = {
     a_score: number | null;
     b_score: number | null;
     delta: number | null;
+    findings: FindingChanges;
   }[];
   metrics: { metric: string; a: number | null; b: number | null; delta: number | null }[];
-  sections: { section: string; change: SectionChange }[];
+  sections: { section: string; change: SectionChange; diff: SectionDiff | null }[];
+  /** Whether the text of both revisions was kept, so the paragraphs can be shown. */
+  text_available: boolean;
+  /** Why the text changes are missing, when they are. */
+  text_note: string | null;
 };
 
 /** Compares two revisions locally; every delta is the second minus the first. */

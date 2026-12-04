@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import {
   compareRevisions,
   type Comparison,
+  type FindingChanges,
   type RevisionRef,
   type SectionChange,
+  type SectionDiff,
   type StepState,
 } from '../services/projects';
 import { STEP_LABELS, type StepKey } from '../types/progress';
@@ -72,6 +74,116 @@ const CHANGE_TEXT: Record<SectionChange, string> = {
 
 const side = (score: number | null, state: StepState) =>
   score !== null ? String(score) : STATE_TEXT[state] || '—';
+
+/** How many paragraphs there were beyond the ones listed. */
+const more = (total: number, listed: number) => Math.max(0, total - listed);
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** One list of paragraphs of a section diff, marked by a symbol and a word as well as colour. */
+function ParagraphList({
+  mark,
+  word,
+  items,
+  total,
+  tone,
+}: {
+  mark: string;
+  word: string;
+  items: string[];
+  total: number;
+  tone: string;
+}) {
+  if (total === 0) return null;
+  const left = more(total, items.length);
+  return (
+    <ul className="flex flex-col gap-1">
+      {items.map((text, index) => (
+        <li key={index} className={`rounded border-l-4 pl-2 ${tone}`}>
+          <span className="font-medium">
+            {mark} {word}
+          </span>
+          <span className="block whitespace-pre-wrap">{text}</span>
+        </li>
+      ))}
+      {left > 0 && (
+        <li className="text-muted-foreground">
+          and {left} more {word.toLowerCase()}
+        </li>
+      )}
+    </ul>
+  );
+}
+
+/** The counts of a section's text diff, in one line. */
+function diffSummary(diff: SectionDiff): string {
+  return `${plural(diff.paragraphs_added, 'paragraph')} added, ${diff.paragraphs_removed} removed, ${diff.paragraphs_kept} kept · ${diff.words_a} → ${diff.words_b} words (${diff.words_delta > 0 ? '+' : ''}${diff.words_delta})`;
+}
+
+/** The findings of the steps whose findings changed, as resolved, new and remaining. */
+function Findings({ steps }: { steps: Comparison['steps'] }) {
+  const changed = steps.filter(
+    (s) => s.findings.resolved.length + s.findings.new.length + s.findings.remaining.length > 0,
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-medium">Findings</h3>
+      {changed.length === 0 ? (
+        <p className="text-sm">No findings to compare.</p>
+      ) : (
+        changed.map((step) => (
+          <FindingGroup key={step.step} name={stepName(step.step)} findings={step.findings} />
+        ))
+      )}
+    </div>
+  );
+}
+
+function FindingGroup({ name, findings }: { name: string; findings: FindingChanges }) {
+  return (
+    <div role="group" aria-label={name} className="flex flex-col gap-1 text-sm">
+      <h4 className="font-medium">{name}</h4>
+      {findings.resolved.length > 0 && (
+        <div>
+          <p className="font-medium">✔ Resolved ({findings.resolved.length})</p>
+          <ul className="list-disc pl-5">
+            {findings.resolved.map((text, index) => (
+              <li key={index}>{text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {findings.new.length > 0 && (
+        <div>
+          <p className="font-medium">＋ New ({findings.new.length})</p>
+          <ul className="list-disc pl-5">
+            {findings.new.map((text, index) => (
+              <li key={index}>{text}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {findings.remaining.length > 0 && (
+        <div>
+          <p className="font-medium">↻ Remaining ({findings.remaining.length})</p>
+          <p className="text-muted-foreground">
+            The same topic was raised again; the advice may differ.
+          </p>
+          <ul className="list-disc pl-5">
+            {findings.remaining.map((pair, index) => (
+              <li key={index}>
+                <span>{pair.b}</span>
+                {pair.a !== pair.b && (
+                  <span className="block text-muted-foreground">Before: {pair.a}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Two revisions side by side: what changed in the scores, the metrics and the sections. */
 export default function CompareView({ older, newer, onClose }: Props) {
@@ -168,17 +280,69 @@ export default function CompareView({ older, newer, onClose }: Props) {
           </table>
 
           <h3 className="font-medium">Sections that changed</h3>
+          {!result.text_available && result.text_note && (
+            <p role="note" className="rounded border p-2 text-sm">
+              {result.text_note}
+            </p>
+          )}
           {changedSections.length === 0 ? (
             <p className="text-sm">No section changed.</p>
           ) : (
-            <ul className="text-sm">
-              {changedSections.map((section) => (
-                <li key={section.section}>
-                  {SECTION_NAMES[section.section] ?? section.section}: {CHANGE_TEXT[section.change]}
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="flex flex-col gap-1 text-sm">
+                {changedSections.map((section) => (
+                  <li key={section.section}>
+                    {section.diff ? (
+                      <details>
+                        <summary className="cursor-pointer">
+                          <span>
+                            {SECTION_NAMES[section.section] ?? section.section}:{' '}
+                            {CHANGE_TEXT[section.change]}
+                          </span>{' '}
+                          <span className="text-muted-foreground">{diffSummary(section.diff)}</span>
+                        </summary>
+                        <div className="mt-1 flex flex-col gap-2">
+                          {section.diff.approximate && (
+                            <p className="text-muted-foreground">
+                              This section is very long, so its paragraphs were matched without
+                              regard to their order.
+                            </p>
+                          )}
+                          <ParagraphList
+                            mark="−"
+                            word="Removed"
+                            items={section.diff.removed}
+                            total={section.diff.paragraphs_removed}
+                            tone="border-red-700"
+                          />
+                          <ParagraphList
+                            mark="+"
+                            word="Added"
+                            items={section.diff.added}
+                            total={section.diff.paragraphs_added}
+                            tone="border-green-700"
+                          />
+                        </div>
+                      </details>
+                    ) : (
+                      <span>
+                        {SECTION_NAMES[section.section] ?? section.section}:{' '}
+                        {CHANGE_TEXT[section.change]}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {changedSections.some((s) => s.diff) && (
+                <p className="text-xs text-muted-foreground">
+                  Paragraphs are counted as stored: a very long paragraph is split, so the counts
+                  show how much moved, not an exact number of edits.
+                </p>
+              )}
+            </>
           )}
+
+          <Findings steps={result.steps} />
         </>
       )}
     </section>
