@@ -216,12 +216,28 @@ fn a_clone_does_not_copy_an_unfinished_index() {
     assert!(read_chunks(&store, copy).unwrap().is_empty());
 }
 
-#[test]
-fn a_failed_clone_leaves_no_vectors_behind() {
-    let (_dir, path, store) = setup();
+/// A project with one indexed revision of two chunks, in a new database.
+fn seeded() -> (tempfile::TempDir, std::path::PathBuf, Store, i64) {
+    let (dir, path, store) = setup();
     let source = create_project(&store, "Thesis").unwrap();
     let revision = add_revision(&path, source, "2026-01-01T10:00:00Z", "a");
     index(&store, revision, &["one chunk", "another chunk"]);
+    (dir, path, store, source)
+}
+
+#[test]
+fn a_failed_clone_leaves_no_vectors_behind() {
+    // First, the probe: the same clone without a failure copies the two vectors, so the failing
+    // run below really did copy them before it failed.
+    let (_probe_dir, probe_path, probe_store, probe_source) = seeded();
+    clone_project(&probe_store, probe_source, "Thesis copy").unwrap();
+    assert_eq!(
+        vector_rows(&probe_path),
+        4,
+        "the clone copies chunks and vectors"
+    );
+
+    let (_dir, path, store, source) = seeded();
     // Only the last step of the copy (the index row) fails, after chunks and vectors were copied.
     Connection::open(&path)
         .unwrap()
@@ -239,4 +255,39 @@ fn a_failed_clone_leaves_no_vectors_behind() {
         .unwrap();
     assert_eq!(chunk_rows, 2);
     assert_eq!(project_timeline(&store, source).unwrap().len(), 1);
+}
+
+#[test]
+fn deleting_a_project_with_many_revisions_removes_every_vector() {
+    let (_dir, path, store) = setup();
+    let doomed = create_project(&store, "Doomed").unwrap();
+    let other = create_project(&store, "Other").unwrap();
+    for (n, hash) in ["a", "b", "c"].iter().enumerate() {
+        let revision = add_revision(
+            &path,
+            doomed,
+            &format!("2026-0{}-01T10:00:00Z", n + 1),
+            hash,
+        );
+        index(
+            &store,
+            revision,
+            &["chunk one", "chunk two", "chunk three", "chunk four"],
+        );
+    }
+    let survivor = add_revision(&path, other, "2026-01-01T10:00:00Z", "a");
+    index(
+        &store,
+        survivor,
+        &["chunk one", "chunk two", "chunk three", "chunk four"],
+    );
+    assert_eq!(vector_rows(&path), 16);
+    delete_project(&store, doomed).unwrap();
+    assert_eq!(vector_rows(&path), 4);
+    assert_eq!(
+        nearest(&store, survivor, &query("chunk"), 10)
+            .unwrap()
+            .len(),
+        4
+    );
 }

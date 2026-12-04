@@ -357,6 +357,8 @@ fn copy_text(
             Ok((row.get(0)?, row.get(1)?))
         })?
         .collect::<Result<_, _>>()?;
+    // One insert per vector, on purpose: each copy needs its own new chunk id, and a revision has
+    // about a hundred chunks. A bulk insert would have to keep that old-to-new mapping straight.
     for (old_chunk, new_chunk) in pairs {
         transaction.execute(
             "INSERT INTO chunk_vectors (chunk_id, revision_id, embedding)
