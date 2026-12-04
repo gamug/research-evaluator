@@ -233,3 +233,31 @@ write("word_shapes.docx", package(shapes, 3))
 # An old binary .doc (or a password-protected .docx) is an OLE file, not a zip.
 (OUT / "legacy_ole.docx").write_bytes(bytes.fromhex("D0CF11E0A1B11AE1") + b"\x00" * 64)
 print("wrote legacy_ole.docx")
+
+# A thesis whose literature review sits one level below a chapter heading the parser does not
+# know ("MARCO REFERENCIAL"), as found in a real document, and whose problem statement comes in
+# two sections ("INTRODUCCIÓN" and "PLANTEAMIENTO DEL PROBLEMA"). Generic text only.
+nested = "".join(
+    [
+        para("INTRODUCCIÓN", "Heading1"),
+        para("Texto de la introducción."),
+        para("PLANTEAMIENTO DEL PROBLEMA", "Heading1"),
+        para("Texto del planteamiento del problema."),
+        para("OBJETIVOS", "Heading1"),
+        para("Texto de los objetivos."),
+        para("MARCO REFERENCIAL", "Heading1"),
+        para("MARCO CONCEPTUAL", "Heading2"),
+        para("Texto del marco conceptual."),
+        para("Un concepto clave", "Heading3"),
+        para("Texto del concepto."),
+        para("ESTADO DEL ARTE", "Heading2"),
+        para("Texto del estado del arte."),
+        para("METODOLOGÍA", "Heading1"),
+        para("Texto de la metodología."),
+        para("RESULTADOS", "Heading1"),
+        para("Texto de los resultados."),
+        para("CONCLUSIONES", "Heading1"),
+        para("Texto de las conclusiones."),
+    ]
+)
+write("nested_known_headings.docx", package(nested, 10))

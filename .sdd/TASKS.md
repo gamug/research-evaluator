@@ -1113,3 +1113,33 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 - **Depends on:** TASK-104, TASK-105
 - **Acceptance criteria:** AC-FR033-01
 - **Action:** Files: rewrite `src/App.tsx`; delete `pages/Home.tsx`, `pages/Projects.tsx`, `pages/ProjectDetail.tsx`, `components/ProjectPicker.tsx` and their tests. Tests: `the_app_starts_on_new_evaluation_with_the_sidebar_beside_it`, `finishing_an_evaluation_lands_on_the_new_revision_report_selected_in_the_sidebar`, `the_export_panel_is_offered_on_the_revision_just_evaluated_and_not_on_others`, `an_unfiled_revision_can_be_moved_into_a_project_and_the_tree_updates`, `deleting_the_open_revision_selects_its_project`, `deleting_the_open_project_selects_new_evaluation`, `cloning_selects_the_copy`, `a_stale_selection_falls_back_to_new_evaluation`, `new_evaluation_is_behind_the_consent_gate`, `a_failed_load_shows_load_again_and_keeps_the_last_data`, `settings_opens_from_the_sidebar`.
+
+## WI-048 — Sections below an unknown chapter heading, and steps that read every section of their kind
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-004. Proposed 2026-12-04 after a real thesis lost its Literature Review (`PLAN.md`, WI-048). The failing tests and the fixture are already on the integration branch, ignored.
+
+### TASK-107 — A known heading below an unknown chapter heading starts a section
+
+- [ ] **Done**
+- **Work Item:** WI-048
+- **Depends on:** WI-010 (complete)
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: modify `src-tauri/src/parser/blocks.rs`; remove the `ignore` from `a_known_heading_below_an_unknown_chapter_heading_is_a_section` and `the_unknown_chapter_does_not_keep_the_text_of_the_literature_review` in `src-tauri/tests/section_nesting.rs`. Rule: in `assemble`, a heading of a known kind starts a section whatever its level, when the section above it at a shallower level is not a known kind; a deeper heading below a known section stays inside it as before (`a_section_keeps_its_text_and_its_subsections` must keep passing). No section is started after the reference-list heading, so a "Metodología" subheading inside the annexes stays annex text (precision over recall, as the classifier states). Tests to add: `a_known_heading_under_a_known_section_stays_inside_it`, `the_unknown_chapter_keeps_only_text_before_its_first_known_subsection`, `a_known_looking_heading_after_the_references_is_not_a_section`, plus the two un-ignored tests. Check the PDF path too, which shares `assemble`.
+
+### TASK-108 — A step reads every section of its kind
+
+- [ ] **Done**
+- **Work Item:** WI-048
+- **Depends on:** TASK-107
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: modify `src-tauri/src/parser/model.rs` (`Document::section`), and every caller that relies on a single section (`skill/`, `parser/fingerprint.rs`, the section comparison); remove the `ignore` from `the_literature_review_holds_both_of_its_sections_and_their_subsections` and `the_problem_holds_the_introduction_and_the_problem_statement`. Rule: the section of a kind is every section of that kind joined in document order with a blank line, its title the first title; `Other` stays never found. Effect to state in the PR: section fingerprints and the per-section change report of a revision are computed from this text, so a stored revision's section hashes can differ from a new run of the same file; no schema change. Tests: the two un-ignored tests, `two_sections_of_one_kind_are_joined_in_order`, `an_other_section_is_still_never_found`, `the_fingerprint_of_a_joined_section_changes_when_either_part_changes`.
+
+### TASK-109 — Record the rule and check it on the original file
+
+- [ ] **Done**
+- **Work Item:** WI-048
+- **Depends on:** TASK-108
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: modify `adr.md` (note on `adr-006`: sections below an unknown chapter heading, and joined sections), `.sdd/CHANGELOG.md`. Manual check with the product owner's thesis: the Literature Review is found and includes both subsections, the Research Problem includes both sections, and nothing else is reported "Not found" that is in the document. Add the vocabulary only if the check shows a missing name, and ask before adding names such as "marco referencial".
