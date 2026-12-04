@@ -624,6 +624,16 @@ The sidebar with search, the new evaluation screen with its Save to choice, and 
 
 **Exit criteria:** A finished evaluation opens its revision selected in the sidebar; the old pages are gone and nothing they offered is lost.
 
+#### WI-048 — Sections below an unknown chapter heading, and steps that read every section of their kind
+
+**Parent:** FR-004  
+**Depends on:** WI-010  
+**Acceptance criteria:** AC-FR004-01
+
+Added after the product owner evaluated a real thesis (DOCX) and the Literature Review step reported "Not found" although the document has "MARCO CONCEPTUAL" and "ESTADO DEL ARTE". Diagnosis on that file (`docs/` has no copy of it; the structure is reproduced in `src-tauri/tests/fixtures/nested_known_headings.docx`): the sections are Heading 2 under a Heading 1 "MARCO REFERENCIAL" that is not in the heading vocabulary. `assemble` (`parser/blocks.rs`) takes the shallowest level among the known headings (1) as the section level, so the two known Heading 2 headings become lines of an `Other` section, which `Document::section` never returns. The same file has "INTRODUCCIÓN" and "PLANTEAMIENTO DEL PROBLEMA" as two `Problem` sections, and `Document::section` returns only the first, so the real problem statement is never sent to the model. Two rules fix both: a known heading starts a section when it sits below an unknown chapter heading, and a step reads every section of its kind joined in document order.
+
+**Exit criteria:** The four tests in `src-tauri/tests/section_nesting.rs` pass with no `ignore`; every existing parser, fingerprint and evaluation test still passes; and the original thesis gives a found Literature Review and a Research Problem that includes both of its sections.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.
