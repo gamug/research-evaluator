@@ -228,3 +228,5 @@ src-tauri/gen/
 
 # Embedding model files: fetched at build time by scripts/fetch-model.mjs, never committed (adr-019)
 src-tauri/resources/models/
+# Brainstorming mockups and execution ledgers (superpowers), scratch only
+.superpowers/

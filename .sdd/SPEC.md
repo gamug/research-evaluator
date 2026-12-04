@@ -115,6 +115,7 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Priority**: Could Have
 - **Traceability**: `UC-002`
 - **Statement**: WHERE document persistence is enabled, the system shall store evaluations and reports locally in SQLite.
+- **Note (2026-12-04)**: Superseded in practice by `FR-032` and `adr-021`: every evaluation is now stored as a revision (in a project or in Unfiled) and the persistence setting is removed. The older `evaluations` table is no longer written.
 
 ### FR-016 — Confirm cost above the cap
 
@@ -233,6 +234,22 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Priority**: Could Have
 - **Traceability**: `UC-006`, `UC-007`
 - **Statement**: WHEN the user chooses a file for a revision that has no stored text, the system shall accept it only if its content fingerprint equals the revision's, then keep and index its text; otherwise it shall refuse and say the file is not that revision.
+
+> **Proposed and approved by gamug on 2026-12-04 (approval of `UC-008`, the design and the stage 1 plan; migration `008` is approved with them).** `FR-032` and `FR-033` replace the Home, Projects and Project pages with one workspace and let an evaluation exist without a project.
+
+### FR-032 — Evaluate without a project and file it later
+
+- **Pattern**: Event-Driven
+- **Priority**: Must Have
+- **Traceability**: `UC-008`
+- **Statement**: WHEN the user evaluates a document without choosing a project, the system shall store the evaluation as a revision that belongs to no project (Unfiled), and shall let the user rename any revision and move it to an existing or new project or back to Unfiled; IF the target project already holds the same content, THEN the system shall refuse the move and change nothing.
+
+### FR-033 — Work in one workspace
+
+- **Pattern**: Ubiquitous
+- **Priority**: Must Have
+- **Traceability**: `UC-008`
+- **Statement**: The system shall show one sidebar with a search box, the Unfiled revisions and the projects with their revisions, and one workspace beside it; project actions (rename, clone, delete) and revision actions (rename, move, delete, compare, chat) shall be offered where the item is shown; and WHEN an evaluation finishes, the system shall open the new revision in the workspace.
 
 ## Acceptance criteria
 
@@ -621,6 +638,29 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND a different file is refused with a message
   ```
 
+- **AC-FR032-01:**
+
+  ```gherkin
+  SCENARIO: Evaluate without a project and file it later
+    GIVEN the user evaluates a document and chooses Unfiled
+    WHEN the evaluation finishes
+    THEN the revision is stored in Unfiled
+    AND the user can rename it and move it to a project
+    AND a move into a project that already holds the same content is refused and changes nothing
+  ```
+
+- **AC-FR033-01:**
+
+  ```gherkin
+  SCENARIO: Navigate and act from one workspace
+    GIVEN a sidebar with Unfiled revisions and projects
+    WHEN the user searches, opens a revision and uses its actions
+    THEN the matching items are shown and the revision opens in the workspace
+    AND rename, move, delete, compare and chat are available for it
+    AND rename, clone and delete are available for each project
+    AND a finished evaluation opens its new revision
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -629,5 +669,5 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - Every task must identify exactly one parent WI.
 - Every task must reference the acceptance-criteria ID it implements.
 - No task may exist without a WI, and no WI may exist without FR-001.
-- Each product requirement `FR-002` through `FR-031` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
+- Each product requirement `FR-002` through `FR-033` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
 - Work Items and tasks for the product requirements are added to `PLAN.md` and `TASKS.md` before implementation starts, each with one parent FR.

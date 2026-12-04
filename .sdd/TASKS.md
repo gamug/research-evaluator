@@ -1007,3 +1007,109 @@ Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 - **Depends on:** TASK-093, TASK-091
 - **Acceptance criteria:** AC-FR030-01
 - **Action:** Files: modify `src/components/RevisionChat.tsx`, `src/services/projects.ts`. Open the revision, see its earlier messages; `Clear chat` asks first and then empties it. Tests: `earlier_messages_are_shown_when_the_revision_opens`, `clear_chat_asks_first`, `clearing_empties_the_list`, `cancelling_keeps_the_messages`.
+
+## WI-045 — Revisions without a project (backend)
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign).
+
+### TASK-096 — SDD artifacts for the workspace redesign
+
+- [x] **Done**
+- **Work Item:** WI-045
+- **Depends on:** TASK-095
+- **Acceptance criteria:** AC-FR032-01
+- **Action:** Files: modify `SPEC.md`, `PLAN.md`, `TASKS.md`, `CHANGELOG.md`, `docs/PRODUCT.md`, `.gitignore`; add the design and the stage 1 plan under `docs/superpowers/`. Tests: the SDD validators and `pnpm run precommit` pass.
+
+### TASK-097 — Migration 008 and a foreign-key-safe migrate
+
+- [ ] **Done**
+- **Work Item:** WI-045
+- **Depends on:** TASK-096
+- **Acceptance criteria:** AC-FR032-01
+- **Action:** Files: create `migrations/008_revisions_without_project.sql`; modify `config/store.rs`. `revisions.project_id` becomes nullable by rebuilding the table with foreign keys off and a foreign-key check before commit. Gate: the schema change approved 2026-12-04. Tests: `a_version_7_database_keeps_every_row_through_the_upgrade`, `a_revision_can_be_stored_without_a_project_after_the_upgrade`, `a_fresh_database_is_at_version_8`, `foreign_keys_are_on_again_after_the_migrations`, `a_migration_that_breaks_a_foreign_key_is_not_committed`.
+
+### TASK-098 — Unfiled revisions in the store and the queries
+
+- [ ] **Done**
+- **Work Item:** WI-045
+- **Depends on:** TASK-097
+- **Acceptance criteria:** AC-FR032-01
+- **Action:** Files: modify `config/store.rs`, `config/projects.rs`, `config/history.rs`, `config/compare.rs`, `commands/projects.rs`, `commands/indexing.rs`, `lib.rs`. Project arguments become `Option<i64>`; `list_revisions` returns `RevisionRow`; a revision with no project cannot be compared. Tests: `an_unfiled_revision_is_listed_in_the_unfiled_timeline_and_in_no_project`, `list_revisions_returns_project_and_unfiled_rows_without_the_payload`, `the_same_content_is_refused_twice_in_unfiled_but_allowed_in_a_project`, `deleting_a_project_leaves_unfiled_revisions`, `cloning_a_project_does_not_copy_unfiled_revisions_or_chat`, `two_unfiled_revisions_cannot_be_compared`, `an_unfiled_and_a_project_revision_cannot_be_compared`, `index_states_can_be_listed_for_unfiled`.
+
+### TASK-099 — Move and rename a revision
+
+- [ ] **Done**
+- **Work Item:** WI-045
+- **Depends on:** TASK-098
+- **Acceptance criteria:** AC-FR032-01
+- **Action:** Files: modify `config/projects.rs`, `commands/projects.rs`, `lib.rs`. `move_revision(revision_id, project_id)` and `rename_revision(revision_id, label)`. Tests: `a_revision_moves_from_unfiled_into_a_project_and_back`, `moving_refuses_a_project_that_already_has_the_same_content_and_changes_nothing`, `moving_to_the_project_it_is_already_in_is_a_no_op`, `moving_to_a_project_that_does_not_exist_is_refused`, `moving_deletes_the_comparison_reports_of_that_revision_only`, `moving_keeps_the_chat_the_text_and_the_index_of_the_revision`, `renaming_trims_and_clears_a_blank_name_to_none`, `renaming_refuses_a_name_over_120_characters`, `renaming_a_missing_revision_is_refused`.
+
+### TASK-100 — Always store; remove the persistence setting
+
+- [ ] **Done**
+- **Work Item:** WI-045
+- **Depends on:** TASK-098
+- **Acceptance criteria:** AC-FR032-01
+- **Action:** Files: modify `commands/evaluation.rs`, `config/history.rs`, `skill/run.rs`, `lib.rs`, `src/pages/Settings.tsx`, `src/services/settings.ts`, `src/services/evaluation.ts`, `src/types/evaluation.ts`. Every evaluation is stored as a revision (Unfiled when no project) and the report carries `revision_id`; the setting and its commands are removed. Tests: `an_evaluation_with_no_project_is_stored_as_an_unfiled_revision_and_reports_its_id`, `an_evaluation_in_a_project_reports_the_id_of_its_revision`, `an_incomplete_evaluation_stores_nothing_and_has_no_revision_id`, `retrying_a_step_updates_the_unfiled_revision_it_created`, `the_same_file_twice_with_no_project_is_refused_with_the_duplicate_sentence`, `the_settings_page_has_no_save_locally_switch`.
+
+## WI-046 — Revision and project actions
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign).
+
+### TASK-101 — Services and the revision actions
+
+- [ ] **Done**
+- **Work Item:** WI-046
+- **Depends on:** TASK-099, TASK-100
+- **Acceptance criteria:** AC-FR033-01
+- **Action:** Files: modify `src/services/projects.ts`; create `src/lib/selection.ts`, `src/components/RevisionActions.tsx`. Rename, move to a project or Unfiled (or a new project) and delete. Tests: `rename_saves_the_trimmed_name_and_calls_onChanged`, `rename_shows_the_backend_reason_and_keeps_the_form_open`, `move_to_unfiled_calls_moveRevision_with_null`, `move_to_a_new_project_creates_it_then_moves_the_revision`, `a_move_refused_for_duplicate_content_shows_the_reason_and_changes_nothing`, `delete_asks_first_and_keep_it_is_focused`, `delete_confirmed_calls_deleteRevision_then_onDeleted`, `escape_closes_the_menu_variant_and_returns_focus_to_its_button`.
+
+### TASK-102 — The revision workspace
+
+- [ ] **Done**
+- **Work Item:** WI-046
+- **Depends on:** TASK-101
+- **Acceptance criteria:** AC-FR033-01
+- **Action:** Files: create `src/hooks/useIndexStates.ts`, `src/components/RevisionWorkspace.tsx`. Header with the revision actions; tabs Report, Compare (a Compare with picker) and Chat. Tests: `the_report_tab_shows_the_stored_evaluation`, `the_export_panel_is_shown_only_when_exportable`, `an_unfiled_revision_explains_that_it_cannot_be_compared`, `choosing_a_sibling_shows_the_comparison_with_the_older_revision_first`, `the_compare_picker_lists_only_revisions_of_the_same_project`, `the_chat_stays_mounted_when_the_tab_changes`, `arrow_keys_move_between_tabs_and_focus_follows`, `the_header_shows_unfiled_or_the_project_name`.
+
+### TASK-103 — The project overview and project actions
+
+- [ ] **Done**
+- **Work Item:** WI-046
+- **Depends on:** TASK-101
+- **Acceptance criteria:** AC-FR033-01
+- **Action:** Files: create `src/components/ProjectActions.tsx`, `src/components/ProjectOverview.tsx`. Rename, clone and delete a project; the timeline and the revision list. Tests: `rename_clone_and_delete_use_the_same_wording_and_reasons_as_before`, `delete_names_how_many_revisions_go_with_the_project`, `a_clone_is_offered_with_a_copy_name_and_calls_onCloned_with_the_new_id`, `the_overview_lists_the_revisions_and_opening_one_calls_onOpenRevision`, `an_empty_project_says_no_revisions_yet_and_still_offers_new_revision`, `new_revision_calls_onNewEvaluation_with_the_project_id`.
+
+## WI-047 — Sidebar, new evaluation screen and shell
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign).
+
+### TASK-104 — The sidebar
+
+- [ ] **Done**
+- **Work Item:** WI-047
+- **Depends on:** TASK-102, TASK-103
+- **Acceptance criteria:** AC-FR033-01
+- **Action:** Files: create `src/components/Sidebar.tsx`. Search, Unfiled first, collapsed projects, row menus. Tests: `unfiled_is_first_with_its_count_and_projects_follow_newest_first`, `only_the_open_project_is_expanded_at_first`, `a_group_header_toggles_its_revisions_and_reports_aria_expanded`, `search_filters_by_project_name_revision_label_and_file_name_ignoring_case`, `a_match_inside_a_collapsed_project_opens_it`, `a_search_with_no_match_says_nothing_matches_and_keeps_the_input_focused`, `clearing_the_search_restores_the_previous_expansion`, `selecting_a_row_calls_onSelect_and_marks_it_current`, `the_row_menu_opens_with_the_actions_and_escape_closes_it_and_returns_focus`, `new_evaluation_carries_the_open_project`, `thirty_projects_with_five_revisions_each_render_only_the_expanded_ones`.
+
+### TASK-105 — The new evaluation screen
+
+- [ ] **Done**
+- **Work Item:** WI-047
+- **Depends on:** TASK-100
+- **Acceptance criteria:** AC-FR032-01
+- **Action:** Files: create `src/pages/NewEvaluation.tsx`. Save to: a project, Unfiled or a new project; a finished run reports its revision. Tests: `save_to_defaults_to_the_open_project_or_unfiled`, `a_new_project_is_created_before_the_run_and_used_for_it`, `a_finished_run_calls_onFinished_with_the_revision_id_and_the_chosen_project`, `a_run_that_could_not_be_saved_stays_on_the_screen_with_the_save_error`, `a_duplicate_is_refused_with_the_backend_sentence_and_the_form_stays`, `failed_steps_can_be_retried_and_then_finish_on_the_revision`, and the cases ported from `Home.test.tsx`.
+
+### TASK-106 — The shell, and the old pages removed
+
+- [ ] **Done**
+- **Work Item:** WI-047
+- **Depends on:** TASK-104, TASK-105
+- **Acceptance criteria:** AC-FR033-01
+- **Action:** Files: rewrite `src/App.tsx`; delete `pages/Home.tsx`, `pages/Projects.tsx`, `pages/ProjectDetail.tsx`, `components/ProjectPicker.tsx` and their tests. Tests: `the_app_starts_on_new_evaluation_with_the_sidebar_beside_it`, `finishing_an_evaluation_lands_on_the_new_revision_report_selected_in_the_sidebar`, `the_export_panel_is_offered_on_the_revision_just_evaluated_and_not_on_others`, `an_unfiled_revision_can_be_moved_into_a_project_and_the_tree_updates`, `deleting_the_open_revision_selects_its_project`, `deleting_the_open_project_selects_new_evaluation`, `cloning_selects_the_copy`, `a_stale_selection_falls_back_to_new_evaluation`, `new_evaluation_is_behind_the_consent_gate`, `a_failed_load_shows_load_again_and_keeps_the_last_data`, `settings_opens_from_the_sidebar`.

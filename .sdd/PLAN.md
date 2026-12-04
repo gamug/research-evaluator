@@ -590,6 +590,40 @@ Migration `007_chat.sql` stores messages with the revision (cascade delete); the
 
 **Exit criteria:** Messages survive a restart, follow-ups use recent turns, clearing and deleting remove them, and a clone starts with no chat.
 
+### Workspace redesign (approved 2026-12-04)
+
+Added after the product owner found the application hard to use once projects arrived: an evaluation always had to be made inside a project or lost, adding a revision left the user on Home, and the actions were spread over three pages. The owner chose on 2026-12-04: layout A (a permanent sidebar and one workspace); the project is chosen before an evaluation runs; revisions with no project are shown in a fixed Unfiled group; clones do not copy chats; every evaluation is stored and the "Save evaluations locally" setting is removed (the older `evaluations` table stays untouched); `migrations/008_revisions_without_project.sql` (a nullable `project_id`) is approved. The design is `docs/superpowers/specs/2026-12-04-project-workspace-redesign-design.md` and the stage 1 plan is `docs/superpowers/plans/2026-12-04-stage-1-workspace-shell.md`. `TASKS.md` is the register of tasks; the plan holds their steps. Stages 2 (chat backend) and 3 (chat interface, streaming, dock) are planned separately.
+
+#### WI-045 — Revisions without a project (backend)
+
+**Parent:** FR-032  
+**Depends on:** WI-044  
+**Acceptance criteria:** AC-FR032-01
+
+Migration 008, queries that accept "no project", move and rename a revision, and every evaluation stored.
+
+**Exit criteria:** A version-7 database upgrades with every row intact; an evaluation with no project is an Unfiled revision; a revision can be renamed and moved, and a move into a project with the same content is refused.
+
+#### WI-046 — Revision and project actions
+
+**Parent:** FR-033  
+**Depends on:** WI-045  
+**Acceptance criteria:** AC-FR033-01
+
+The revision actions, the revision workspace (Report, Compare, Chat), and the project overview with the project actions.
+
+**Exit criteria:** A revision can be renamed, moved, deleted and compared from its workspace; a project can be renamed, cloned and deleted from its overview.
+
+#### WI-047 — Sidebar, new evaluation screen and shell
+
+**Parent:** FR-033  
+**Depends on:** WI-046  
+**Acceptance criteria:** AC-FR033-01
+
+The sidebar with search, the new evaluation screen with its Save to choice, and the application shell that replaces the Home, Projects and Project pages.
+
+**Exit criteria:** A finished evaluation opens its revision selected in the sidebar; the old pages are gone and nothing they offered is lost.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.
