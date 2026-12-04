@@ -5,7 +5,11 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
 
-pnpm tauri build
+# The embedding model (about 118 MB) is fetched once, checked against its SHA-256 and added to the
+# installer through the bundle configuration only, so a plain `cargo build` does not need it.
+node scripts/fetch-model.mjs
+
+pnpm tauri build --config src-tauri/tauri.bundle.conf.json
 
 installer="$(ls -t src-tauri/target/release/bundle/nsis/*-setup.exe 2>/dev/null | head -n 1 || true)"
 if [ -z "$installer" ]; then

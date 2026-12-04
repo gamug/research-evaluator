@@ -749,7 +749,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-035 — Local embedder
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -771,7 +771,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-074 — Ship the model in the installer
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-035
 - **Depends on:** TASK-073
 - **Acceptance criteria:** AC-FR028-01

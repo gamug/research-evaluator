@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Checks that the installer exists and prints its size. Exits 1 when it is missing. Above 20 MB
+# Checks that the installer exists and prints its size. Exits 1 when it is missing. Above 160 MB
 # it prints a warning: the size is an aspiration, not a gate, and the warning goes in the
-# completion note to the product owner.
+# completion note to the product owner. The limit was 20 MB until adr-019 added the local
+# embedding model (about 118 MB) and the ONNX runtime.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,6 +17,6 @@ fi
 bytes="$(wc -c < "$installer" | tr -d ' ')"
 mb="$(awk -v b="$bytes" 'BEGIN { printf "%.1f", b / 1048576 }')"
 echo "$installer: $mb MB"
-if awk -v b="$bytes" 'BEGIN { exit !(b > 20 * 1048576) }'; then
-  echo "WARNING: the installer is larger than 20 MB ($mb MB). The target is an aspiration, not a gate; report it to the product owner."
+if awk -v b="$bytes" 'BEGIN { exit !(b > 160 * 1048576) }'; then
+  echo "WARNING: the installer is larger than 160 MB ($mb MB). The target is an aspiration, not a gate; report it to the product owner."
 fi
