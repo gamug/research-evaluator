@@ -780,7 +780,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-036 — Vector store
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -794,7 +794,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-076 — Delete and clone chunks and vectors
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-036
 - **Depends on:** TASK-075
 - **Acceptance criteria:** AC-FR028-01
