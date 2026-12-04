@@ -521,6 +521,10 @@ async fn progress_is_reported_for_every_section() {
     .await
     .unwrap();
     let seen = seen.into_inner().unwrap();
+    // Every event names the pair, older first, so a window can tell whose progress it is.
+    assert!(seen
+        .iter()
+        .all(|s| s.revision_a == p.older && s.revision_b == p.newer));
     let of = |section: &str| -> Vec<ReportStatus> {
         seen.iter()
             .filter(|s| s.section == section)

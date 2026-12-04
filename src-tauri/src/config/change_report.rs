@@ -380,6 +380,9 @@ pub enum ReportStatus {
 /// One change of status, sent to the window as the reports are written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ReportProgress {
+    /// The pair the report belongs to, older first.
+    pub revision_a: i64,
+    pub revision_b: i64,
     pub section: String,
     pub status: ReportStatus,
 }
@@ -458,6 +461,8 @@ pub async fn write_change_reports<P: LlmProvider>(
     let sections = changed_sections(&comparison);
     let progress = |section: &str, status| {
         on_progress(ReportProgress {
+            revision_a: older,
+            revision_b: newer,
             section: section.to_owned(),
             status,
         });
