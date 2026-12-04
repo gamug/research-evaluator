@@ -857,7 +857,7 @@ Parent: FR-031. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-039 — Deeper local comparison
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -887,7 +887,7 @@ Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-085 — Comparison view: text changes and findings
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-039
 - **Depends on:** TASK-084, TASK-065
 - **Acceptance criteria:** AC-FR026-01
