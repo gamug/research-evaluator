@@ -871,7 +871,7 @@ Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-083 — Finding changes between revisions
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-039
 - **Depends on:** TASK-064
 - **Acceptance criteria:** AC-FR026-01

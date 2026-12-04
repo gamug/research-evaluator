@@ -1,6 +1,7 @@
 //! Application configuration: the secret store and, later, the settings database.
 
 pub mod compare;
+pub mod finding_match;
 pub mod history;
 pub mod index_worker;
 pub mod indexing;

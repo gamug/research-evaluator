@@ -7,6 +7,7 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::finding_match::{match_findings, FindingChanges};
 use super::revision_text::section_texts;
 use super::section_diff::{diff_text, SectionDiff};
 use super::store::Store;
@@ -63,6 +64,8 @@ pub struct StepDelta {
     pub b_score: Option<f64>,
     /// `b - a`, only when both sides have a score.
     pub delta: Option<f64>,
+    /// The findings (recommendations) of the step, resolved, new and remaining.
+    pub findings: FindingChanges,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -158,6 +161,22 @@ fn load(store: &Store, id: i64) -> Result<Loaded, String> {
     })
 }
 
+/// The findings of a step: the recommendations of its stored result. A step that was not found,
+/// failed or is missing has none.
+fn findings_of(payload: &Value, step: &str) -> Vec<String> {
+    payload["steps"]
+        .as_array()
+        .and_then(|steps| steps.iter().find(|s| s["step"] == step))
+        .and_then(|found| found["result"]["recommendations"].as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn step_state(payload: &Value, step: &str) -> (StepState, Option<f64>) {
     let found = payload["steps"]
         .as_array()
@@ -211,6 +230,10 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
         .map(|step| {
             let (state_a, score_a) = step_state(&left.payload, &step);
             let (state_b, score_b) = step_state(&right.payload, &step);
+            let findings = match_findings(
+                &findings_of(&left.payload, &step),
+                &findings_of(&right.payload, &step),
+            );
             StepDelta {
                 step,
                 a: state_a,
@@ -218,6 +241,7 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
                 a_score: score_a,
                 b_score: score_b,
                 delta: difference(score_a, score_b),
+                findings,
             }
         })
         .collect();
