@@ -229,3 +229,5 @@ feat(index): a background worker indexes each saved revision without slowing the
 feat(index): the revision list shows the index state and offers a retry [FR-028][WI-037][TASK-079]: each revision shows Indexing…, Ready for chat or Indexing failed with a Retry button, kept current by the index-state event; a change for a revision the list does not hold yet re-reads the list; nothing else is disabled while indexing. Adds the project_index_state and retry_index commands.
 
 feat(index): add the text of an older revision from its file [FR-031][WI-038][TASK-080]: index_revision_from_file parses the chosen file, accepts it only when its whole-text fingerprint equals the one stored with the revision, refuses a revision that already has its text, and then queues it for background indexing.
+
+feat(index): a revision without text offers to add it from its file [FR-031][WI-038][TASK-081]: the revision list shows Add text from the file… for a revision with no text (and beside Retry on a failed one), opens the file picker, shows Indexing… at once and shows the refusal reason when the file is not the one the revision came from. Closes WI-038.

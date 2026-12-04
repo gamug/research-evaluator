@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ProjectDetail from '../../../src/pages/ProjectDetail';
 
@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   unlistened: 0,
   timelineReads: 0,
   indexFails: false,
+  picked: null as string | null,
+  added: [] as [number, string][],
+  addError: null as string | null,
   indexGate: null as null | Promise<void>,
   retryGate: null as null | Promise<void>,
 }));
@@ -43,6 +46,10 @@ vi.mock('../../../src/services/projects', () => ({
     if (state.indexFails) return Promise.reject(new Error('The index state could not be loaded.'));
     const snapshot = state.indexes;
     return state.indexGate ? state.indexGate.then(() => snapshot) : Promise.resolve(snapshot);
+  },
+  indexRevisionFromFile: (id: number, path: string) => {
+    state.added.push([id, path]);
+    return state.addError ? Promise.reject(new Error(state.addError)) : Promise.resolve();
   },
   retryIndex: (id: number) => {
     state.retried.push(id);
@@ -89,7 +96,14 @@ vi.mock('../../../src/services/projects', () => ({
   },
 }));
 
+vi.mock('../../../src/services/dialogs', () => ({
+  pickDocument: () => Promise.resolve(state.picked),
+}));
+
 beforeEach(() => {
+  state.picked = null;
+  state.added = [];
+  state.addError = null;
   state.fail = false;
   state.requested = [];
   state.compared = [];
@@ -368,4 +382,55 @@ test('a_failed_index_read_does_not_hide_the_project', async () => {
   expect(screen.getAllByRole('listitem')).toHaveLength(2);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(row(0).textContent).not.toMatch(/Indexing|Ready for chat/);
+});
+
+const ADD = 'Add text from the file…';
+
+test('the_action_appears_only_for_a_revision_without_text', async () => {
+  state.indexes = [
+    { revision_id: 1, state: 'ready', error: null },
+    { revision_id: 2, state: 'none', error: null },
+  ];
+  await open();
+  await waitFor(() => expect(row(0).textContent).toContain('Ready for chat'));
+  expect(row(0).textContent).not.toContain(ADD);
+  expect(row(1).textContent).toContain(ADD);
+  // A revision with no index row at all (listed by neither read) also offers it.
+  cleanup();
+  state.indexes = [];
+  await open();
+  expect(screen.getAllByRole('button', { name: ADD })).toHaveLength(2);
+});
+
+test('choosing_the_file_sends_it_and_shows_indexing_at_once', async () => {
+  state.indexes = [{ revision_id: 2, state: 'none', error: null }];
+  state.picked = 'C:\\Docs\\thesis.docx';
+  await open();
+  fireEvent.click(within(row(1)).getByRole('button', { name: ADD }));
+  await waitFor(() => expect(state.added).toEqual([[2, 'C:\\Docs\\thesis.docx']]));
+  await waitFor(() => expect(row(1).textContent).toContain('Indexing…'));
+  expect(within(row(1)).queryByRole('button', { name: ADD })).toBeNull();
+});
+
+test('a_cancelled_picker_changes_nothing', async () => {
+  state.picked = null;
+  await open();
+  fireEvent.click(within(row(1)).getByRole('button', { name: ADD }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(state.added).toEqual([]);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(within(row(1)).getByRole('button', { name: ADD })).toBeTruthy();
+});
+
+test('a_refused_file_shows_the_reason', async () => {
+  state.picked = 'C:\\Docs\\other.docx';
+  state.addError = 'This file is not the one this revision was made from.';
+  await open();
+  fireEvent.click(within(row(1)).getByRole('button', { name: ADD }));
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'This file is not the one this revision was made from.',
+  );
+  // Back to where it was, so another file can be tried.
+  expect(within(row(1)).getByRole('button', { name: ADD })).toBeTruthy();
+  expect(row(1).textContent).not.toContain('Indexing…');
 });

@@ -834,7 +834,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-038 — Add text to an older revision
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-031. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -848,7 +848,7 @@ Parent: FR-031. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-081 — Add text to an older revision (screen)
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-038
 - **Depends on:** TASK-080, TASK-079
 - **Acceptance criteria:** AC-FR031-01
