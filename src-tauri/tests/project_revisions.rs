@@ -1,5 +1,5 @@
-//! A complete evaluation inside a project is stored as a revision, whatever the persistence
-//! setting is (FR-020).
+//! A complete evaluation is stored as a revision of its project, or as an Unfiled revision when it
+//! has none, and the report says which revision it is (FR-020, FR-032).
 
 use std::sync::Mutex;
 
@@ -7,7 +7,6 @@ use research_evaluator_lib::commands::consent::accept_consent_with;
 use research_evaluator_lib::commands::evaluation::{
     retry_steps_with, start_in_project_with, EvaluationSession, ProjectBinding,
 };
-use research_evaluator_lib::config::history::set_persist_evaluations_with;
 use research_evaluator_lib::config::projects::create_project;
 use research_evaluator_lib::config::store::Store;
 use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
@@ -103,9 +102,8 @@ fn count(path: &std::path::Path, table: &str) -> i64 {
 }
 
 #[tokio::test]
-async fn a_complete_run_in_a_project_adds_a_revision_with_persistence_off() {
+async fn a_complete_run_in_a_project_adds_a_revision() {
     let (_dir, path, store, project) = setup();
-    set_persist_evaluations_with(&store, false).unwrap();
     let report = run(&store, &working(), Some(project), Some("  first draft ")).await;
     assert!(report.overall.is_some() && report.save_error.is_none());
     assert_eq!(count(&path, "revisions"), 1);
@@ -136,6 +134,21 @@ async fn a_failed_or_partial_run_adds_none() {
     let report = run(&store, &provider, Some(project), None).await;
     assert!(report.overall.is_none());
     assert_eq!(count(&path, "revisions"), 0);
+}
+
+#[tokio::test]
+async fn an_incomplete_evaluation_stores_nothing_and_has_no_revision_id() {
+    let (_dir, path, store, _project) = setup();
+    let provider = Fake {
+        broken: Mutex::new(true),
+    };
+    for project in [None, Some(1)] {
+        let report = run(&store, &provider, project, None).await;
+        assert!(report.overall.is_none());
+        assert_eq!(report.revision_id, None);
+    }
+    assert_eq!(count(&path, "revisions"), 0);
+    assert_eq!(count(&path, "evaluations"), 0);
 }
 
 #[tokio::test]
@@ -190,14 +203,74 @@ async fn a_retried_step_updates_the_same_revision() {
     assert_eq!(count(&path, "revisions"), 1);
 }
 
+fn project_of(path: &std::path::Path, revision: i64) -> Option<i64> {
+    Connection::open(path)
+        .unwrap()
+        .query_row(
+            "SELECT project_id FROM revisions WHERE id = ?1",
+            [revision],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
 #[tokio::test]
-async fn a_run_outside_a_project_still_follows_the_toggle() {
+async fn an_evaluation_with_no_project_is_stored_as_an_unfiled_revision_and_reports_its_id() {
     let (_dir, path, store, _project) = setup();
-    run(&store, &working(), None, None).await;
+    let report = run(&store, &working(), None, Some("loose")).await;
+    assert!(report.overall.is_some() && report.save_error.is_none());
+    assert_eq!(count(&path, "revisions"), 1);
+    // The older table is no longer written.
     assert_eq!(count(&path, "evaluations"), 0);
+    let id = report.revision_id.expect("the report names its revision");
+    assert_eq!(project_of(&path, id), None);
+    let json = serde_json::to_value(&report).unwrap();
+    assert_eq!(json["revision_id"], id);
+}
+
+#[tokio::test]
+async fn an_evaluation_in_a_project_reports_the_id_of_its_revision() {
+    let (_dir, path, store, project) = setup();
+    let report = run(&store, &working(), Some(project), None).await;
+    let id = report.revision_id.expect("the report names its revision");
+    assert_eq!(project_of(&path, id), Some(project));
+}
+
+#[tokio::test]
+async fn retrying_a_step_updates_the_unfiled_revision_it_created() {
+    let (_dir, path, store, _project) = setup();
+    let session = EvaluationSession::default();
+    let provider = Fake {
+        broken: Mutex::new(true),
+    };
+    // No binding at all: the run is Unfiled.
+    let first = start_in_project_with(
+        &store,
+        &session,
+        &provider,
+        document(),
+        false,
+        None,
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert!(first.overall.is_none());
+    assert_eq!(first.revision_id, None);
     assert_eq!(count(&path, "revisions"), 0);
-    set_persist_evaluations_with(&store, true).unwrap();
-    run(&store, &working(), None, None).await;
-    assert_eq!(count(&path, "evaluations"), 1);
-    assert_eq!(count(&path, "revisions"), 0);
+
+    *provider.broken.lock().unwrap() = false;
+    let second = retry_steps_with(&store, &session, &provider, &Step::ALL[3..])
+        .await
+        .unwrap();
+    let id = second.revision_id.expect("the completed run is stored");
+    assert_eq!(count(&path, "revisions"), 1);
+    assert_eq!(project_of(&path, id), None);
+
+    // Retrying a step of the stored run updates that revision and adds no other.
+    let third = retry_steps_with(&store, &session, &provider, &[Step::Results])
+        .await
+        .unwrap();
+    assert_eq!(third.revision_id, Some(id));
+    assert_eq!(count(&path, "revisions"), 1);
 }

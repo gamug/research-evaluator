@@ -8,10 +8,7 @@ use std::sync::{Arc, Mutex};
 use tauri::{Emitter, State};
 
 use super::consent::consent_accepted_with;
-use crate::config::history::{
-    persist_evaluations_with, save_if_enabled, save_revision, set_persist_evaluations_with,
-    update_revision,
-};
+use crate::config::history::{save_revision, update_revision};
 use crate::config::index_worker::IndexHandle;
 use crate::config::projects::find_duplicate;
 use crate::config::secrets::os_store;
@@ -55,23 +52,29 @@ pub fn require_consent(store: &Store) -> Result<(), String> {
     }
 }
 
-/// The project an evaluation belongs to, and the revision it was stored as. A retried step
-/// updates that revision instead of adding another.
+/// The project an evaluation belongs to (none means Unfiled), and the revision it was stored as.
+/// A retried step updates that revision instead of adding another.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProjectBinding {
-    pub project_id: i64,
+    pub project_id: Option<i64>,
     pub label: Option<String>,
     pub revision_id: Option<i64>,
 }
 
 impl ProjectBinding {
-    /// A project choice for a new evaluation, before any revision is stored.
-    pub fn new(project_id: i64, label: Option<String>) -> Self {
+    /// A project choice for a new evaluation, before any revision is stored. Pass `None` for an
+    /// evaluation that belongs to no project.
+    pub fn new(project_id: impl Into<Option<i64>>, label: Option<String>) -> Self {
         Self {
-            project_id,
+            project_id: project_id.into(),
             label,
             revision_id: None,
         }
+    }
+
+    /// An evaluation that belongs to no project.
+    fn unfiled() -> Self {
+        Self::new(None, None)
     }
 }
 
@@ -182,9 +185,10 @@ impl EvaluationSession {
     }
 
     fn set_revision(&self, id: i64) {
-        if let Some(project) = &mut self.state().project {
-            project.revision_id = Some(id);
-        }
+        self.state()
+            .project
+            .get_or_insert_with(ProjectBinding::unfiled)
+            .revision_id = Some(id);
     }
 
     fn release(&self, run: Option<EvaluationRun>) {
@@ -314,19 +318,16 @@ pub fn estimate_evaluation_with(
     })
 }
 
-/// Refuses a document whose content is already a revision of `project_id`, with the sentence
-/// that names the revision. Nothing is sent to the model and no cost is estimated. With no
-/// project there is nothing to compare with.
+/// Refuses a document whose content is already a revision of `project_id` (no project means
+/// among the Unfiled revisions), with the sentence that names the revision. Nothing is sent to
+/// the model and no cost is estimated.
 pub fn refuse_duplicate_with(
     store: &Store,
     document: &Document,
     project_id: Option<i64>,
 ) -> Result<(), String> {
-    let Some(project_id) = project_id else {
-        return Ok(());
-    };
     let whole = fingerprint(document).whole;
-    match find_duplicate(store, Some(project_id), &whole)? {
+    match find_duplicate(store, project_id, &whole)? {
         Some(duplicate) => Err(duplicate.message()),
         None => Ok(()),
     }
@@ -356,7 +357,11 @@ pub async fn start_in_project_with<P: LlmProvider>(
     on_progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<RunReport, String> {
     require_consent(store)?;
-    refuse_duplicate_with(store, &document, project.as_ref().map(|p| p.project_id))?;
+    refuse_duplicate_with(
+        store,
+        &document,
+        project.as_ref().and_then(|p| p.project_id),
+    )?;
     start_run(
         store,
         session,
@@ -491,7 +496,7 @@ pub async fn start_evaluation(
         &evaluation_provider(),
         document,
         confirmed,
-        project_id.map(|id| ProjectBinding::new(id, label)),
+        Some(ProjectBinding::new(project_id, label)),
         &emit,
     )
     .await
@@ -568,21 +573,18 @@ pub fn set_report_language(store: State<'_, Store>, language: String) -> Result<
     set_report_language_with(&store, &language)
 }
 
-/// Saves a complete evaluation. Inside a project it is always stored as a revision of that
-/// project, whatever the persistence setting is; a retried step updates the revision already
-/// stored. Outside a project it is saved only when persistence is on. A failure does not fail the
-/// evaluation: the user gets the result, and the report says it could not be saved.
+/// Saves a complete evaluation as a revision, of its project or Unfiled when it has none, and
+/// puts the revision's id in the report. A retried step updates the revision already stored. A
+/// failure does not fail the evaluation: the user gets the result, and the report says it could
+/// not be saved.
 fn save_when_enabled(
     store: &Store,
     session: &EvaluationSession,
     document: &Document,
     report: &mut RunReport,
 ) {
-    let saved = match session.project() {
-        Some(project) => save_in_project(store, session, &project, document, report),
-        None => save_if_enabled(store, document.name.as_deref(), report).map(|_| ()),
-    };
-    if let Err(error) = saved {
+    let project = session.project().unwrap_or_else(ProjectBinding::unfiled);
+    if let Err(error) = save_in_project(store, session, &project, document, report) {
         report.save_error = Some(format!("The evaluation could not be saved: {error}"));
     }
 }
@@ -592,37 +594,30 @@ fn save_in_project(
     session: &EvaluationSession,
     project: &ProjectBinding,
     document: &Document,
-    report: &RunReport,
+    report: &mut RunReport,
 ) -> Result<(), crate::config::store::StoreError> {
     if report.overall.is_none() {
         return Ok(());
     }
     match project.revision_id {
-        Some(id) => update_revision(store, id, report),
+        Some(id) => {
+            update_revision(store, id, report)?;
+            report.revision_id = Some(id);
+            Ok(())
+        }
         None => {
             let id = save_revision(
                 store,
-                Some(project.project_id),
+                project.project_id,
                 project.label.as_deref(),
                 document,
                 report,
             )?;
             session.set_revision(id);
+            report.revision_id = Some(id);
             // After the revision is stored, and without waiting: the evaluation is returned first.
             session.queue_index(id, document);
             Ok(())
         }
     }
-}
-
-/// Whether evaluations are saved locally. Off by default.
-#[tauri::command]
-pub fn get_persist_evaluations(store: State<'_, Store>) -> bool {
-    persist_evaluations_with(&store)
-}
-
-/// Turns saving evaluations locally on or off.
-#[tauri::command]
-pub fn set_persist_evaluations(store: State<'_, Store>, enabled: bool) -> Result<(), String> {
-    set_persist_evaluations_with(&store, enabled).map_err(|error| error.to_string())
 }

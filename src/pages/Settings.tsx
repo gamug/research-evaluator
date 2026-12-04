@@ -2,12 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   checkStoredApiKey,
   getCostCap,
-  getPersistEvaluations,
   getReportLanguage,
   hasApiKey,
   saveApiKey,
   setCostCap,
-  setPersistEvaluations,
   setReportLanguage,
   type ReportLanguage,
 } from '../services/settings';
@@ -31,8 +29,6 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [language, setLanguage] = useState<ReportLanguage>('en');
   const [languageStatus, setLanguageStatus] = useState<{ ok: boolean; text: string } | null>(null);
-  const [persist, setPersist] = useState(false);
-  const [persistStatus, setPersistStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [cap, setCap] = useState('');
   const [capStatus, setCapStatus] = useState<{ ok: boolean; text: string } | null>(null);
   // Identifies the latest check, so a result for a key that was since edited is ignored.
@@ -72,31 +68,6 @@ export default function Settings() {
       .then(setLanguage)
       .catch(() => setLanguage('en'));
   }, []);
-
-  useEffect(() => {
-    getPersistEvaluations()
-      .then(setPersist)
-      .catch(() => setPersist(false));
-  }, []);
-
-  async function onTogglePersist(next: boolean) {
-    const previous = persist;
-    setPersist(next);
-    setPersistStatus(null);
-    try {
-      await setPersistEvaluations(next);
-      setPersistStatus({
-        ok: true,
-        text: next
-          ? 'Finished evaluations will be saved on this computer.'
-          : 'Evaluations are not saved.',
-      });
-    } catch (error) {
-      // Show what is really saved, not what was clicked.
-      setPersist(previous);
-      setPersistStatus({ ok: false, text: reasonOf(error) });
-    }
-  }
 
   async function onChangeLanguage(next: ReportLanguage) {
     const previous = language;
@@ -206,32 +177,6 @@ export default function Settings() {
             className={languageStatus.ok ? 'text-sm' : 'text-sm text-red-700'}
           >
             {languageStatus.text}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-col gap-1">
-        <label className="flex items-start gap-2 text-sm font-medium" htmlFor="persist-evaluations">
-          <input
-            id="persist-evaluations"
-            type="checkbox"
-            className="mt-1"
-            checked={persist}
-            onChange={(event) => void onTogglePersist(event.target.checked)}
-          />
-          <span>
-            Save finished evaluations on this computer
-            <span className="block font-normal">
-              Off by default. Scores, justifications and recommendations are saved; text copied from
-              the document is not.
-            </span>
-          </span>
-        </label>
-        {persistStatus && (
-          <p
-            role={persistStatus.ok ? 'status' : 'alert'}
-            className={persistStatus.ok ? 'text-sm' : 'text-sm text-red-700'}
-          >
-            {persistStatus.text}
           </p>
         )}
       </div>

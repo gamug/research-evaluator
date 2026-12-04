@@ -92,6 +92,43 @@ async fn a_duplicate_is_refused_and_names_the_revision() {
 }
 
 #[tokio::test]
+async fn the_same_file_twice_with_no_project_is_refused_with_the_duplicate_sentence() {
+    let (_dir, store) = store();
+    let provider = Fake::default();
+    // The first evaluation of the file is stored as an Unfiled revision.
+    let first = start_in_project_with(
+        &store,
+        &EvaluationSession::default(),
+        &provider,
+        document("We study X."),
+        false,
+        None,
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    assert!(first.revision_id.is_some());
+    let calls = *provider.calls.lock().unwrap();
+
+    let message = "This content is already in revision #1 (";
+    let error = estimate_in_project_with(&store, &document("we  STUDY x."), None).unwrap_err();
+    assert!(error.starts_with(message), "{error}");
+    let error = start_in_project_with(
+        &store,
+        &EvaluationSession::default(),
+        &provider,
+        document("We study X."),
+        true,
+        None,
+        &|_| {},
+    )
+    .await
+    .unwrap_err();
+    assert!(error.starts_with(message), "{error}");
+    assert_eq!(*provider.calls.lock().unwrap(), calls, "no call was made");
+}
+
+#[tokio::test]
 async fn a_duplicate_makes_no_llm_call() {
     let (dir, store) = store();
     let project = create_project(&store, "Thesis").unwrap();
