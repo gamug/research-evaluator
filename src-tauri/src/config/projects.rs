@@ -33,6 +33,12 @@ pub fn normalize_project_name(name: &str) -> Result<String, String> {
             "A project name can have at most {MAX_NAME_CHARS} characters."
         ));
     }
+    // The window shows a fixed "Unfiled" group; a project with that name would look like it.
+    if name.eq_ignore_ascii_case("unfiled") {
+        return Err(
+            "The name \"Unfiled\" is kept for revisions that are in no project.".to_owned(),
+        );
+    }
     Ok(name.to_owned())
 }
 

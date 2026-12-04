@@ -1,7 +1,8 @@
 //! Creating, listing, renaming and deleting projects (FR-019).
 
 use research_evaluator_lib::config::projects::{
-    create_project, delete_project, list_projects, normalize_project_name, rename_project,
+    clone_project, create_project, delete_project, list_projects, normalize_project_name,
+    rename_project,
 };
 use research_evaluator_lib::config::store::Store;
 use rusqlite::Connection;
@@ -105,4 +106,24 @@ fn delete_removes_the_project() {
 #[test]
 fn a_name_has_no_surrounding_space() {
     assert_eq!(normalize_project_name("  a b  "), Ok("a b".to_owned()));
+}
+
+#[test]
+fn the_name_unfiled_is_kept_for_revisions_that_are_in_no_project() {
+    // A project with that name would sit beside the fixed Unfiled group and show as a second
+    // "Unfiled" in every list of places a revision can go.
+    let (_dir, _path, store) = open();
+    let expected = "The name \"Unfiled\" is kept for revisions that are in no project.";
+    for name in ["Unfiled", "unfiled", "  UNFILED  "] {
+        assert_eq!(
+            create_project(&store, name).unwrap_err(),
+            expected,
+            "{name}"
+        );
+    }
+    let id = create_project(&store, "Thesis").unwrap();
+    assert_eq!(rename_project(&store, id, "Unfiled").unwrap_err(), expected);
+    assert_eq!(clone_project(&store, id, "unfiled").unwrap_err(), expected);
+    // A name that only contains the word is fine.
+    create_project(&store, "Unfiled drafts").unwrap();
 }

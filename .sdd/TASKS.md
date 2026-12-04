@@ -1092,7 +1092,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-104 — The sidebar
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-047
 - **Depends on:** TASK-102, TASK-103
 - **Acceptance criteria:** AC-FR033-01
