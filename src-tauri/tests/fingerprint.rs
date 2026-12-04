@@ -67,16 +67,37 @@ fn no_text_is_returned_only_hashes() {
 }
 
 #[test]
-fn a_repeated_kind_uses_the_first_section() {
-    let mut doc = document(FileKind::Pdf, "first", "m");
-    doc.sections.push(Section {
-        kind: SectionKind::Problem,
-        title: "Problem again".to_owned(),
-        text: "second".to_owned(),
-    });
+fn the_fingerprint_of_a_joined_section_changes_when_either_part_changes() {
+    let with_second = |second: &str| {
+        let mut doc = document(FileKind::Pdf, "first", "m");
+        doc.sections.push(Section {
+            kind: SectionKind::Problem,
+            title: "Problem again".to_owned(),
+            text: second.to_owned(),
+        });
+        doc
+    };
     let once = document(FileKind::Pdf, "first", "m");
-    assert_eq!(
-        fingerprint(&doc).sections["problem"],
+    let joined = fingerprint(&with_second("second"));
+    // The second part counts: it is no longer ignored.
+    assert_ne!(
+        joined.sections["problem"],
         fingerprint(&once).sections["problem"]
+    );
+    assert_ne!(
+        joined.sections["problem"],
+        fingerprint(&with_second("second, edited")).sections["problem"]
+    );
+    // The first part counts too.
+    let mut edited = with_second("second");
+    edited.sections[0].text = "first, edited".to_owned();
+    assert_ne!(
+        joined.sections["problem"],
+        fingerprint(&edited).sections["problem"]
+    );
+    // The other sections are not touched.
+    assert_eq!(
+        joined.sections["methodology"],
+        fingerprint(&once).sections["methodology"]
     );
 }

@@ -29,20 +29,13 @@ pub struct Chunk {
 }
 
 /// Chunks `document`: the text before the first heading as `preamble`, then each section in
-/// order. The first section of a kind carries its key (`problem`, ...), as in the fingerprint;
-/// `Other` sections and later sections of a kind already seen are `other`.
+/// order. Every section of a kind carries its key (`problem`, ...), so the text stored under a key
+/// is the text the fingerprint and the evaluation read; `Other` sections are `other`.
 pub fn chunk(document: &Document) -> Vec<Chunk> {
     let mut parts: Vec<(String, Vec<String>)> = Vec::new();
     parts.push((PREAMBLE.to_owned(), document.preamble.clone()));
-    let mut seen = Vec::new();
     for section in &document.sections {
-        let label = match section_key(section.kind) {
-            Some(key) if !seen.contains(&key) => {
-                seen.push(key);
-                key
-            }
-            _ => OTHER,
-        };
+        let label = section_key(section.kind).unwrap_or(OTHER);
         let lines = section.text.lines().map(str::to_owned).collect();
         parts.push((label.to_owned(), lines));
     }

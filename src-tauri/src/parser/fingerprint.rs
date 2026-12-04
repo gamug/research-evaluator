@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::model::{Document, SectionKind};
+use super::model::{Document, SectionKind, SectionPresence};
 
 /// The fingerprint of a document.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,9 +55,13 @@ pub fn fingerprint(document: &Document) -> Fingerprint {
     let mut sections = BTreeMap::new();
     for section in &document.sections {
         if let Some(key) = section_key(section.kind) {
-            sections
-                .entry(key.to_owned())
-                .or_insert_with(|| sha256_hex(&normalize(&section.text)));
+            // The text of a kind is every section of it joined, as the evaluation reads it.
+            sections.entry(key.to_owned()).or_insert_with(|| {
+                match document.section(section.kind) {
+                    SectionPresence::Found(joined) => sha256_hex(&normalize(&joined.text)),
+                    SectionPresence::NotFound => sha256_hex(""),
+                }
+            });
         }
     }
     Fingerprint { whole, sections }
