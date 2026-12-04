@@ -239,6 +239,9 @@ pub struct SectionReport {
     pub report: Option<ChangeReport>,
     /// A reason that is safe to show; never the model's answer.
     pub error: Option<String>,
+    /// The language code the report was written in, so the window can say when it is not the
+    /// language now chosen. `None` when there is no report.
+    pub language: Option<String>,
     /// The report was already stored, so no call was made.
     pub reused: bool,
 }
@@ -257,11 +260,11 @@ pub fn stored_change_reports(store: &Store, a: i64, b: i64) -> Result<Vec<Sectio
             rows.collect()
         })
         .map_err(|error| error.to_string())?;
-    let mut by_section: BTreeMap<String, ChangeReport> = BTreeMap::new();
+    let mut by_section: BTreeMap<String, (String, ChangeReport)> = BTreeMap::new();
     for (section, json) in rows {
         // A row that cannot be read is treated as missing, so the report is written again.
         if let Ok(stored) = serde_json::from_str::<StoredReport>(&json) {
-            by_section.insert(section, stored.report);
+            by_section.insert(section, (stored.language, stored.report));
         }
     }
     let comparison = compare_revisions(store, older, newer)?;
@@ -269,12 +272,15 @@ pub fn stored_change_reports(store: &Store, a: i64, b: i64) -> Result<Vec<Sectio
         .sections
         .iter()
         .filter_map(|s| {
-            by_section.remove(&s.section).map(|report| SectionReport {
-                section: s.section.clone(),
-                report: Some(report),
-                error: None,
-                reused: true,
-            })
+            by_section
+                .remove(&s.section)
+                .map(|(language, report)| SectionReport {
+                    section: s.section.clone(),
+                    report: Some(report),
+                    error: None,
+                    language: Some(language),
+                    reused: true,
+                })
         })
         .collect())
 }
@@ -494,6 +500,7 @@ pub async fn write_change_reports<P: LlmProvider>(
                     section: section.clone(),
                     report: None,
                     error: Some("The report was written but could not be saved.".to_owned()),
+                    language: None,
                     reused: false,
                 });
             }
@@ -503,6 +510,7 @@ pub async fn write_change_reports<P: LlmProvider>(
                     section: section.clone(),
                     report: Some(report),
                     error: None,
+                    language: Some(language.code().to_owned()),
                     reused: false,
                 });
             }
@@ -513,6 +521,7 @@ pub async fn write_change_reports<P: LlmProvider>(
                     section: section.clone(),
                     report: None,
                     error: Some(error.to_string()),
+                    language: None,
                     reused: false,
                 });
             }
