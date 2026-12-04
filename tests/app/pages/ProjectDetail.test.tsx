@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
     null | ((event: { revision_id: number; state: string; error: string | null }) => void),
   unlistened: 0,
   timelineReads: 0,
+  indexGate: null as null | Promise<void>,
+  retryGate: null as null | Promise<void>,
 }));
 
 vi.mock('../../../src/services/projects', () => ({
@@ -35,10 +37,17 @@ vi.mock('../../../src/services/projects', () => ({
     state.timelineReads += 1;
     return Promise.resolve(state.points);
   },
-  listIndexStates: () => Promise.resolve(state.indexes),
+  listIndexStates: () => {
+    // The answer is what was true when the read began, however late it is delivered.
+    const snapshot = state.indexes;
+    return state.indexGate ? state.indexGate.then(() => snapshot) : Promise.resolve(snapshot);
+  },
   retryIndex: (id: number) => {
     state.retried.push(id);
-    return state.retryFails ? Promise.reject(new Error('No text is held.')) : Promise.resolve();
+    const outcome = state.retryFails
+      ? Promise.reject(new Error('No text is held.'))
+      : Promise.resolve();
+    return state.retryGate ? state.retryGate.then(() => outcome) : outcome;
   },
   onIndexState: (callback: typeof state.listener) => {
     state.listener = callback;
@@ -89,6 +98,8 @@ beforeEach(() => {
   state.listener = null;
   state.unlistened = 0;
   state.timelineReads = 0;
+  state.indexGate = null;
+  state.retryGate = null;
   state.points = [
     {
       revision_id: 1,
@@ -302,4 +313,48 @@ test('leaving_the_page_stops_listening', async () => {
   await open();
   cleanup();
   await waitFor(() => expect(state.unlistened).toBe(1));
+});
+
+test('an_event_that_arrives_during_a_reload_is_not_overwritten', async () => {
+  state.indexes = [{ revision_id: 1, state: 'indexing', error: null }];
+  await open();
+  await waitFor(() => expect(row(0).textContent).toContain('Indexing…'));
+  // A reload starts (an unknown revision was announced) and its read is slow.
+  let release = () => {};
+  state.indexGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  emit(9, 'pending');
+  // The worker finishes revision 1 while that read is still out; the read itself saw `indexing`.
+  emit(1, 'ready');
+  expect(row(0).textContent).toContain('Ready for chat');
+  await act(async () => {
+    release();
+    await Promise.resolve();
+  });
+  await waitFor(() => expect(state.timelineReads).toBeGreaterThan(1));
+  expect(row(0).textContent).toContain('Ready for chat');
+  expect(row(0).textContent).not.toContain('Indexing…');
+});
+
+test('retry_shows_indexing_at_once_and_goes_back_when_refused', async () => {
+  state.indexes = [{ revision_id: 1, state: 'failed', error: 'The model failed.' }];
+  state.retryFails = true;
+  let release = () => {};
+  state.retryGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  // Before the call answers: no second click is possible.
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(row(0).textContent).toContain('Indexing…');
+  await act(async () => {
+    release();
+    await Promise.resolve();
+  });
+  // Refused: the failure and its button are back, with the reason.
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(screen.getByRole('alert').textContent).toContain('No text is held.');
+  expect(state.retried).toEqual([1]);
 });
