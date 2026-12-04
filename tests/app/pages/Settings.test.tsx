@@ -11,9 +11,6 @@ const service = vi.hoisted(() => ({
   cap: 0.5,
   savedCaps: [] as number[],
   saveCap: (() => Promise.resolve()) as () => Promise<void>,
-  persist: false,
-  savedPersist: [] as boolean[],
-  savePersist: (() => Promise.resolve()) as () => Promise<void>,
   language: 'en' as 'en' | 'es',
   savedLanguages: [] as string[],
   saveLanguage: (() => Promise.resolve()) as () => Promise<void>,
@@ -27,11 +24,6 @@ vi.mock('../../../src/services/settings', () => ({
   hasApiKey: () => service.hasKey(),
   checkStoredApiKey: () => service.checkStored(),
   getCostCap: () => Promise.resolve(service.cap),
-  getPersistEvaluations: () => Promise.resolve(service.persist),
-  setPersistEvaluations: (value: boolean) => {
-    service.savedPersist.push(value);
-    return service.savePersist();
-  },
   getReportLanguage: () => Promise.resolve(service.language),
   setReportLanguage: (value: string) => {
     service.savedLanguages.push(value);
@@ -52,9 +44,6 @@ beforeEach(() => {
   service.savedCaps.length = 0;
   service.saveCap = () => Promise.resolve();
   service.language = 'en';
-  service.persist = false;
-  service.savedPersist.length = 0;
-  service.savePersist = () => Promise.resolve();
   service.savedLanguages.length = 0;
   service.saveLanguage = () => Promise.resolve();
 });
@@ -194,30 +183,10 @@ test('settings_goes_back_to_the_saved_language_when_saving_fails', async () => {
   expect(select.value).toBe('en');
 });
 
-test('toggle_updates_the_persistence_setting', async () => {
+test('the_settings_page_has_no_save_locally_switch', async () => {
   render(<Settings />);
-  const box = (await screen.findByLabelText(/Save finished evaluations/)) as HTMLInputElement;
-  expect(box.checked).toBe(false);
-  fireEvent.click(box);
-  expect(await screen.findByText(/will be saved on this computer/)).toBeTruthy();
-  expect(box.checked).toBe(true);
-  fireEvent.click(box);
-  expect(await screen.findByText('Evaluations are not saved.')).toBeTruthy();
-  expect(service.savedPersist).toEqual([true, false]);
-});
-
-test('the_persistence_toggle_shows_the_saved_value_when_settings_open', async () => {
-  service.persist = true;
-  render(<Settings />);
-  const box = (await screen.findByLabelText(/Save finished evaluations/)) as HTMLInputElement;
-  await waitFor(() => expect(box.checked).toBe(true));
-});
-
-test('the_persistence_toggle_goes_back_when_saving_fails', async () => {
-  service.savePersist = () => Promise.reject(new Error('The settings could not be written.'));
-  render(<Settings />);
-  const box = (await screen.findByLabelText(/Save finished evaluations/)) as HTMLInputElement;
-  fireEvent.click(box);
-  expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.');
-  expect(box.checked).toBe(false);
+  await screen.findByLabelText('Language of the evaluation');
+  // Every evaluation is stored as a revision now, so there is nothing to switch.
+  expect(screen.queryByLabelText(/Save finished evaluations/)).toBeNull();
+  expect(screen.queryByRole('checkbox')).toBeNull();
 });

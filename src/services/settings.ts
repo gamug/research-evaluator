@@ -65,17 +65,3 @@ export async function setReportLanguage(language: ReportLanguage): Promise<void>
     throw new Error(typeof reason === 'string' ? reason : 'The language could not be saved.');
   }
 }
-
-/** Whether finished evaluations are saved on this computer. Off by default. */
-export async function getPersistEvaluations(): Promise<boolean> {
-  return invoke<boolean>('get_persist_evaluations');
-}
-
-/** Turns saving finished evaluations on or off. Rejects with the reason to show. */
-export async function setPersistEvaluations(enabled: boolean): Promise<void> {
-  try {
-    await invoke<void>('set_persist_evaluations', { enabled });
-  } catch (reason) {
-    throw new Error(typeof reason === 'string' ? reason : 'The setting could not be saved.');
-  }
-}

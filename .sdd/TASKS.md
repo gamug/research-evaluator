@@ -1010,7 +1010,7 @@ Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-045 — Revisions without a project (backend)
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign).
 
@@ -1048,7 +1048,7 @@ Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-100 — Always store; remove the persistence setting
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-045
 - **Depends on:** TASK-098
 - **Acceptance criteria:** AC-FR032-01

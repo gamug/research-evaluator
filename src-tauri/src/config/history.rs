@@ -1,26 +1,11 @@
-//! Saving evaluations locally, only when the user has turned persistence on (FR-015). What is
-//! saved is the scores, the justifications, the recommendations and the metrics. The verbatim
-//! quotes taken from the document (`evidence`) are removed first, so no document text is written
-//! to the database.
+//! Saving evaluations as revisions (FR-020, FR-032, adr-021). What is saved is the scores, the
+//! justifications, the recommendations and the metrics. The verbatim quotes taken from the
+//! document (`evidence`) are removed first, so no quote is written to the database.
 
 use super::store::{NewRevision, Store, StoreError};
 use crate::parser::fingerprint::fingerprint;
 use crate::parser::model::Document;
 use crate::skill::run::RunReport;
-
-const PERSIST_KEY: &str = "persist_evaluations";
-const ON: &str = "true";
-
-/// Whether evaluations are saved. Off unless the saved value is exactly `true`; a read failure
-/// also counts as off.
-pub fn persist_evaluations_with(store: &Store) -> bool {
-    matches!(store.get(PERSIST_KEY), Ok(Some(value)) if value == ON)
-}
-
-/// Turns saving on or off.
-pub fn set_persist_evaluations_with(store: &Store, enabled: bool) -> Result<(), StoreError> {
-    store.set(PERSIST_KEY, if enabled { ON } else { "false" })
-}
 
 /// The report as stored: the verbatim quotes taken from the document are removed, so no
 /// document text is written to the database (adr-014).
@@ -36,23 +21,8 @@ fn stored_payload(report: &RunReport) -> Result<(RunReport, String), StoreError>
     Ok((stored, payload))
 }
 
-/// Saves `report` and returns its id. This always writes: the setting is checked by
-/// [`save_if_enabled`].
-pub fn save_evaluation(
-    store: &Store,
-    file_name: Option<&str>,
-    report: &RunReport,
-) -> Result<i64, StoreError> {
-    let (stored, payload) = stored_payload(report)?;
-    store.insert_evaluation(
-        file_name,
-        &stored.language,
-        stored.overall.map(f64::from),
-        &payload,
-    )
-}
-
-/// Adds `report` to a project as a new revision, whatever the persistence setting is (FR-020).
+/// Adds `report` as a new revision of a project, or of no project (Unfiled) when `project_id` is
+/// `None` (FR-020, FR-032).
 /// The revision keeps the fingerprints of `document`, never its text.
 pub fn save_revision(
     store: &Store,
@@ -85,17 +55,4 @@ pub fn update_revision(
 ) -> Result<(), StoreError> {
     let (stored, payload) = stored_payload(report)?;
     store.update_revision_result(revision_id, stored.overall.map(f64::from), &payload)
-}
-
-/// Saves `report` when persistence is on and the evaluation is complete (it has an overall
-/// score). Returns the id, or `None` when nothing was saved.
-pub fn save_if_enabled(
-    store: &Store,
-    file_name: Option<&str>,
-    report: &RunReport,
-) -> Result<Option<i64>, StoreError> {
-    if !persist_evaluations_with(store) || report.overall.is_none() {
-        return Ok(None);
-    }
-    save_evaluation(store, file_name, report).map(Some)
 }

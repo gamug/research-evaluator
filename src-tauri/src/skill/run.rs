@@ -54,6 +54,7 @@ impl EvaluationRun {
             metrics: compute_metrics(doc),
             language: language.code().to_owned(),
             save_error: None,
+            revision_id: None,
             steps: self
                 .steps
                 .iter()
@@ -90,9 +91,12 @@ pub struct RunReport {
     pub metrics: Metrics,
     /// The language the evaluation text is written in: `en` or `es`.
     pub language: String,
-    /// Why the evaluation could not be saved, when saving is on and failed.
+    /// Why the evaluation could not be saved, when saving failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub save_error: Option<String>,
+    /// The revision this evaluation was stored as, once it is complete and stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision_id: Option<i64>,
 }
 
 /// Runs all seven steps. A step that fails in a way that can pass on its own is tried up to

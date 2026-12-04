@@ -9,8 +9,8 @@ type Props = {
 };
 
 /**
- * The project an evaluation is stored in, and an optional label for the revision. "No project"
- * keeps the old flow: nothing is stored unless the persistence setting is on.
+ * The project an evaluation is stored in, and an optional label for the revision. Without a
+ * project the evaluation is stored as an Unfiled revision (FR-032).
  */
 export default function ProjectPicker({ projectId, label, onProject, onLabel }: Props) {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -39,7 +39,7 @@ export default function ProjectPicker({ projectId, label, onProject, onLabel }: 
         }
         className="rounded border border-border px-2 py-1"
       >
-        <option value="">No project</option>
+        <option value="">Unfiled (no project)</option>
         {projects.map((project) => (
           <option key={project.id} value={project.id}>
             {project.name}

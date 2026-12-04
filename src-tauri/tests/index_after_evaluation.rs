@@ -151,13 +151,19 @@ async fn a_failed_index_does_not_fail_the_evaluation() {
 }
 
 #[tokio::test]
-async fn an_evaluation_outside_a_project_is_not_indexed() {
+async fn an_unfiled_evaluation_is_indexed_like_any_other() {
+    // It is stored as a revision with no project (FR-032), so the chat needs its index too.
     let probe = Arc::new(Probe::new());
     let (_dir, store, _project, session, worker) = setup(&probe);
     let report = run(&store, &session, None).await;
     assert!(report.overall.is_some());
+    let revision = report.revision_id.expect("the revision was stored");
     assert!(worker.wait_until_idle(Duration::from_secs(20)));
-    assert_eq!(probe.calls.load(Ordering::SeqCst), 0);
+    assert!(probe.calls.load(Ordering::SeqCst) > 0);
+    assert_eq!(
+        index_state(&store, revision).unwrap().state,
+        IndexState::Ready
+    );
 }
 
 #[tokio::test]

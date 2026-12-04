@@ -39,8 +39,10 @@ export type EvaluationPayload = {
   metrics: Metrics;
   /** The language the evaluation text is written in: `en` or `es`. */
   language: string;
-  /** Why the evaluation could not be saved, when saving is on and failed. */
+  /** Why the evaluation could not be saved, when saving failed. */
   save_error?: string | null;
+  /** The revision this evaluation was stored as, once it is complete and stored. */
+  revision_id?: number | null;
 };
 
 /** The rubric weights, as in the skill (they add up to 1). */
