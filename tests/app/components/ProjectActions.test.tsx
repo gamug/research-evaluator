@@ -229,3 +229,17 @@ test('choosing_a_menu_item_closes_the_menu_and_opens_its_form', () => {
   expect(screen.queryByRole('menu')).toBeNull();
   expect(screen.getByLabelText('Name of the copy of Thesis')).toBeTruthy();
 });
+
+test('arrow_keys_move_between_the_menu_items_and_wrap_around', () => {
+  show('menu');
+  click('Actions for Thesis');
+  const items = screen.getAllByRole('menuitem');
+  expect(document.activeElement).toBe(items[0]);
+  fireEvent.keyDown(items[0]!, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(items[1]);
+  fireEvent.keyDown(items[1]!, { key: 'ArrowDown' });
+  fireEvent.keyDown(items[2]!, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(items[0]);
+  fireEvent.keyDown(items[0]!, { key: 'ArrowUp' });
+  expect(document.activeElement).toBe(items[2]);
+});
