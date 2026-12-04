@@ -266,12 +266,12 @@ test('the_status_follows_the_event', async () => {
 test('a_failed_index_offers_retry', async () => {
   state.indexes = [{ revision_id: 1, state: 'failed', error: 'The model failed.' }];
   await open();
-  const retry = await screen.findByRole('button', { name: 'Retry' });
+  const retry = await screen.findByRole('button', { name: /^Retry/ });
   fireEvent.click(retry);
   await waitFor(() => expect(state.retried).toEqual([1]));
   // The worker answers with the new state through the event.
   emit(1, 'pending');
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Retry/ })).toBeNull();
   expect(row(0).textContent).toContain('Indexing…');
 });
 
@@ -279,10 +279,10 @@ test('a_retry_that_cannot_start_is_shown', async () => {
   state.indexes = [{ revision_id: 1, state: 'failed', error: 'The model failed.' }];
   state.retryFails = true;
   await open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Retry/ }));
   expect((await screen.findByRole('alert')).textContent).toContain('No text is held.');
   // Still failed, still retryable.
-  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Retry/ })).toBeTruthy();
 });
 
 test('nothing_else_is_disabled_while_indexing', async () => {
@@ -362,16 +362,16 @@ test('retry_shows_indexing_at_once_and_goes_back_when_refused', async () => {
     release = resolve;
   });
   await open();
-  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Retry/ }));
   // Before the call answers: no second click is possible.
-  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Retry/ })).toBeNull();
   expect(row(0).textContent).toContain('Indexing…');
   await act(async () => {
     release();
     await Promise.resolve();
   });
   // Refused: the failure and its button are back, with the reason.
-  expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /^Retry/ })).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain('No text is held.');
   expect(state.retried).toEqual([1]);
 });
@@ -384,7 +384,7 @@ test('a_failed_index_read_does_not_hide_the_project', async () => {
   expect(row(0).textContent).not.toMatch(/Indexing|Ready for chat/);
 });
 
-const ADD = 'Add text from the file…';
+const ADD = /^Add text from the file…/;
 
 test('the_action_appears_only_for_a_revision_without_text', async () => {
   state.indexes = [
@@ -393,8 +393,8 @@ test('the_action_appears_only_for_a_revision_without_text', async () => {
   ];
   await open();
   await waitFor(() => expect(row(0).textContent).toContain('Ready for chat'));
-  expect(row(0).textContent).not.toContain(ADD);
-  expect(row(1).textContent).toContain(ADD);
+  expect(row(0).textContent).not.toContain('Add text from the file…');
+  expect(row(1).textContent).toContain('Add text from the file…');
   // A revision with no index row at all (listed by neither read) also offers it.
   cleanup();
   state.indexes = [];
@@ -433,4 +433,19 @@ test('a_refused_file_shows_the_reason', async () => {
   // Back to where it was, so another file can be tried.
   expect(within(row(1)).getByRole('button', { name: ADD })).toBeTruthy();
   expect(row(1).textContent).not.toContain('Indexing…');
+});
+
+test('each_button_names_its_revision', async () => {
+  state.indexes = [
+    { revision_id: 1, state: 'failed', error: 'The model failed.' },
+    { revision_id: 2, state: 'none', error: null },
+  ];
+  await open();
+  await screen.findByRole('button', { name: 'Retry (first draft)' });
+  expect(
+    screen.getByRole('button', { name: 'Add text from the file… (first draft)' }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('button', { name: 'Add text from the file… (Revision #2)' }),
+  ).toBeTruthy();
 });

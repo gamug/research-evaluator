@@ -310,6 +310,7 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
                       error={indexes[point.revision_id]?.error ?? null}
                       onRetry={() => void retry(point.revision_id)}
                       onAddText={() => void addText(point.revision_id)}
+                      subject={point.label?.trim() || `Revision #${point.revision_id}`}
                     />
                   </li>
                 ))}

@@ -61,3 +61,17 @@ test('without_a_handler_a_revision_without_an_index_shows_nothing', () => {
   const { container } = render(<IndexStatus state="none" error={null} onRetry={noop} />);
   expect(container.textContent).toBe('');
 });
+
+test('a_subject_is_part_of_each_buttons_name', () => {
+  render(
+    <IndexStatus
+      state="failed"
+      error={null}
+      onRetry={() => {}}
+      onAddText={() => {}}
+      subject="draft 2"
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Retry (draft 2)' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add text from the file… (draft 2)' })).toBeTruthy();
+});
