@@ -8,6 +8,7 @@ use std::io;
 use std::path::Path;
 use std::sync::Mutex;
 
+use ort::environment::Environment;
 use ort::session::Session;
 use ort::value::Tensor;
 use sha2::{Digest, Sha256};
@@ -41,6 +42,26 @@ const THREADS: usize = 2;
 const PASSAGE_PREFIX: &str = "passage: ";
 const QUERY_PREFIX: &str = "query: ";
 
+/// The one ONNX Runtime environment of the process, created by the first load and shared by every
+/// embedder after it. The runtime refuses a second environment ("only one environment is allowed
+/// per process"), and the indexing worker and the question embedder each load a model of their own
+/// so that asking never waits behind an index being built: they share the environment and keep one
+/// session each.
+fn shared_environment() -> Result<Environment, EmbedError> {
+    static ENVIRONMENT: Mutex<Option<Environment>> = Mutex::new(None);
+    let mut slot = ENVIRONMENT.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(environment) = slot.as_ref() {
+        return Ok(environment.clone());
+    }
+    let environment = ort::init()
+        .with_name("research-evaluator")
+        .with_telemetry(false)
+        .build()
+        .map_err(failed)?;
+    *slot = Some(environment.clone());
+    Ok(environment)
+}
+
 /// The embedding model loaded in memory.
 pub struct OnnxEmbedder {
     session: Mutex<Session>,
@@ -73,11 +94,7 @@ impl OnnxEmbedder {
         })?;
         let pad_id = tokenizer.token_to_id("<pad>").map_or(1, i64::from);
 
-        let environment = ort::init()
-            .with_name("research-evaluator")
-            .with_telemetry(false)
-            .build()
-            .map_err(failed)?;
+        let environment = shared_environment()?;
         let session = Session::builder(&environment)
             .map_err(failed)?
             .with_intra_threads(THREADS)
