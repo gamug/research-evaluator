@@ -1056,7 +1056,7 @@ Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ## WI-046 — Revision and project actions
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign).
 
@@ -1078,7 +1078,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-103 — The project overview and project actions
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-046
 - **Depends on:** TASK-101
 - **Acceptance criteria:** AC-FR033-01

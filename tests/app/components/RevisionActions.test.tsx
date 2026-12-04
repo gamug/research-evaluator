@@ -377,3 +377,26 @@ test('a_call_that_finishes_after_another_revision_is_shown_does_not_take_the_foc
   expect(document.activeElement).toBe(elsewhere);
   elsewhere.remove();
 });
+
+test('arrow_keys_move_between_the_menu_items_and_wrap_around', () => {
+  render(
+    <RevisionActions
+      revision={revision}
+      projects={projects}
+      variant="menu"
+      onChanged={onChanged}
+      onDeleted={onDeleted}
+      onCompare={onCompare}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Actions for first draft' }));
+  const items = screen.getAllByRole('menuitem');
+  expect(items).toHaveLength(4);
+  expect(document.activeElement).toBe(items[0]);
+  fireEvent.keyDown(items[0]!, { key: 'ArrowUp' });
+  expect(document.activeElement).toBe(items[3]);
+  fireEvent.keyDown(items[3]!, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(items[0]);
+  fireEvent.keyDown(items[0]!, { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(items[1]);
+});

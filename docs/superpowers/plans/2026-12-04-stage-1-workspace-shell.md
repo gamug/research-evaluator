@@ -248,6 +248,7 @@ Frontend (`src/`):
   - `thirty_projects_with_five_revisions_each_render_only_the_expanded_ones` (counts rendered revision rows)
 - [ ] **Step 2:** Run `pnpm exec vitest run tests/app/components/Sidebar.test.tsx`; Expected: FAIL.
 - [ ] **Step 3:** Implement; filtering is client-side over `rows`.
+- [ ] **Step 3b (from the review of TASK-103):** `ProjectActions` and `RevisionActions` repeat about 150 lines (menu keys, focus return, busy guard, delete dialog), and a fix made in one had to be copied by hand to the other. The sidebar is the third place that shows these menus: extract the shared bar and menu part into one component if the row menus need it, with the existing tests of both components as the safety net.
 - [ ] **Step 4:** Run the JS suite, lint and tsc; Expected: pass. Then the PR flow.
 
 ---
@@ -289,6 +290,8 @@ Frontend (`src/`):
   - `new_evaluation_is_behind_the_consent_gate`
   - `a_failed_load_shows_load_again_and_keeps_the_last_data`
   - `settings_opens_from_the_sidebar`
+  - `the_project_overview_is_not_shown_until_the_list_is_loaded` (from the review of TASK-103: before the first load the overview would say "0 revisions" and "No revisions yet." for a project that has some)
+  - `choosing_compare_with_in_the_header_moves_the_focus_to_the_compare_picker` (from the review of TASK-102: the shell owns the focus on navigation)
 - [ ] **Step 2:** Run `pnpm exec vitest run tests/app/App.test.tsx`; Expected: FAIL.
 - [ ] **Step 3:** Implement; then remove the old pages and tests.
 - [ ] **Step 4:** Run `pnpm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `pnpm lint`, clippy, `pnpm tsc --noEmit`; Expected: all pass, with no reference left to the removed files (`rg "ProjectDetail|ProjectPicker|pages/Home|pages/Projects" src tests`).
