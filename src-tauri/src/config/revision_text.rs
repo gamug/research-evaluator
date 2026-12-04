@@ -189,6 +189,23 @@ pub(super) fn write_state(
     }
 }
 
+/// Marks every index that was `pending` or `indexing` as `failed` with `message`, and returns how
+/// many. Called when the application starts: a job that was running when it closed cannot
+/// continue, because the text it held in memory is gone.
+pub fn fail_unfinished(store: &Store, message: &str) -> Result<usize, String> {
+    store
+        .with_connection(|connection| {
+            connection.execute(
+                "UPDATE revision_index
+                 SET state = 'failed', error = ?1,
+                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+                 WHERE state IN ('pending', 'indexing')",
+                [message],
+            )
+        })
+        .map_err(|error| error.to_string())
+}
+
 /// The state of the index of a revision; `IndexState::None` when it has no row.
 pub fn index_state(store: &Store, revision_id: i64) -> Result<IndexRecord, String> {
     let row = store

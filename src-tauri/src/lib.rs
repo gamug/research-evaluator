@@ -19,8 +19,26 @@ pub fn run() {
         .setup(|app| {
             // The settings database lives in the per-user app data folder.
             let folder = app.path().app_data_dir()?;
-            app.manage(config::store::open_settings_store(&folder)?);
-            app.manage(commands::evaluation::EvaluationSession::default());
+            let store = config::store::open_settings_store(&folder)?;
+            // A job that was running when the application closed cannot continue: its text was
+            // only in memory. Mark it so the window shows a retry, not an eternal "indexing".
+            let _ =
+                config::revision_text::fail_unfinished(&store, config::index_worker::INTERRUPTED);
+            let model = commands::indexing::model_folder(app.handle());
+            let worker = config::index_worker::IndexWorker::start(
+                store.clone(),
+                Box::new(move || {
+                    embed::onnx::OnnxEmbedder::load(&model).map(|loaded| {
+                        std::sync::Arc::new(loaded) as std::sync::Arc<dyn embed::Embedder>
+                    })
+                }),
+                std::sync::Arc::new(commands::indexing::TauriObserver::new(app.handle().clone())),
+            );
+            let session = commands::evaluation::EvaluationSession::default();
+            session.set_indexer(worker.handle());
+            app.manage(store);
+            app.manage(session);
+            app.manage(worker);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
