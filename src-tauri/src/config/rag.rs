@@ -446,3 +446,19 @@ pub fn clear_chat(store: &Store, revision_id: i64) -> Result<usize, String> {
         })
         .map_err(|error| error.to_string())
 }
+
+/// [`clear_chat`], refused while a question about the revision is being answered: its answer
+/// would be stored after the clearing and the chat would come back with it.
+pub fn clear_chat_unless_asking(
+    store: &Store,
+    lock: &AskLock,
+    revision_id: i64,
+) -> Result<usize, String> {
+    let Some(_guard) = lock.acquire(revision_id) else {
+        return Err(
+            "A question about this revision is being answered. Clear the chat when it has finished."
+                .to_owned(),
+        );
+    };
+    clear_chat(store, revision_id)
+}

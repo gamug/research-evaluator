@@ -11,7 +11,7 @@ use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::rag::{
-    answer_question, chat_history as read_chat, check_question, clear_chat as remove_chat,
+    answer_question, chat_history as read_chat, check_question, clear_chat_unless_asking,
     keep_exchange, retrieve, Answer, AskLock, ChatMessage, QueryEmbedder, ASK_EXCERPTS,
 };
 use crate::config::store::Store;
@@ -156,6 +156,10 @@ pub fn chat_history(store: State<'_, Store>, revision_id: i64) -> Result<Vec<Cha
 /// Removes the chat of a revision, after the window has asked the person. Returns how many
 /// messages there were.
 #[tauri::command]
-pub fn clear_chat(store: State<'_, Store>, revision_id: i64) -> Result<usize, String> {
-    remove_chat(&store, revision_id)
+pub fn clear_chat(
+    store: State<'_, Store>,
+    lock: State<'_, AskLock>,
+    revision_id: i64,
+) -> Result<usize, String> {
+    clear_chat_unless_asking(&store, &lock, revision_id)
 }

@@ -5,7 +5,7 @@ use research_evaluator_lib::config::projects::{
     clone_project, create_project, delete_project, delete_revision,
 };
 use research_evaluator_lib::config::rag::{
-    chat_history, clear_chat, save_exchange, Answer, ChatRole,
+    chat_history, clear_chat, clear_chat_unless_asking, save_exchange, Answer, AskLock, ChatRole,
 };
 use research_evaluator_lib::config::store::Store;
 use rusqlite::Connection;
@@ -292,4 +292,24 @@ fn migration_007_applies_once_and_keeps_what_was_there() {
     Store::open(&path).unwrap();
     assert_eq!(version(&path), 7);
     assert_eq!(count(&path), 2, "opening again did not apply it again");
+}
+
+#[test]
+fn a_chat_is_not_cleared_while_a_question_about_it_is_being_answered() {
+    let f = fixture();
+    let revision = add_revision(&f.path, f.project, "a");
+    save_exchange(&f.store, revision, "Q", &answer("A", &[])).unwrap();
+    let lock = AskLock::default();
+    let asking = lock.acquire(revision).unwrap();
+    // The answer to the question in flight would be stored after the clearing and appear again.
+    let refused = clear_chat_unless_asking(&f.store, &lock, revision).unwrap_err();
+    assert!(refused.contains("being answered"), "{refused}");
+    assert_eq!(chat_history(&f.store, revision).unwrap().len(), 2);
+    drop(asking);
+    assert_eq!(
+        clear_chat_unless_asking(&f.store, &lock, revision).unwrap(),
+        2
+    );
+    // Clearing took the claim only for as long as it ran.
+    assert!(lock.acquire(revision).is_some());
 }
