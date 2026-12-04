@@ -7,5 +7,6 @@ pub mod indexing;
 pub mod projects;
 pub mod revision_text;
 pub mod secrets;
+pub mod section_diff;
 pub mod store;
 pub mod vectors;

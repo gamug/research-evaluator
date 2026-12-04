@@ -7,6 +7,8 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::Value;
 
+use super::revision_text::section_text;
+use super::section_diff::{diff_text, SectionDiff};
 use super::store::Store;
 
 /// The section keys in the order the evaluation reads them (see `parser::fingerprint`).
@@ -86,6 +88,9 @@ pub enum SectionChange {
 pub struct SectionDelta {
     pub section: String,
     pub change: SectionChange,
+    /// What changed in the text, for a section that changed, was added or was removed, when the
+    /// text of the revisions it exists in was kept. `None` otherwise.
+    pub diff: Option<SectionDiff>,
 }
 
 /// The comparison of revision `a` with revision `b`; every delta is `b - a`.
@@ -169,6 +174,26 @@ fn step_state(payload: &Value, step: &str) -> (StepState, Option<f64>) {
     }
 }
 
+/// The text difference of one section, when it changed and the text is there to compare. An
+/// added section is compared with nothing and a removed one with nothing, but a changed one needs
+/// the text of both. A text that cannot be read counts as absent: the comparison still works
+/// from the hashes.
+fn text_diff(
+    store: &Store,
+    a: i64,
+    b: i64,
+    section: &str,
+    change: SectionChange,
+) -> Option<SectionDiff> {
+    let read = |id: i64| section_text(store, id, section).ok().flatten();
+    match change {
+        SectionChange::Unchanged => None,
+        SectionChange::Changed => Some(diff_text(&read(a)?, &read(b)?)),
+        SectionChange::Added => Some(diff_text("", &read(b)?)),
+        SectionChange::Removed => Some(diff_text(&read(a)?, "")),
+    }
+}
+
 /// Compares revision `a` with revision `b`. Everything is read from the database.
 pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, String> {
     let (left, right) = (load(store, a)?, load(store, b)?);
@@ -214,7 +239,7 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
         })
         .collect();
 
-    let sections = SECTION_ORDER
+    let sections: Vec<SectionDelta> = SECTION_ORDER
         .iter()
         .filter_map(|key| {
             let change = match (left.sections.get(*key), right.sections.get(*key)) {
@@ -224,9 +249,11 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
                 (Some(_), None) => SectionChange::Removed,
                 (None, None) => return None,
             };
+            let diff = text_diff(store, a, b, key, change);
             Some(SectionDelta {
                 section: (*key).to_owned(),
                 change,
+                diff,
             })
         })
         .collect();

@@ -34,7 +34,7 @@ pub fn section_key(kind: SectionKind) -> Option<&'static str> {
 
 /// Lowercase, with every run of whitespace as one space, so a different layout, case or file
 /// format of the same words gives the same text.
-fn normalize(text: &str) -> String {
+pub fn normalize(text: &str) -> String {
     text.split_whitespace()
         .map(str::to_lowercase)
         .collect::<Vec<_>>()
