@@ -7,7 +7,7 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::revision_text::section_text;
+use super::revision_text::section_texts;
 use super::section_diff::{diff_text, SectionDiff};
 use super::store::Store;
 
@@ -176,21 +176,18 @@ fn step_state(payload: &Value, step: &str) -> (StepState, Option<f64>) {
 
 /// The text difference of one section, when it changed and the text is there to compare. An
 /// added section is compared with nothing and a removed one with nothing, but a changed one needs
-/// the text of both. A text that cannot be read counts as absent: the comparison still works
-/// from the hashes.
+/// the text of both.
 fn text_diff(
-    store: &Store,
-    a: i64,
-    b: i64,
+    a: &BTreeMap<String, String>,
+    b: &BTreeMap<String, String>,
     section: &str,
     change: SectionChange,
 ) -> Option<SectionDiff> {
-    let read = |id: i64| section_text(store, id, section).ok().flatten();
     match change {
         SectionChange::Unchanged => None,
-        SectionChange::Changed => Some(diff_text(&read(a)?, &read(b)?)),
-        SectionChange::Added => Some(diff_text("", &read(b)?)),
-        SectionChange::Removed => Some(diff_text(&read(a)?, "")),
+        SectionChange::Changed => Some(diff_text(a.get(section)?, b.get(section)?)),
+        SectionChange::Added => Some(diff_text("", b.get(section)?)),
+        SectionChange::Removed => Some(diff_text(a.get(section)?, "")),
     }
 }
 
@@ -239,6 +236,8 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
         })
         .collect();
 
+    // Each revision's text is read once, however many sections changed.
+    let (text_a, text_b) = (section_texts(store, a)?, section_texts(store, b)?);
     let sections: Vec<SectionDelta> = SECTION_ORDER
         .iter()
         .filter_map(|key| {
@@ -249,7 +248,7 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
                 (Some(_), None) => SectionChange::Removed,
                 (None, None) => return None,
             };
-            let diff = text_diff(store, a, b, key, change);
+            let diff = text_diff(&text_a, &text_b, key, change);
             Some(SectionDelta {
                 section: (*key).to_owned(),
                 change,

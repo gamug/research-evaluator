@@ -2,6 +2,12 @@
 //! paragraphs: the longest common subsequence of the normalized paragraphs says which were kept,
 //! and the rest are removed (only in the older) or added (only in the newer). Nothing leaves this
 //! computer and no model is involved.
+//!
+//! The text comes from the chunks stored with each revision. A paragraph longer than a chunk was
+//! split at sentence ends, so it is compared as several paragraphs, and an edit early in it can
+//! move the later split points. The counts here are of paragraphs as stored, which can be more
+//! than the paragraphs the author changed; they are a measure of how much moved, not an exact
+//! edit count. Recording paragraph boundaries would remove that, at the cost of a schema change.
 
 use std::collections::HashMap;
 
@@ -16,7 +22,8 @@ pub const MAX_PARAGRAPHS_SHOWN: usize = 20;
 /// regard to their order, which stays linear.
 const MAX_CELLS: usize = 4_000_000;
 
-/// What changed in one section between two revisions; every delta is `b - a`.
+/// What changed in one section between two revisions; every delta is `b - a`. Paragraphs are as
+/// stored, so a very long paragraph counts as several (see the module notes).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SectionDiff {
     pub words_a: usize,

@@ -134,18 +134,30 @@ pub fn read_chunks(store: &Store, revision_id: i64) -> Result<Vec<StoredChunk>, 
         .map_err(|error| error.to_string())
 }
 
+/// The text of every section of a revision, each as its chunks joined in order, by section label.
+/// A revision with no text gives an empty map.
+pub fn section_texts(
+    store: &Store,
+    revision_id: i64,
+) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let mut parts: std::collections::BTreeMap<String, Vec<String>> =
+        std::collections::BTreeMap::new();
+    for chunk in read_chunks(store, revision_id)? {
+        parts.entry(chunk.section).or_default().push(chunk.text);
+    }
+    Ok(parts
+        .into_iter()
+        .map(|(section, texts)| (section, texts.join(CHUNK_SEPARATOR)))
+        .collect())
+}
+
 /// The text of one section: its chunks joined in order, or `None` when it has no chunk.
 pub fn section_text(
     store: &Store,
     revision_id: i64,
     section: &str,
 ) -> Result<Option<String>, String> {
-    let parts: Vec<String> = read_chunks(store, revision_id)?
-        .into_iter()
-        .filter(|chunk| chunk.section == section)
-        .map(|chunk| chunk.text)
-        .collect();
-    Ok((!parts.is_empty()).then(|| parts.join(CHUNK_SEPARATOR)))
+    Ok(section_texts(store, revision_id)?.remove(section))
 }
 
 /// Records the state of the index of a revision. `IndexState::None` removes the row.
