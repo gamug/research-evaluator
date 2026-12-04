@@ -58,12 +58,50 @@ export type TimelinePoint = {
   overall: number | null;
 };
 
-/** The revisions of a project, oldest first. */
-export async function projectTimeline(projectId: number): Promise<TimelinePoint[]> {
+/** The revisions of a project, oldest first; `null` lists the Unfiled revisions. */
+export async function projectTimeline(projectId: number | null): Promise<TimelinePoint[]> {
   try {
     return await invoke<TimelinePoint[]>('project_timeline', { projectId });
   } catch (reason) {
     throw reasonOf(reason, 'The revisions could not be loaded.');
+  }
+}
+
+/** One revision as the sidebar lists it: no stored report, only what a row shows. */
+export type RevisionRow = {
+  revision_id: number;
+  /** `null` for a revision that belongs to no project (Unfiled). */
+  project_id: number | null;
+  created_at: string;
+  label: string | null;
+  file_name: string | null;
+  overall: number | null;
+};
+
+/** Every revision of every project and every Unfiled one, newest first. */
+export async function listRevisions(): Promise<RevisionRow[]> {
+  try {
+    return await invoke<RevisionRow[]>('list_revisions');
+  } catch (reason) {
+    throw reasonOf(reason, 'The revisions could not be loaded.');
+  }
+}
+
+/** Moves a revision to a project, or to Unfiled with `null`. Rejects with the reason it is refused. */
+export async function moveRevision(revisionId: number, projectId: number | null): Promise<void> {
+  try {
+    await invoke<void>('move_revision', { revisionId, projectId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The revision could not be moved.');
+  }
+}
+
+/** Renames a revision; a blank name removes it, so the revision is shown by its number. */
+export async function renameRevision(revisionId: number, label: string): Promise<void> {
+  try {
+    await invoke<void>('rename_revision', { revisionId, label });
+  } catch (reason) {
+    throw reasonOf(reason, 'The revision could not be renamed.');
   }
 }
 
@@ -162,8 +200,8 @@ export type RevisionIndex = {
   error: string | null;
 };
 
-/** The index state of every revision of a project. */
-export async function listIndexStates(projectId: number): Promise<RevisionIndex[]> {
+/** The index state of every revision of a project; `null` means the Unfiled revisions. */
+export async function listIndexStates(projectId: number | null): Promise<RevisionIndex[]> {
   try {
     return await invoke<RevisionIndex[]>('project_index_state', { projectId });
   } catch (reason) {
