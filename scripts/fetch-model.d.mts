@@ -13,4 +13,6 @@ export function fetchModel(options: {
   destination: string;
   fetchImpl?: typeof fetch;
   log?: (message: string) => void;
+  attempts?: number;
+  pauseMs?: number;
 }): Promise<void>;

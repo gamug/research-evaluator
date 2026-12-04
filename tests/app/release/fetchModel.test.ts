@@ -90,6 +90,61 @@ test('a_server_error_is_reported_and_leaves_nothing', async () => {
   expect(readdirSync(destination)).toEqual([]);
 });
 
+test('a_dropped_connection_is_retried_and_then_succeeds', async () => {
+  const destination = folder();
+  const fetchImpl = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('socket hang up'))
+    .mockResolvedValueOnce(new Response('busy', { status: 502 }))
+    .mockResolvedValueOnce(new Response('the real model'));
+  const messages: string[] = [];
+  await fetchModel({
+    manifest: manifestFor('the real model'),
+    destination,
+    fetchImpl,
+    log: (message: string) => messages.push(message),
+    pauseMs: 0,
+  });
+  expect(fetchImpl).toHaveBeenCalledTimes(3);
+  expect(readFileSync(path.join(destination, 'model.bin'), 'utf-8')).toBe('the real model');
+  expect(messages.filter((m) => m.includes('Trying again'))).toHaveLength(2);
+});
+
+test('it_gives_up_after_three_attempts', async () => {
+  const destination = folder();
+  const fetchImpl = vi.fn(async () => new Response('down', { status: 503 }) as Response);
+  await expect(
+    fetchModel({
+      manifest: manifestFor('x'),
+      destination,
+      fetchImpl,
+      log: () => {},
+      pauseMs: 0,
+    }),
+  ).rejects.toThrow(/503/);
+  expect(fetchImpl).toHaveBeenCalledTimes(3);
+  expect(readdirSync(destination)).toEqual([]);
+});
+
+test('a_checksum_mismatch_and_a_client_error_are_not_retried', async () => {
+  for (const [body, status, pattern] of [
+    ['something else', 200, /SHA-256/],
+    ['missing', 404, /404/],
+  ] as const) {
+    const fetchImpl = respond(body, status);
+    await expect(
+      fetchModel({
+        manifest: manifestFor('the real model'),
+        destination: folder(),
+        fetchImpl,
+        log: () => {},
+        pauseMs: 0,
+      }),
+    ).rejects.toThrow(pattern);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  }
+});
+
 test('sha256_of_a_file_is_its_hex_digest', async () => {
   const destination = folder();
   const file = path.join(destination, 'a.txt');
