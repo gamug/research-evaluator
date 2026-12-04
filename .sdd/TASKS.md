@@ -963,7 +963,7 @@ Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-091 — Chat tab
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-043
 - **Depends on:** TASK-090, TASK-063
 - **Acceptance criteria:** AC-FR029-01
