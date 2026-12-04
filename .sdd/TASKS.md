@@ -934,7 +934,7 @@ Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-042 — Retrieval and answering (backend)
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -948,7 +948,7 @@ Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-090 — Answer a question about a revision
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-042
 - **Depends on:** TASK-089, TASK-032
 - **Acceptance criteria:** AC-FR029-01
