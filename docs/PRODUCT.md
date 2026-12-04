@@ -154,10 +154,25 @@
 #### Exception Flow `UC-007-EX2`: The answer is not in the document
 1. At step 3, if no relevant piece is found, the system says the document does not answer the question and makes no LLM call.
 
+### Use Case `UC-008`: Organise revisions and projects in one workspace (approved by gamug on 2026-12-04)
+
+- **Primary Actor**: Researcher
+- **Preconditions**: `UC-005` is complete.
+- **Triggers**: The user opens the application, or evaluates a document.
+
+#### Basic Flow (Happy Path)
+1. The Researcher sees a sidebar with the revisions that belong to no project (Unfiled) and the projects with their revisions, and can search them.
+2. The Researcher starts an evaluation, chooses a project, Unfiled or a new project to save it to, and, when it finishes, lands on the new revision.
+3. The Researcher renames the revision, moves it to another project, compares it with another revision of its project, chats with it or deletes it.
+4. The Researcher renames, clones or deletes a project from the sidebar.
+
+#### Exception Flow `UC-008-EX1`: The target project has the same content
+1. At step 3, if the target project already holds a revision with the same content, the move is refused with a message and nothing changes.
+
 ### Scope Boundary
 
 - **In scope**: Single-user Windows desktop, PDF/DOCX input, DeepSeek, scoring, PDF report.
-- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03. Change reports and revision chat, `UC-006` and `UC-007`, were approved by gamug on 2026-12-03.)
+- **Out of scope**: Multi-user, cloud sync, plagiarism detection, citation verification, collaborative review, LMS integrations. (Projects with revision history, `UC-005`, were brought forward from Phase 2 on 2026-12-03. Change reports and revision chat, `UC-006` and `UC-007`, were approved by gamug on 2026-12-03. The one-workspace redesign, `UC-008`, was approved on 2026-12-04.)
 
 ---
 
