@@ -902,7 +902,7 @@ Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-086 — Section change report: skill and schema
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-040
 - **Depends on:** TASK-084, TASK-033
 - **Acceptance criteria:** AC-FR027-01

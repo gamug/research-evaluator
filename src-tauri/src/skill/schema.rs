@@ -27,6 +27,8 @@ pub enum SchemaError {
     Invalid(String),
     ScoreOutOfRange,
     EmptyJustification,
+    /// A change report with no summary.
+    EmptySummary,
     MissingEvidence,
     BlankItem,
 }
@@ -39,6 +41,7 @@ impl fmt::Display for SchemaError {
             }
             Self::ScoreOutOfRange => write!(f, "The score was not between 0 and 5."),
             Self::EmptyJustification => write!(f, "The answer had no justification."),
+            Self::EmptySummary => write!(f, "The answer had no summary."),
             Self::MissingEvidence => write!(f, "The answer had no evidence."),
             Self::BlankItem => write!(
                 f,
@@ -123,7 +126,7 @@ pub fn load_prompt(step: Step) -> Prompt {
 
 /// Splits `version: x.y.z` from the instructions. A prompt without the line is a packaging
 /// mistake that the test `every_step_has_a_versioned_prompt` catches; the version is then empty.
-fn split_version(source: &str) -> Prompt {
+pub(crate) fn split_version(source: &str) -> Prompt {
     let source = source.replace("\r\n", "\n");
     let (first, rest) = source.split_once('\n').unwrap_or((source.as_str(), ""));
     match first.trim().strip_prefix("version:") {
