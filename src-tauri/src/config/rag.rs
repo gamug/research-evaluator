@@ -9,6 +9,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::chats::first_chat;
 use super::index_worker::EmbedderLoader;
 use super::revision_text::{index_state, read_chunks_by_id, IndexState};
 use super::store::Store;
@@ -200,8 +201,8 @@ fn exchanges(messages: &[ChatMessage]) -> Vec<Exchange> {
 /// The context the stored chat of a revision gives to a new question: the last
 /// [`HISTORY_EXCHANGES`] exchanges, with the oldest dropped until they fit
 /// [`HISTORY_BUDGET_TOKENS`] (an exchange that alone is over it is left out too).
-pub fn chat_context(store: &Store, revision_id: i64) -> Result<ChatContext, String> {
-    let all = exchanges(&chat_history(store, revision_id)?);
+pub fn chat_context(store: &Store, chat_id: i64) -> Result<ChatContext, String> {
+    let all = exchanges(&chat_history(store, chat_id)?);
     let previous_question = all.last().map(|e| e.question.clone());
     let mut recent: Vec<Exchange> = all
         .into_iter()
@@ -395,7 +396,7 @@ pub async fn ask_revision<P: LlmProvider>(
     base_delay: Duration,
 ) -> Result<Answer, String> {
     check_question(question)?;
-    let context = chat_context(store, revision_id)?;
+    let context = chat_context(store, first_chat(store, revision_id)?)?;
     let excerpts = retrieve_in_context(
         store,
         embedder,
@@ -424,7 +425,9 @@ pub fn keep_exchange(
     question: &str,
     mut answer: Answer,
 ) -> Answer {
-    answer.saved = save_exchange(store, revision_id, question.trim(), &answer).is_ok();
+    answer.saved = first_chat(store, revision_id)
+        .and_then(|chat_id| save_exchange(store, chat_id, question.trim(), &answer))
+        .is_ok();
     answer
 }
 
@@ -510,10 +513,13 @@ impl ChatRole {
     }
 }
 
-/// One message of the chat of a revision.
+/// One message of a chat of a revision.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ChatMessage {
     pub id: i64,
+    pub chat_id: i64,
+    /// The earlier message of the same chat this one quotes, if any.
+    pub reply_to_id: Option<i64>,
     pub role: ChatRole,
     pub content: String,
     /// The labels of the sections an answer used; empty for a question.
@@ -521,11 +527,11 @@ pub struct ChatMessage {
     pub created_at: String,
 }
 
-/// Stores a question and its answer as the next two messages of the revision's chat, together:
-/// either both are kept or neither is.
+/// Stores a question and its answer as the next two messages of a chat, together: either both are
+/// kept or neither is. A chat that does not exist is an error.
 pub fn save_exchange(
     store: &Store,
-    revision_id: i64,
+    chat_id: i64,
     question: &str,
     answer: &Answer,
 ) -> Result<(), String> {
@@ -537,44 +543,63 @@ pub fn save_exchange(
     store
         .with_connection(|connection| {
             let transaction = connection.transaction()?;
-            let insert = "INSERT INTO chat_messages (revision_id, role, content, sources)
-                          VALUES (?1, ?2, ?3, ?4)";
+            let revision_id: i64 = transaction.query_row(
+                "SELECT revision_id FROM chats WHERE id = ?1",
+                [chat_id],
+                |row| row.get(0),
+            )?;
+            let insert = "INSERT INTO chat_messages (revision_id, chat_id, role, content, sources)
+                          VALUES (?1, ?2, ?3, ?4, ?5)";
             transaction.execute(
                 insert,
-                rusqlite::params![revision_id, ChatRole::User.as_str(), question, "[]"],
+                rusqlite::params![
+                    revision_id,
+                    chat_id,
+                    ChatRole::User.as_str(),
+                    question,
+                    "[]"
+                ],
             )?;
             transaction.execute(
                 insert,
-                rusqlite::params![revision_id, ChatRole::Assistant.as_str(), text, sources],
+                rusqlite::params![
+                    revision_id,
+                    chat_id,
+                    ChatRole::Assistant.as_str(),
+                    text,
+                    sources
+                ],
             )?;
             transaction.commit()
         })
         .map_err(|error| error.to_string())
 }
 
-/// The messages of a revision's chat, oldest first. A revision with no chat, or that does not
-/// exist, gives an empty list.
-pub fn chat_history(store: &Store, revision_id: i64) -> Result<Vec<ChatMessage>, String> {
+/// The messages of a chat, oldest first. A chat with no messages, or that does not exist, gives
+/// an empty list.
+pub fn chat_history(store: &Store, chat_id: i64) -> Result<Vec<ChatMessage>, String> {
     store
         .with_connection(|connection| {
             let mut statement = connection.prepare(
-                "SELECT id, role, content, sources, created_at FROM chat_messages
-                  WHERE revision_id = ?1 ORDER BY id",
+                "SELECT id, chat_id, reply_to_id, role, content, sources, created_at
+                   FROM chat_messages WHERE chat_id = ?1 ORDER BY id",
             )?;
-            let rows = statement.query_map([revision_id], |row| {
-                let role: String = row.get(1)?;
-                let sources: String = row.get(3)?;
+            let rows = statement.query_map([chat_id], |row| {
+                let role: String = row.get(3)?;
+                let sources: String = row.get(5)?;
                 Ok(ChatMessage {
                     id: row.get(0)?,
+                    chat_id: row.get(1)?,
+                    reply_to_id: row.get(2)?,
                     role: if role == "user" {
                         ChatRole::User
                     } else {
                         ChatRole::Assistant
                     },
-                    content: row.get(2)?,
+                    content: row.get(4)?,
                     // A list that cannot be read is shown as no sources, not as a failure.
                     sources: serde_json::from_str(&sources).unwrap_or_default(),
-                    created_at: row.get(4)?,
+                    created_at: row.get(6)?,
                 })
             })?;
             rows.collect()
@@ -582,15 +607,11 @@ pub fn chat_history(store: &Store, revision_id: i64) -> Result<Vec<ChatMessage>,
         .map_err(|error| error.to_string())
 }
 
-/// Removes every message of a revision's chat, and returns how many there were. The chats of
-/// other revisions are not touched.
-pub fn clear_chat(store: &Store, revision_id: i64) -> Result<usize, String> {
+/// Removes every message of a chat, and returns how many there were. Other chats are not touched.
+pub fn clear_chat(store: &Store, chat_id: i64) -> Result<usize, String> {
     store
         .with_connection(|connection| {
-            connection.execute(
-                "DELETE FROM chat_messages WHERE revision_id = ?1",
-                [revision_id],
-            )
+            connection.execute("DELETE FROM chat_messages WHERE chat_id = ?1", [chat_id])
         })
         .map_err(|error| error.to_string())
 }
@@ -608,5 +629,5 @@ pub fn clear_chat_unless_asking(
                 .to_owned(),
         );
     };
-    clear_chat(store, revision_id)
+    clear_chat(store, first_chat(store, revision_id)?)
 }

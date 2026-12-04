@@ -1,11 +1,13 @@
 //! The chat of each revision is kept with it (FR-030, adr-017): migration 007, reading it back,
 //! clearing it, and deleting it with the revision. Nothing here calls the language model.
 
+use research_evaluator_lib::config::chats::first_chat;
 use research_evaluator_lib::config::projects::{
     clone_project, create_project, delete_project, delete_revision,
 };
 use research_evaluator_lib::config::rag::{
-    chat_history, clear_chat, clear_chat_unless_asking, save_exchange, Answer, AskLock, ChatRole,
+    chat_history, clear_chat, clear_chat_unless_asking, save_exchange, Answer, AskLock,
+    ChatMessage, ChatRole,
 };
 use research_evaluator_lib::config::store::Store;
 use rusqlite::Connection;
@@ -58,6 +60,17 @@ fn count(path: &std::path::Path) -> i64 {
         .unwrap()
 }
 
+fn chats_of(path: &std::path::Path, revision: i64) -> i64 {
+    Connection::open(path)
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM chats WHERE revision_id = ?1",
+            [revision],
+            |r| r.get(0),
+        )
+        .unwrap()
+}
+
 fn version(path: &std::path::Path) -> i32 {
     Connection::open(path)
         .unwrap()
@@ -65,18 +78,31 @@ fn version(path: &std::path::Path) -> i32 {
         .unwrap()
 }
 
+/// The test helpers speak of a revision; its messages live in its first chat.
+fn say(store: &Store, revision: i64, question: &str, answer: &Answer) -> Result<(), String> {
+    save_exchange(store, first_chat(store, revision)?, question, answer)
+}
+
+fn history(store: &Store, revision: i64) -> Result<Vec<ChatMessage>, String> {
+    chat_history(store, first_chat(store, revision)?)
+}
+
+fn wipe(store: &Store, revision: i64) -> Result<usize, String> {
+    clear_chat(store, first_chat(store, revision)?)
+}
+
 #[test]
 fn an_exchange_is_stored_as_a_question_then_its_answer() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    save_exchange(
+    say(
         &f.store,
         revision,
         "How was the sample selected?",
         &answer("By stratified sampling.", &["methodology", "results"]),
     )
     .unwrap();
-    let history = chat_history(&f.store, revision).unwrap();
+    let history = history(&f.store, revision).unwrap();
     assert_eq!(history.len(), 2);
     assert_eq!(history[0].role, ChatRole::User);
     assert_eq!(history[0].content, "How was the sample selected?");
@@ -93,7 +119,7 @@ fn the_history_is_in_the_order_it_was_asked() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
     for n in 0..4 {
-        save_exchange(
+        say(
             &f.store,
             revision,
             &format!("Q{n}"),
@@ -101,7 +127,7 @@ fn the_history_is_in_the_order_it_was_asked() {
         )
         .unwrap();
     }
-    let texts: Vec<String> = chat_history(&f.store, revision)
+    let texts: Vec<String> = history(&f.store, revision)
         .unwrap()
         .into_iter()
         .map(|m| m.content)
@@ -116,10 +142,10 @@ fn history_is_per_revision() {
         add_revision(&f.path, f.project, "a"),
         add_revision(&f.path, f.project, "b"),
     );
-    save_exchange(&f.store, a, "About a", &answer("Answer a", &[])).unwrap();
-    save_exchange(&f.store, b, "About b", &answer("Answer b", &[])).unwrap();
+    say(&f.store, a, "About a", &answer("Answer a", &[])).unwrap();
+    say(&f.store, b, "About b", &answer("Answer b", &[])).unwrap();
     let of = |revision| -> Vec<String> {
-        chat_history(&f.store, revision)
+        history(&f.store, revision)
             .unwrap()
             .into_iter()
             .map(|m| m.content)
@@ -133,7 +159,8 @@ fn history_is_per_revision() {
 fn a_revision_with_no_chat_has_an_empty_history() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    assert!(chat_history(&f.store, revision).unwrap().is_empty());
+    assert!(history(&f.store, revision).unwrap().is_empty());
+    // A chat that does not exist has no messages either.
     assert!(chat_history(&f.store, 9999).unwrap().is_empty());
 }
 
@@ -141,11 +168,11 @@ fn a_revision_with_no_chat_has_an_empty_history() {
 fn history_survives_a_restart() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    save_exchange(&f.store, revision, "Kept?", &answer("Kept.", &["problem"])).unwrap();
+    say(&f.store, revision, "Kept?", &answer("Kept.", &["problem"])).unwrap();
     let path = f.path.clone();
     drop(f.store);
     let reopened = Store::open(&path).unwrap();
-    let history = chat_history(&reopened, revision).unwrap();
+    let history = history(&reopened, revision).unwrap();
     assert_eq!(history.len(), 2);
     assert_eq!(history[1].sources, ["problem"]);
 }
@@ -155,14 +182,14 @@ fn text_with_quotes_newlines_and_accents_comes_back_as_it_went() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
     let question = "¿Qué dice \"la muestra\"?\nSegunda línea — con 'comillas' y emoji 🙂";
-    save_exchange(
+    say(
         &f.store,
         revision,
         question,
         &answer("Respuesta: «ok»\n\nOtra línea.", &["conclusions"]),
     )
     .unwrap();
-    let history = chat_history(&f.store, revision).unwrap();
+    let history = history(&f.store, revision).unwrap();
     assert_eq!(history[0].content, question);
     assert_eq!(history[1].content, "Respuesta: «ok»\n\nOtra línea.");
 }
@@ -174,59 +201,64 @@ fn clearing_removes_only_that_revisions_messages() {
         add_revision(&f.path, f.project, "a"),
         add_revision(&f.path, f.project, "b"),
     );
-    save_exchange(&f.store, a, "Qa", &answer("Aa", &[])).unwrap();
-    save_exchange(&f.store, a, "Qa2", &answer("Aa2", &[])).unwrap();
-    save_exchange(&f.store, b, "Qb", &answer("Ab", &[])).unwrap();
-    assert_eq!(clear_chat(&f.store, a).unwrap(), 4);
-    assert!(chat_history(&f.store, a).unwrap().is_empty());
-    assert_eq!(chat_history(&f.store, b).unwrap().len(), 2);
+    say(&f.store, a, "Qa", &answer("Aa", &[])).unwrap();
+    say(&f.store, a, "Qa2", &answer("Aa2", &[])).unwrap();
+    say(&f.store, b, "Qb", &answer("Ab", &[])).unwrap();
+    assert_eq!(wipe(&f.store, a).unwrap(), 4);
+    assert!(history(&f.store, a).unwrap().is_empty());
+    assert_eq!(history(&f.store, b).unwrap().len(), 2);
     // Clearing an empty chat is not an error.
-    assert_eq!(clear_chat(&f.store, a).unwrap(), 0);
+    assert_eq!(wipe(&f.store, a).unwrap(), 0);
 }
 
 #[test]
-fn deleting_a_revision_removes_its_chat() {
+fn deleting_a_revision_deletes_its_chats_and_messages() {
     let f = fixture();
     let (a, b) = (
         add_revision(&f.path, f.project, "a"),
         add_revision(&f.path, f.project, "b"),
     );
-    save_exchange(&f.store, a, "Qa", &answer("Aa", &[])).unwrap();
-    save_exchange(&f.store, b, "Qb", &answer("Ab", &[])).unwrap();
+    say(&f.store, a, "Qa", &answer("Aa", &[])).unwrap();
+    say(&f.store, b, "Qb", &answer("Ab", &[])).unwrap();
     delete_revision(&f.store, a).unwrap();
     assert_eq!(
         count(&f.path),
         2,
         "only the other revision's messages are left"
     );
-    assert!(chat_history(&f.store, a).unwrap().is_empty());
+    assert_eq!(chats_of(&f.path, a), 0, "its chats went with it");
 }
 
 #[test]
 fn deleting_the_project_removes_the_chats_of_its_revisions() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    save_exchange(&f.store, revision, "Q", &answer("A", &[])).unwrap();
+    say(&f.store, revision, "Q", &answer("A", &[])).unwrap();
     delete_project(&f.store, f.project).unwrap();
     assert_eq!(count(&f.path), 0);
 }
 
 #[test]
-fn a_clone_starts_with_no_chat() {
+fn a_cloned_project_has_no_chats() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    save_exchange(&f.store, revision, "Q", &answer("A", &["problem"])).unwrap();
+    say(&f.store, revision, "Q", &answer("A", &["problem"])).unwrap();
     let copy = clone_project(&f.store, f.project, "Copy").unwrap();
     assert_eq!(count(&f.path), 2, "the clone added no message");
+    let chats: i64 = Connection::open(&f.path)
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM chats", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(chats, 1, "the clone added no chat");
     // The original keeps its own, and deleting the clone does not touch them.
     delete_project(&f.store, copy).unwrap();
-    assert_eq!(chat_history(&f.store, revision).unwrap().len(), 2);
+    assert_eq!(history(&f.store, revision).unwrap().len(), 2);
 }
 
 #[test]
 fn an_exchange_is_stored_whole_or_not_at_all() {
     let f = fixture();
-    // No such revision: the foreign key refuses the question, so the answer must not be left alone.
+    // No such chat: nothing is stored, so the answer must not be left alone.
     assert!(save_exchange(&f.store, 9999, "Q", &answer("A", &[])).is_err());
     assert_eq!(count(&f.path), 0);
 }
@@ -276,7 +308,7 @@ fn migration_007_applies_once_and_keeps_what_was_there() {
     assert_eq!(version(&path), 6);
     let revision = add_revision(&path, 1, "a");
     let store = Store::open(&path).unwrap();
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
     assert_eq!(count(&path), 0);
     let kept: i64 = Connection::open(&path)
         .unwrap()
@@ -287,10 +319,10 @@ fn migration_007_applies_once_and_keeps_what_was_there() {
         )
         .unwrap();
     assert_eq!(kept, 1);
-    save_exchange(&store, revision, "Q", &answer("A", &[])).unwrap();
+    say(&store, revision, "Q", &answer("A", &[])).unwrap();
     drop(store);
     Store::open(&path).unwrap();
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
     assert_eq!(count(&path), 2, "opening again did not apply it again");
 }
 
@@ -298,13 +330,13 @@ fn migration_007_applies_once_and_keeps_what_was_there() {
 fn a_chat_is_not_cleared_while_a_question_about_it_is_being_answered() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    save_exchange(&f.store, revision, "Q", &answer("A", &[])).unwrap();
+    say(&f.store, revision, "Q", &answer("A", &[])).unwrap();
     let lock = AskLock::default();
     let asking = lock.acquire(revision).unwrap();
     // The answer to the question in flight would be stored after the clearing and appear again.
     let refused = clear_chat_unless_asking(&f.store, &lock, revision).unwrap_err();
     assert!(refused.contains("being answered"), "{refused}");
-    assert_eq!(chat_history(&f.store, revision).unwrap().len(), 2);
+    assert_eq!(history(&f.store, revision).unwrap().len(), 2);
     drop(asking);
     assert_eq!(
         clear_chat_unless_asking(&f.store, &lock, revision).unwrap(),
@@ -318,10 +350,10 @@ fn a_chat_is_not_cleared_while_a_question_about_it_is_being_answered() {
 fn an_empty_question_or_answer_is_never_stored() {
     let f = fixture();
     let revision = add_revision(&f.path, f.project, "a");
-    assert!(save_exchange(&f.store, revision, "   ", &answer("A", &[])).is_err());
-    assert!(save_exchange(&f.store, revision, "Q", &answer("  ", &[])).is_err());
+    assert!(say(&f.store, revision, "   ", &answer("A", &[])).is_err());
+    assert!(say(&f.store, revision, "Q", &answer("  ", &[])).is_err());
     assert_eq!(count(&f.path), 0);
     // What is stored has no stray spaces around it.
-    save_exchange(&f.store, revision, "  Q  ", &answer("A", &[])).unwrap();
-    assert_eq!(chat_history(&f.store, revision).unwrap()[0].content, "Q");
+    say(&f.store, revision, "  Q  ", &answer("A", &[])).unwrap();
+    assert_eq!(history(&f.store, revision).unwrap()[0].content, "Q");
 }

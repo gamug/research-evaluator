@@ -1,6 +1,7 @@
 //! Revisions that belong to no project ("Unfiled", FR-032): the queries accept "no project",
 //! deleting or cloning a project leaves them alone, and they cannot be compared.
 
+use research_evaluator_lib::config::chats::first_chat;
 use research_evaluator_lib::config::compare::compare_revisions;
 use research_evaluator_lib::config::projects::{
     clone_project, create_project, delete_project, find_duplicate, list_projects, list_revisions,
@@ -126,11 +127,13 @@ fn cloning_a_project_does_not_copy_unfiled_revisions_or_chat() {
     let project = create_project(&f.store, "Thesis").unwrap();
     let original = add(&f, Some(project), "filed", "2026-03-01T10:00:00Z");
     add(&f, None, "loose", "2026-03-02T10:00:00Z");
+    let original_chat = first_chat(&f.store, original).unwrap();
     Connection::open(&f.path)
         .unwrap()
         .execute(
-            "INSERT INTO chat_messages (revision_id, role, content) VALUES (?1, 'user', 'hi')",
-            [original],
+            "INSERT INTO chat_messages (revision_id, chat_id, role, content)
+             VALUES (?1, ?2, 'user', 'hi')",
+            rusqlite::params![original, original_chat],
         )
         .unwrap();
 
@@ -139,10 +142,9 @@ fn cloning_a_project_does_not_copy_unfiled_revisions_or_chat() {
     assert_eq!(project_timeline(&f.store, None).unwrap().len(), 1);
     let cloned = project_timeline(&f.store, Some(copy)).unwrap();
     assert_eq!(cloned.len(), 1);
-    assert!(chat_history(&f.store, cloned[0].revision_id)
-        .unwrap()
-        .is_empty());
-    assert_eq!(chat_history(&f.store, original).unwrap().len(), 1);
+    let cloned_chat = first_chat(&f.store, cloned[0].revision_id).unwrap();
+    assert!(chat_history(&f.store, cloned_chat).unwrap().is_empty());
+    assert_eq!(chat_history(&f.store, original_chat).unwrap().len(), 1);
 }
 
 #[test]
