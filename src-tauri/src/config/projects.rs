@@ -126,7 +126,17 @@ pub fn rename_project(store: &Store, id: i64, name: &str) -> Result<(), String> 
 pub fn delete_project(store: &Store, id: i64) -> Result<(), String> {
     let changed = store
         .with_connection(|connection| {
-            connection.execute("DELETE FROM projects WHERE id = ?1", [id])
+            let transaction = connection.transaction()?;
+            // The vector table has no foreign key, so its rows go first, in the same transaction.
+            transaction.execute(
+                "DELETE FROM chunk_vectors WHERE chunk_id IN
+                   (SELECT c.id FROM revision_chunks c
+                      JOIN revisions r ON r.id = c.revision_id WHERE r.project_id = ?1)",
+                [id],
+            )?;
+            let changed = transaction.execute("DELETE FROM projects WHERE id = ?1", [id])?;
+            transaction.commit()?;
+            Ok(changed)
         })
         .map_err(|error| error.to_string())?;
     if changed == 0 {
@@ -253,7 +263,17 @@ pub fn get_revision(store: &Store, revision_id: i64) -> Result<serde_json::Value
 pub fn delete_revision(store: &Store, revision_id: i64) -> Result<(), String> {
     let changed = store
         .with_connection(|connection| {
-            connection.execute("DELETE FROM revisions WHERE id = ?1", [revision_id])
+            let transaction = connection.transaction()?;
+            // The vector table has no foreign key, so its rows go first, in the same transaction.
+            transaction.execute(
+                "DELETE FROM chunk_vectors WHERE chunk_id IN
+                   (SELECT id FROM revision_chunks WHERE revision_id = ?1)",
+                [revision_id],
+            )?;
+            let changed =
+                transaction.execute("DELETE FROM revisions WHERE id = ?1", [revision_id])?;
+            transaction.commit()?;
+            Ok(changed)
         })
         .map_err(|error| error.to_string())?;
     if changed == 0 {
@@ -289,17 +309,68 @@ pub fn clone_project(store: &Store, source_id: i64, new_name: &str) -> Result<i6
                 params![name, source_id],
             )?;
             let new_id = transaction.last_insert_rowid();
-            transaction.execute(
-                "INSERT INTO revisions
-                   (project_id, created_at, label, file_name, content_hash, section_hashes,
-                    overall, payload)
-                 SELECT ?1, created_at, label, file_name, content_hash, section_hashes,
-                        overall, payload
-                 FROM revisions WHERE project_id = ?2 ORDER BY id",
-                params![new_id, source_id],
-            )?;
+            let originals: Vec<i64> = transaction
+                .prepare("SELECT id FROM revisions WHERE project_id = ?1 ORDER BY id")?
+                .query_map([source_id], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            for original in originals {
+                transaction.execute(
+                    "INSERT INTO revisions
+                       (project_id, created_at, label, file_name, content_hash, section_hashes,
+                        overall, payload)
+                     SELECT ?1, created_at, label, file_name, content_hash, section_hashes,
+                            overall, payload
+                     FROM revisions WHERE id = ?2",
+                    params![new_id, original],
+                )?;
+                let copy = transaction.last_insert_rowid();
+                copy_text(&transaction, original, copy)?;
+            }
             transaction.commit()?;
             Ok(Ok(new_id))
         })
         .map_err(|error| error.to_string())?
+}
+
+/// Copies the chunks, the vectors and the index state of one revision to its clone, inside the
+/// clone's transaction. The copy has its own chunk ids. An index that is not finished
+/// (`pending` or `indexing`) is not copied: its text is not stored yet and its job belongs to
+/// the source revision.
+fn copy_text(
+    transaction: &rusqlite::Transaction<'_>,
+    original: i64,
+    copy: i64,
+) -> Result<(), rusqlite::Error> {
+    transaction.execute(
+        "INSERT INTO revision_chunks (revision_id, ordinal, section, text)
+         SELECT ?1, ordinal, section, text FROM revision_chunks
+         WHERE revision_id = ?2 ORDER BY ordinal",
+        params![copy, original],
+    )?;
+    let pairs: Vec<(i64, i64)> = transaction
+        .prepare(
+            "SELECT o.id, n.id FROM revision_chunks o
+               JOIN revision_chunks n ON n.ordinal = o.ordinal
+             WHERE o.revision_id = ?1 AND n.revision_id = ?2",
+        )?
+        .query_map(params![original, copy], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<_, _>>()?;
+    // One insert per vector, on purpose: each copy needs its own new chunk id, and a revision has
+    // about a hundred chunks. A bulk insert would have to keep that old-to-new mapping straight.
+    for (old_chunk, new_chunk) in pairs {
+        transaction.execute(
+            "INSERT INTO chunk_vectors (chunk_id, revision_id, embedding)
+             SELECT ?1, ?2, embedding FROM chunk_vectors WHERE chunk_id = ?3",
+            params![new_chunk, copy, old_chunk],
+        )?;
+    }
+    transaction.execute(
+        "INSERT INTO revision_index (revision_id, state, model, error, updated_at)
+         SELECT ?1, state, model, error, updated_at FROM revision_index
+         WHERE revision_id = ?2 AND state IN ('ready', 'failed')",
+        params![copy, original],
+    )?;
+    Ok(())
 }
