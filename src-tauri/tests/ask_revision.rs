@@ -5,6 +5,7 @@
 use std::sync::Mutex;
 use std::time::Duration;
 
+use research_evaluator_lib::config::chats::first_chat;
 use research_evaluator_lib::config::projects::create_project;
 use research_evaluator_lib::config::rag::{
     ask_revision, chat_history, keep_exchange, load_prompt, save_exchange, system_prompt, Answer,
@@ -443,7 +444,7 @@ async fn every_question_and_answer_is_stored_in_the_chat() {
     let provider = Provider::replying(GOOD);
     let answer = ask(&f, &provider, QUESTION, true).await.unwrap();
     assert!(answer.saved);
-    let history = chat_history(&f.store, f.revision).unwrap();
+    let history = chat_history(&f.store, first_chat(&f.store, f.revision).unwrap()).unwrap();
     assert_eq!(history.len(), 2);
     assert_eq!(
         (history[0].role, history[0].content.as_str()),
@@ -467,7 +468,7 @@ async fn an_answer_given_here_is_stored_too() {
     .await
     .unwrap();
     assert!(answer.saved);
-    let history = chat_history(&f.store, f.revision).unwrap();
+    let history = chat_history(&f.store, first_chat(&f.store, f.revision).unwrap()).unwrap();
     assert_eq!(history[1].content, NOT_FOUND);
 }
 
@@ -482,7 +483,11 @@ async fn a_question_that_was_not_answered_is_not_stored() {
     assert!(ask(&f, &failing, QUESTION, true).await.is_err());
     let malformed = Provider::replying("not json");
     assert!(ask(&f, &malformed, QUESTION, true).await.is_err());
-    assert!(chat_history(&f.store, f.revision).unwrap().is_empty());
+    assert!(
+        chat_history(&f.store, first_chat(&f.store, f.revision).unwrap())
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -507,7 +512,13 @@ fn earlier(f: &Fixture, question: &str, answer_text: &str) {
         excerpts_sent: 1,
         saved: false,
     };
-    save_exchange(&f.store, f.revision, question, &answer).unwrap();
+    save_exchange(
+        &f.store,
+        first_chat(&f.store, f.revision).unwrap(),
+        question,
+        &answer,
+    )
+    .unwrap();
 }
 
 fn history_of(provider: &Provider) -> Vec<(String, String)> {

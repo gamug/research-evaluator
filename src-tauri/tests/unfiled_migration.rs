@@ -105,7 +105,7 @@ fn a_version_7_database_keeps_every_row_through_the_upgrade() {
     let store = Store::open(&path).unwrap();
     drop(store);
 
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
     for (table, rows) in [
         ("projects", 1),
         ("revisions", 2),
@@ -219,7 +219,7 @@ fn a_fresh_database_is_at_version_8_and_project_id_may_be_null() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.db");
     Store::open(&path).unwrap();
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
     let not_null: i64 = Connection::open(&path)
         .unwrap()
         .query_row(
@@ -273,6 +273,6 @@ fn a_database_that_already_had_an_orphan_row_still_upgrades() {
         .unwrap();
     drop(connection);
     Store::open(&path).unwrap();
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
     assert_eq!(count(&path, "chat_messages"), 2);
 }

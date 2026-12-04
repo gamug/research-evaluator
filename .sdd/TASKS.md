@@ -1190,7 +1190,7 @@ Parent: FR-034. Proposed 2026-12-04 (`PLAN.md`, Chat interface). Needs its own p
 
 ### TASK-114 — Migration 009: chats, and the existing messages kept
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-050
 - **Depends on:** WI-044, WI-045 (complete)
 - **Acceptance criteria:** AC-FR034-01

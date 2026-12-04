@@ -193,11 +193,11 @@ fn migration_005_applies_once_on_an_existing_database() {
     assert_eq!(version(&path), 4);
     let store = Store::open(&path).unwrap();
     // Opening brings it to the latest version, which includes migration 005.
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
     assert!(vec_version(&store).is_ok());
     drop(store);
     Store::open(&path).unwrap();
-    assert_eq!(version(&path), 8);
+    assert_eq!(version(&path), 9);
 }
 
 #[test]

@@ -6,6 +6,7 @@ use std::time::Duration;
 use tauri::State;
 
 use crate::commands::evaluation::{evaluation_provider, require_consent};
+use crate::config::chats::first_chat;
 use crate::config::compare::{self, Comparison};
 use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
@@ -149,7 +150,7 @@ pub async fn ask_revision(
     );
     let (context, excerpts) = tauri::async_runtime::spawn_blocking(move || {
         let model = embedder.get().map_err(|error| error.to_string())?;
-        let context = chat_context(&owned, revision_id)?;
+        let context = chat_context(&owned, first_chat(&owned, revision_id)?)?;
         let excerpts = retrieve_in_context(
             &owned,
             model.as_ref(),
@@ -188,7 +189,7 @@ pub async fn ask_revision(
 /// The messages of a revision's chat, oldest first.
 #[tauri::command]
 pub fn chat_history(store: State<'_, Store>, revision_id: i64) -> Result<Vec<ChatMessage>, String> {
-    read_chat(&store, revision_id)
+    read_chat(&store, first_chat(&store, revision_id)?)
 }
 
 /// Removes the chat of a revision, after the window has asked the person. Returns how many

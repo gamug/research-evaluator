@@ -1,5 +1,6 @@
 //! Moving a revision to another project (or to Unfiled) and renaming it (FR-032).
 
+use research_evaluator_lib::config::chats::first_chat;
 use research_evaluator_lib::config::projects::{
     create_project, move_revision, project_timeline, rename_revision,
 };
@@ -198,17 +199,19 @@ fn moving_keeps_the_chat_the_text_and_the_index_of_the_revision() {
             [revision],
         )
         .unwrap();
+    let chat = first_chat(&f.store, revision).unwrap();
     connection
         .execute(
-            "INSERT INTO chat_messages (revision_id, role, content) VALUES (?1, 'user', 'hi')",
-            [revision],
+            "INSERT INTO chat_messages (revision_id, chat_id, role, content)
+             VALUES (?1, ?2, 'user', 'hi')",
+            rusqlite::params![revision, chat],
         )
         .unwrap();
 
     move_revision(&f.store, revision, Some(two)).unwrap();
 
     assert_eq!(count(&f, "revision_chunks"), 1);
-    assert_eq!(chat_history(&f.store, revision).unwrap().len(), 1);
+    assert_eq!(chat_history(&f.store, chat).unwrap().len(), 1);
     let states = project_index_states(&f.store, Some(two)).unwrap();
     assert_eq!(states.len(), 1);
     assert_eq!(states[0].1.state, IndexState::Ready);
