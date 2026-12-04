@@ -39,6 +39,7 @@ pub fn run() {
             app.manage(store);
             app.manage(session);
             app.manage(worker);
+            app.manage(config::change_report::ReportLock::default());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -75,7 +76,10 @@ pub fn run() {
             commands::projects::clone_project,
             commands::indexing::project_index_state,
             commands::indexing::retry_index,
-            commands::projects::index_revision_from_file
+            commands::projects::index_revision_from_file,
+            commands::change_reports::estimate_change_reports,
+            commands::change_reports::list_change_reports,
+            commands::change_reports::write_change_reports
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");

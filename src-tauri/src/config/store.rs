@@ -15,6 +15,10 @@ const MIGRATIONS: &[(i32, &str)] = &[
     (3, include_str!("../../migrations/003_projects.sql")),
     (4, include_str!("../../migrations/004_revision_text.sql")),
     (5, include_str!("../../migrations/005_vectors.sql")),
+    (
+        6,
+        include_str!("../../migrations/006_comparison_reports.sql"),
+    ),
 ];
 
 /// Why a store operation failed.
@@ -144,21 +148,29 @@ impl Store {
         Ok(connection.last_insert_rowid())
     }
 
-    /// Replaces the scores of a revision, for a retried step. The content does not change.
+    /// Replaces the scores of a revision, for a retried step. The content does not change. The
+    /// change reports of any comparison that includes the revision are deleted in the same
+    /// transaction: they were built on the evaluation that is being replaced.
     pub fn update_revision_result(
         &self,
         id: i64,
         overall: Option<f64>,
         payload: &str,
     ) -> Result<(), StoreError> {
-        let connection = self.lock();
-        let changed = connection.execute(
+        let mut connection = self.lock();
+        let transaction = connection.transaction()?;
+        let changed = transaction.execute(
             "UPDATE revisions SET overall = ?1, payload = ?2 WHERE id = ?3",
             params![overall, payload, id],
         )?;
         if changed == 0 {
             return Err(StoreError("the revision no longer exists".to_owned()));
         }
+        transaction.execute(
+            "DELETE FROM comparison_reports WHERE revision_a = ?1 OR revision_b = ?1",
+            [id],
+        )?;
+        transaction.commit()?;
         Ok(())
     }
 
