@@ -382,3 +382,15 @@ test('the_confirmation_lasts_for_the_session_not_for_one_revision', async () => 
   expect(mocks.asked).toEqual([[9, 'Q2?', true]]);
   expect(screen.queryByRole('alertdialog')).toBeNull();
 });
+
+test('focus_goes_back_to_the_box_when_the_notice_closes', async () => {
+  refuseUntilConfirmed();
+  open();
+  ask('Q?');
+  fireEvent.click(within(await notice()).getByRole('button', { name: 'Cancel' }));
+  expect(document.activeElement).toBe(box());
+  ask('Q?');
+  fireEvent.click(within(await notice()).getByRole('button', { name: 'Send to DeepSeek' }));
+  await screen.findByText('By sampling.');
+  expect(document.activeElement).toBe(box());
+});

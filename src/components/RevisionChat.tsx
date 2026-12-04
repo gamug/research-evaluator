@@ -83,6 +83,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   // The question waiting for the person to agree to send it, with what is sent.
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const hintId = useId();
   const noticeId = useId();
@@ -138,6 +139,8 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   const agree = () => {
     if (awaiting === null) return;
     confirmChat();
+    // The notice goes away with its button, so the focus is given back to the box.
+    input.current?.focus();
     void run(awaiting);
   };
 
@@ -150,6 +153,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
       return last?.role === 'user' && last.text === awaiting ? now.slice(0, -1) : now;
     });
     setAwaiting(null);
+    input.current?.focus();
   };
 
   useEffect(() => {
@@ -259,6 +263,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
       </p>
       <div className="flex items-end gap-2">
         <textarea
+          ref={input}
           aria-label="Question"
           value={draft}
           disabled={!ready}
