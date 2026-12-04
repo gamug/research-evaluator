@@ -270,7 +270,7 @@ test('the_compare_picker_lists_only_revisions_of_the_same_project', async () => 
   const picker = screen.getByLabelText('Compare with') as HTMLSelectElement;
   const names = Array.from(picker.options).map((o) => o.text);
   // The revision itself, the other project's revision and the Unfiled one are not offered.
-  expect(names).toEqual(['Choose a revision', 'first draft', 'third']);
+  expect(names).toEqual(['Choose a revision', 'first draft · 2026-01-10', 'third · 2026-03-10']);
 });
 
 test('choosing_a_sibling_shows_the_comparison_with_the_older_revision_first', async () => {
@@ -546,4 +546,13 @@ test('another_revision_of_another_project_reads_that_projects_index_states', asy
   state.indexes = [{ revision_id: 4, state: 'ready', error: null }];
   view.again({ row: other });
   expect(await screen.findByText('Ready for chat')).toBeTruthy();
+});
+
+test('revisions_with_the_same_name_can_be_told_apart_in_the_picker', () => {
+  const a = make(11, 7, '2026-05-01T10:00:00Z', 'draft');
+  const b = make(12, 7, '2026-05-09T10:00:00Z', 'draft');
+  show(first, { tab: 'compare', siblings: [first, a, b] });
+  const picker = screen.getByLabelText('Compare with') as HTMLSelectElement;
+  const names = Array.from(picker.options).map((o) => o.text);
+  expect(names).toEqual(['Choose a revision', 'draft · 2026-05-01', 'draft · 2026-05-09']);
 });

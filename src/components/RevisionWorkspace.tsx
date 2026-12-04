@@ -204,7 +204,7 @@ export default function RevisionWorkspace({
                 <option value="">Choose a revision</option>
                 {others.map((s) => (
                   <option key={s.revision_id} value={s.revision_id}>
-                    {nameOf(s)}
+                    {`${nameOf(s)} · ${s.created_at.slice(0, 10)}`}
                   </option>
                 ))}
               </select>
