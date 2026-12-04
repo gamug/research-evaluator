@@ -12,6 +12,7 @@ use crate::config::history::{
     persist_evaluations_with, save_if_enabled, save_revision, set_persist_evaluations_with,
     update_revision,
 };
+use crate::config::index_worker::IndexHandle;
 use crate::config::projects::find_duplicate;
 use crate::config::secrets::os_store;
 use crate::config::store::Store;
@@ -90,6 +91,9 @@ pub struct EvaluationSession {
     inner: Mutex<SessionState>,
     /// Kept outside the lock so cancelling never waits for a run.
     cancel: CancelToken,
+    /// Where a saved revision is queued to have its text indexed in the background. Absent in
+    /// tests and tools that do not index.
+    indexer: std::sync::OnceLock<IndexHandle>,
 }
 
 impl EvaluationSession {
@@ -98,6 +102,19 @@ impl EvaluationSession {
         self.inner
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    /// Sets the queue that revisions are indexed through. It can be set once.
+    pub fn set_indexer(&self, indexer: IndexHandle) {
+        let _ = self.indexer.set(indexer);
+    }
+
+    /// Queues the text of a saved revision for indexing. A failure to queue is not an error for
+    /// the evaluation: the revision is kept and the text can be added later.
+    fn queue_index(&self, revision_id: i64, document: &Document) {
+        if let Some(indexer) = self.indexer.get() {
+            let _ = indexer.enqueue(revision_id, document.clone());
+        }
     }
 
     /// Starts a new evaluation of `document`; earlier results are dropped.
@@ -591,6 +608,8 @@ fn save_in_project(
                 report,
             )?;
             session.set_revision(id);
+            // After the revision is stored, and without waiting: the evaluation is returned first.
+            session.queue_index(id, document);
             Ok(())
         }
     }

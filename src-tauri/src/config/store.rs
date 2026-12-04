@@ -2,7 +2,7 @@
 
 use std::fmt;
 use std::path::Path;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -53,9 +53,11 @@ pub struct NewRevision<'a> {
     pub payload: &'a str,
 }
 
-/// Key/value settings in a SQLite file. It is safe to share between threads.
+/// Key/value settings in a SQLite file. It is safe to share between threads. A clone shares the
+/// same connection, so the background indexer and the commands see the same database.
+#[derive(Clone)]
 pub struct Store {
-    connection: Mutex<Connection>,
+    connection: Arc<Mutex<Connection>>,
 }
 
 impl Store {
@@ -80,7 +82,7 @@ impl Store {
         connection.pragma_update(None, "foreign_keys", true)?;
         migrate(&mut connection, migrations)?;
         Ok(Self {
-            connection: Mutex::new(connection),
+            connection: Arc::new(Mutex::new(connection)),
         })
     }
 

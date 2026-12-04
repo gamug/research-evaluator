@@ -817,7 +817,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-078 — Background worker
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-037
 - **Depends on:** TASK-077, TASK-058
 - **Acceptance criteria:** AC-FR028-01
