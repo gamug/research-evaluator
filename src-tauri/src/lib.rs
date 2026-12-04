@@ -83,6 +83,8 @@ pub fn run() {
             commands::projects::get_revision,
             commands::projects::compare_revisions,
             commands::projects::delete_revision,
+            commands::projects::move_revision,
+            commands::projects::rename_revision,
             commands::projects::clone_project,
             commands::indexing::project_index_state,
             commands::indexing::retry_index,

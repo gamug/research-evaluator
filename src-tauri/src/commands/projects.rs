@@ -78,6 +78,26 @@ pub fn delete_revision(store: State<'_, Store>, revision_id: i64) -> Result<(), 
     projects::delete_revision(&store, revision_id)
 }
 
+/// Moves a revision to a project, or to Unfiled when `project_id` is none.
+#[tauri::command]
+pub fn move_revision(
+    store: State<'_, Store>,
+    revision_id: i64,
+    project_id: Option<i64>,
+) -> Result<(), String> {
+    projects::move_revision(&store, revision_id, project_id)
+}
+
+/// Renames a revision; a blank name removes it.
+#[tauri::command]
+pub fn rename_revision(
+    store: State<'_, Store>,
+    revision_id: i64,
+    label: String,
+) -> Result<(), String> {
+    projects::rename_revision(&store, revision_id, &label)
+}
+
 /// Clones a project with all its revisions under a new name; returns the new project's id.
 #[tauri::command]
 pub fn clone_project(

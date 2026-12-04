@@ -324,6 +324,98 @@ pub fn delete_revision(store: &Store, revision_id: i64) -> Result<(), String> {
     Ok(())
 }
 
+/// Moves a revision to `project_id`, or to Unfiled when it is `None`. It is refused, with nothing
+/// changed, when the project does not exist or already holds a revision with the same content
+/// (the duplicate rule of FR-021). The stored change reports of the revision are deleted in the
+/// same transaction: a report belongs to a pair of revisions of one project, and the pair no
+/// longer exists. Its chat, text and index stay with it.
+pub fn move_revision(
+    store: &Store,
+    revision_id: i64,
+    project_id: Option<i64>,
+) -> Result<(), String> {
+    store
+        .with_connection(|connection| {
+            let transaction = connection.transaction()?;
+            let current: Option<(Option<i64>, String)> = transaction
+                .query_row(
+                    "SELECT project_id, content_hash FROM revisions WHERE id = ?1",
+                    [revision_id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .optional()?;
+            let Some((from, content_hash)) = current else {
+                return Ok(Err("The revision does not exist.".to_owned()));
+            };
+            if let Some(target) = project_id {
+                let exists: Option<i64> = transaction
+                    .query_row("SELECT id FROM projects WHERE id = ?1", [target], |row| {
+                        row.get(0)
+                    })
+                    .optional()?;
+                if exists.is_none() {
+                    return Ok(Err("The project does not exist.".to_owned()));
+                }
+            }
+            if from == project_id {
+                return Ok(Ok(()));
+            }
+            let duplicate = transaction
+                .query_row(
+                    "SELECT id, created_at, label FROM revisions
+                     WHERE project_id IS ?1 AND content_hash = ?2 AND id != ?3
+                     ORDER BY created_at DESC, id DESC LIMIT 1",
+                    params![project_id, content_hash, revision_id],
+                    |row| {
+                        Ok(Duplicate {
+                            revision_id: row.get(0)?,
+                            created_at: row.get(1)?,
+                            label: row.get(2)?,
+                        })
+                    },
+                )
+                .optional()?;
+            if let Some(duplicate) = duplicate {
+                return Ok(Err(duplicate.message()));
+            }
+            transaction.execute(
+                "UPDATE revisions SET project_id = ?1 WHERE id = ?2",
+                params![project_id, revision_id],
+            )?;
+            transaction.execute(
+                "DELETE FROM comparison_reports WHERE revision_a = ?1 OR revision_b = ?1",
+                [revision_id],
+            )?;
+            transaction.commit()?;
+            Ok(Ok(()))
+        })
+        .map_err(|error| error.to_string())?
+}
+
+/// Gives a revision a name. The name is trimmed; a blank name removes it, so the revision is
+/// shown by its number again.
+pub fn rename_revision(store: &Store, revision_id: i64, label: &str) -> Result<(), String> {
+    let label = label.trim();
+    if label.chars().count() > MAX_NAME_CHARS {
+        return Err(format!(
+            "A revision name can have at most {MAX_NAME_CHARS} characters."
+        ));
+    }
+    let label = (!label.is_empty()).then_some(label);
+    let changed = store
+        .with_connection(|connection| {
+            connection.execute(
+                "UPDATE revisions SET label = ?1 WHERE id = ?2",
+                params![label, revision_id],
+            )
+        })
+        .map_err(|error| error.to_string())?;
+    if changed == 0 {
+        return Err("The revision does not exist.".to_owned());
+    }
+    Ok(())
+}
+
 /// Copies a project and all its revisions into a new project called `new_name`, in one
 /// transaction: either the whole copy exists or nothing does. Dates, labels, scores and
 /// fingerprints are kept, so the clone refuses the same content as the source (FR-021), and
