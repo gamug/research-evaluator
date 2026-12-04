@@ -251,6 +251,22 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Traceability**: `UC-008`
 - **Statement**: The system shall show one sidebar with a search box, the Unfiled revisions and the projects with their revisions, and one workspace beside it; project actions (rename, clone, delete) and revision actions (rename, move, delete, compare, chat) shall be offered where the item is shown; and WHEN an evaluation finishes, the system shall open the new revision in the workspace.
 
+> **Proposed on 2026-12-04, from the chat part of the design the owner approved the same day (`docs/superpowers/specs/2026-12-04-project-workspace-redesign-design.md`); migration `009` is approved in that design.** `FR-034` and `FR-035` replace the single chat of a revision with a chat interface. They extend `FR-029` and `FR-030` and keep their rules: only the pieces of the revision and the question are sent, the user confirms once, and nothing is sent when no piece is relevant.
+
+### FR-034 — Keep several chats per revision, with replies, regenerated answers and a summary
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-007`
+- **Statement**: The system shall keep several named chats for each revision (the earlier messages of a revision become its first chat); WHEN the user asks a question, optionally replying to an earlier message of that chat, the system shall answer from the pieces of that revision only, treating the quoted message and the summary as context and not as evidence; WHEN the user asks to regenerate an answer, the system shall replace it with a new one; and WHEN the earlier messages of a chat no longer fit the context budget, the system shall summarise them and send the summary with the recent exchanges; the confirmation the user gave once for the session shall cover questions, regenerations and summaries, and cloning a project shall not copy chats.
+
+### FR-035 — Read and use the answers in a chat interface
+
+- **Pattern**: Event-Driven
+- **Priority**: Should Have
+- **Traceability**: `UC-007`
+- **Statement**: WHEN the model writes an answer, the system shall show it as it arrives and let the user stop it; IF the answer fails midway, THEN the system shall keep what arrived, mark it incomplete and not store it as a finished answer; and the system shall let the user copy any answer, quote an earlier message in a new question, and show the chat either as a tab of the revision or docked beside its report.
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -661,6 +677,32 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND a finished evaluation opens its new revision
   ```
 
+- **AC-FR034-01:**
+
+  ```gherkin
+  SCENARIO: Keep several chats, replies, regenerated answers and a summary
+    GIVEN a revision with an index that is ready and a chat confirmed once
+    WHEN the user starts a second chat, asks a question that replies to an earlier message and regenerates an answer
+    THEN each chat keeps its own messages, and a database made before migration 009 keeps its messages in one chat per revision
+    AND the quoted message and the summary are sent as context while the answer still comes from the pieces of the revision
+    AND the regenerated answer replaces the old one
+    AND when the earlier messages exceed the budget a summary is made and used
+    AND a question with no relevant piece makes no LLM call
+    AND a cloned project has no chats
+  ```
+
+- **AC-FR035-01:**
+
+  ```gherkin
+  SCENARIO: Read and use the answers in the chat interface
+    GIVEN a chat of a revision
+    WHEN the model writes an answer
+    THEN the answer appears as it arrives and can be stopped
+    AND an answer that fails midway keeps what arrived, is marked incomplete and is not stored as finished
+    AND any answer can be copied and any message can be quoted in a new question
+    AND the chat can be a tab of the revision or docked beside its report
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -669,5 +711,5 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - Every task must identify exactly one parent WI.
 - Every task must reference the acceptance-criteria ID it implements.
 - No task may exist without a WI, and no WI may exist without FR-001.
-- Each product requirement `FR-002` through `FR-033` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
+- Each product requirement `FR-002` through `FR-035` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
 - Work Items and tasks for the product requirements are added to `PLAN.md` and `TASKS.md` before implementation starts, each with one parent FR.
