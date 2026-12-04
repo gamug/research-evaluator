@@ -1086,7 +1086,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ## WI-047 — Sidebar, new evaluation screen and shell
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign).
 
@@ -1108,7 +1108,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-106 — The shell, and the old pages removed
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-047
 - **Depends on:** TASK-104, TASK-105
 - **Acceptance criteria:** AC-FR033-01
