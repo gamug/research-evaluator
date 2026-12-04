@@ -293,15 +293,26 @@ fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<()
     Ok(())
 }
 
+/// The number of rows that point at a row that does not exist, in the whole database.
+fn broken_references(connection: &Connection) -> Result<i64, StoreError> {
+    Ok(
+        connection.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
 fn apply_migration(connection: &mut Connection, version: i32, sql: &str) -> Result<(), StoreError> {
+    // A row that was already broken before this migration is not this migration's doing, and
+    // refusing to upgrade because of it would stop the application from starting.
+    let before = broken_references(connection)?;
     let transaction = connection.transaction()?;
     transaction.execute_batch(sql)?;
-    let broken: Option<String> = transaction
-        .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
-        .optional()?;
-    if let Some(table) = broken {
+    let after = broken_references(&transaction)?;
+    if after > before {
         return Err(StoreError(format!(
-            "migration {version} left a row in `{table}` that points at a row that does not exist"
+            "migration {version} left {} row(s) that point at a row that does not exist",
+            after - before
         )));
     }
     transaction.pragma_update(None, "user_version", version)?;

@@ -255,3 +255,24 @@ fn a_migration_that_breaks_a_foreign_key_is_not_committed() {
     assert_eq!(version(&path), 7);
     assert_eq!(count(&path, "chat_messages"), 0);
 }
+
+#[test]
+fn a_database_that_already_had_an_orphan_row_still_upgrades() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, _) = version_7_database(&dir);
+    // A row that points at nothing, left by something other than this migration.
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .pragma_update(None, "foreign_keys", false)
+        .unwrap();
+    connection
+        .execute(
+            "INSERT INTO chat_messages (revision_id, role, content) VALUES (9999, 'user', 'old')",
+            [],
+        )
+        .unwrap();
+    drop(connection);
+    Store::open(&path).unwrap();
+    assert_eq!(version(&path), 8);
+    assert_eq!(count(&path, "chat_messages"), 2);
+}
