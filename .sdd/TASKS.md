@@ -994,7 +994,7 @@ Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-094 — Recent turns as context
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-044
 - **Depends on:** TASK-093
 - **Acceptance criteria:** AC-FR030-01

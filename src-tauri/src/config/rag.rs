@@ -15,6 +15,7 @@ use super::store::Store;
 use super::vectors::nearest;
 use crate::embed::{EmbedError, Embedder};
 use crate::llm::{CompletionRequest, LlmProvider};
+use crate::skill::cost::tokens;
 use crate::skill::retry::{with_retries_after, StepError};
 use crate::skill::schema::{split_version, Prompt, SchemaError};
 
@@ -113,6 +114,13 @@ pub const ASK_EXCERPTS: usize = 6;
 /// The longest question, in characters. It travels to the provider, so it is bounded too.
 pub const MAX_QUESTION_CHARS: usize = 2_000;
 
+/// How many earlier exchanges a follow-up question is sent with.
+pub const HISTORY_EXCHANGES: usize = 3;
+
+/// The most tokens (estimated, as the costs are) the earlier exchanges may take together. Older
+/// exchanges are left out first.
+pub const HISTORY_BUDGET_TOKENS: u64 = 1_500;
+
 /// What a question with no relevant excerpt is answered with, here, with no call.
 pub const NOT_FOUND: &str = "The document does not answer this.";
 
@@ -136,6 +144,100 @@ pub struct Answer {
     pub saved: bool,
 }
 
+/// An earlier question of the chat and the answer it got.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Exchange {
+    pub question: String,
+    pub answer: String,
+}
+
+/// What the chat so far gives to the next question.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChatContext {
+    /// The last exchanges that fit the budget, oldest first. Sent with the question.
+    pub recent: Vec<Exchange>,
+    /// The last question asked, whether or not its exchange fits the budget: it helps find the
+    /// excerpts a follow-up refers to.
+    pub previous_question: Option<String>,
+}
+
+/// The exchanges of a chat, each a question with the answer stored after it.
+fn exchanges(messages: &[ChatMessage]) -> Vec<Exchange> {
+    messages
+        .windows(2)
+        .filter(|pair| pair[0].role == ChatRole::User && pair[1].role == ChatRole::Assistant)
+        .map(|pair| Exchange {
+            question: pair[0].content.clone(),
+            answer: pair[1].content.clone(),
+        })
+        .collect()
+}
+
+/// The context the stored chat of a revision gives to a new question: the last
+/// [`HISTORY_EXCHANGES`] exchanges, with the oldest dropped until they fit
+/// [`HISTORY_BUDGET_TOKENS`] (an exchange that alone is over it is left out too).
+pub fn chat_context(store: &Store, revision_id: i64) -> Result<ChatContext, String> {
+    let all = exchanges(&chat_history(store, revision_id)?);
+    let previous_question = all.last().map(|e| e.question.clone());
+    let mut recent: Vec<Exchange> = all
+        .into_iter()
+        .rev()
+        .take(HISTORY_EXCHANGES)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    let size = |items: &[Exchange]| -> u64 {
+        tokens(
+            items
+                .iter()
+                .map(|e| e.question.chars().count() + e.answer.chars().count())
+                .sum(),
+        )
+    };
+    while !recent.is_empty() && size(&recent) > HISTORY_BUDGET_TOKENS {
+        recent.remove(0);
+    }
+    Ok(ChatContext {
+        recent,
+        previous_question,
+    })
+}
+
+/// [`retrieve`] for a question in a conversation. A follow-up such as "and why that way?" has
+/// little of its own to match, so the search is made twice: for the question alone, and for the
+/// question joined with the last question. The excerpts the question finds on its own come first,
+/// then those only the joined search found, up to `k`. (Measured with the real model: a generic
+/// follow-up matched one wrong chunk alone, and the right one only when joined.)
+pub fn retrieve_in_context(
+    store: &Store,
+    embedder: &dyn Embedder,
+    revision_id: i64,
+    question: &str,
+    previous_question: Option<&str>,
+    k: usize,
+) -> Result<Vec<Excerpt>, String> {
+    let mut found = retrieve(store, embedder, revision_id, question, k)?;
+    let Some(previous) = previous_question else {
+        return Ok(found);
+    };
+    let joined = format!(
+        "{}
+{}",
+        previous.trim(),
+        question.trim()
+    );
+    for excerpt in retrieve(store, embedder, revision_id, &joined, k)? {
+        if found.len() >= k.min(MAX_EXCERPTS) {
+            break;
+        }
+        if !found.iter().any(|known| known.chunk_id == excerpt.chunk_id) {
+            found.push(excerpt);
+        }
+    }
+    Ok(found)
+}
+
 /// What the model returns.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -157,15 +259,20 @@ pub fn system_prompt() -> String {
 }
 
 /// What the user message carries: the question and the excerpts, as data.
-fn payload(question: &str, excerpts: &[Excerpt]) -> serde_json::Value {
-    json!({
+fn payload(question: &str, history: &[Exchange], excerpts: &[Excerpt]) -> serde_json::Value {
+    let mut payload = json!({
         "task": "ask_revision",
         "question": question,
         "excerpts": excerpts
             .iter()
             .map(|e| json!({ "section": e.section, "position": e.ordinal, "text": e.text }))
             .collect::<Vec<_>>(),
-    })
+    });
+    // Present only when there are earlier turns, so a first question sends only itself.
+    if !history.is_empty() {
+        payload["history"] = json!(history);
+    }
+    payload
 }
 
 /// Parses a model answer: one JSON object with a non-blank answer and the sections it used. The
@@ -201,6 +308,7 @@ fn parse_answer(json: &str, excerpts: &[Excerpt]) -> Result<(String, Vec<String>
 pub async fn answer_question<P: LlmProvider>(
     provider: &P,
     question: &str,
+    history: &[Exchange],
     excerpts: &[Excerpt],
     confirmed: bool,
     base_delay: Duration,
@@ -223,7 +331,7 @@ pub async fn answer_question<P: LlmProvider>(
     }
     let request = CompletionRequest {
         system: system_prompt(),
-        user: payload(question.trim(), excerpts).to_string(),
+        user: payload(question.trim(), history, excerpts).to_string(),
     };
     let (answer, sources) = with_retries_after(ATTEMPTS, base_delay, || async {
         let reply = provider.complete(&request).await.map_err(StepError::Llm)?;
@@ -262,8 +370,24 @@ pub async fn ask_revision<P: LlmProvider>(
     base_delay: Duration,
 ) -> Result<Answer, String> {
     check_question(question)?;
-    let excerpts = retrieve(store, embedder, revision_id, question, ASK_EXCERPTS)?;
-    let answer = answer_question(provider, question, &excerpts, confirmed, base_delay).await?;
+    let context = chat_context(store, revision_id)?;
+    let excerpts = retrieve_in_context(
+        store,
+        embedder,
+        revision_id,
+        question,
+        context.previous_question.as_deref(),
+        ASK_EXCERPTS,
+    )?;
+    let answer = answer_question(
+        provider,
+        question,
+        &context.recent,
+        &excerpts,
+        confirmed,
+        base_delay,
+    )
+    .await?;
     Ok(keep_exchange(store, revision_id, question, answer))
 }
 
