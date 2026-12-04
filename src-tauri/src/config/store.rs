@@ -20,6 +20,10 @@ const MIGRATIONS: &[(i32, &str)] = &[
         include_str!("../../migrations/006_comparison_reports.sql"),
     ),
     (7, include_str!("../../migrations/007_chat.sql")),
+    (
+        8,
+        include_str!("../../migrations/008_revisions_without_project.sql"),
+    ),
 ];
 
 /// Why a store operation failed.
@@ -262,6 +266,13 @@ impl Store {
 
 /// Applies the migrations newer than the database, each in its own transaction, and records the
 /// new version. A database from a newer version of the application is refused.
+///
+/// Foreign keys are off while a migration runs, because rebuilding a table (SQLite cannot alter a
+/// column in place) would otherwise delete, through `ON DELETE CASCADE`, every row that points at
+/// the table being dropped. Before the transaction commits, `PRAGMA foreign_key_check` must not
+/// find more broken references than there were before, so a migration cannot leave a new one
+/// behind (one that was already there is left alone). They are turned on again whether or not
+/// the migration worked.
 fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<(), StoreError> {
     let current: i32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let latest = migrations
@@ -275,11 +286,38 @@ fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<()
         )));
     }
     for (version, sql) in migrations.iter().filter(|(version, _)| *version > current) {
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(sql)?;
-        transaction.pragma_update(None, "user_version", version)?;
-        transaction.commit()?;
+        connection.pragma_update(None, "foreign_keys", false)?;
+        let applied = apply_migration(connection, *version, sql);
+        connection.pragma_update(None, "foreign_keys", true)?;
+        applied?;
     }
+    Ok(())
+}
+
+/// The number of rows that point at a row that does not exist, in the whole database.
+fn broken_references(connection: &Connection) -> Result<i64, StoreError> {
+    Ok(
+        connection.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |row| {
+            row.get(0)
+        })?,
+    )
+}
+
+fn apply_migration(connection: &mut Connection, version: i32, sql: &str) -> Result<(), StoreError> {
+    // A row that was already broken before this migration is not this migration's doing, and
+    // refusing to upgrade because of it would stop the application from starting.
+    let before = broken_references(connection)?;
+    let transaction = connection.transaction()?;
+    transaction.execute_batch(sql)?;
+    let after = broken_references(&transaction)?;
+    if after > before {
+        return Err(StoreError(format!(
+            "migration {version} left {} row(s) that point at a row that does not exist",
+            after - before
+        )));
+    }
+    transaction.pragma_update(None, "user_version", version)?;
+    transaction.commit()?;
     Ok(())
 }
 

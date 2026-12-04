@@ -58,7 +58,7 @@ fn migration_006_applies_once_and_keeps_what_was_there() {
     assert_eq!(version(&path), 5);
     let revision = add_revision(&path, 1, "a");
     let store = Store::open(&path).unwrap();
-    assert_eq!(version(&path), 7);
+    assert_eq!(version(&path), 8);
     assert_eq!(count(&path), 0);
     // What was there is still there.
     let revisions: i64 = Connection::open(&path)
@@ -72,7 +72,7 @@ fn migration_006_applies_once_and_keeps_what_was_there() {
     assert_eq!(revisions, 1);
     drop(store);
     Store::open(&path).unwrap();
-    assert_eq!(version(&path), 7);
+    assert_eq!(version(&path), 8);
 }
 
 #[test]

@@ -125,7 +125,7 @@ fn a_fresh_database_is_at_the_latest_migration_version() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.db");
     Store::open(&path).unwrap();
-    assert_eq!(user_version(&path), 7);
+    assert_eq!(user_version(&path), 8);
 }
 
 const CREATE: &str = "CREATE TABLE settings (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);";

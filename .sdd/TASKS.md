@@ -1024,7 +1024,7 @@ Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-097 — Migration 008 and a foreign-key-safe migrate
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-045
 - **Depends on:** TASK-096
 - **Acceptance criteria:** AC-FR032-01
