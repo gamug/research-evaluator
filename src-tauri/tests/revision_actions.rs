@@ -245,3 +245,24 @@ fn renaming_a_missing_revision_is_refused() {
     let error = rename_revision(&f.store, 999, "name").unwrap_err();
     assert_eq!(error, "The revision does not exist.");
 }
+
+#[test]
+fn moving_to_unfiled_refuses_content_that_unfiled_already_has() {
+    let f = fixture();
+    let project = create_project(&f.store, "Thesis").unwrap();
+    add(&f, None, "same", Some("loose copy"));
+    let filed = add(&f, Some(project), "same", None);
+
+    let error = move_revision(&f.store, filed, None).unwrap_err();
+
+    assert!(error.starts_with("This content is already in revision loose copy ("));
+    assert_eq!(project_of(&f, filed), Some(project));
+}
+
+#[test]
+fn a_name_of_only_non_breaking_spaces_is_blank() {
+    let f = fixture();
+    let revision = add(&f, None, "a", Some("old"));
+    rename_revision(&f.store, revision, "\u{a0}\u{a0}").unwrap();
+    assert_eq!(label_of(&f, revision), None);
+}
