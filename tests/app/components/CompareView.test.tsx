@@ -270,3 +270,14 @@ test('symbols_are_decorative_and_the_words_carry_the_meaning', async () => {
     expect(mark?.textContent?.trim()).toBe(symbol);
   }
 });
+
+test('a_finding_that_differs_only_in_spacing_or_case_shows_no_before_line', async () => {
+  comparison.value.steps[0]!.findings.remaining = [
+    { a: 'Report  Effect sizes. ', b: 'report effect sizes.' },
+    { a: 'Cite sources.', b: 'Cite primary sources.' },
+  ];
+  open();
+  await screen.findByRole('heading', { name: 'Findings' });
+  expect(screen.queryByText(/Before: Report/)).toBeNull();
+  expect(screen.getByText('Before: Cite sources.')).toBeTruthy();
+});

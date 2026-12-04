@@ -75,6 +75,9 @@ const CHANGE_TEXT: Record<SectionChange, string> = {
 const side = (score: number | null, state: StepState) =>
   score !== null ? String(score) : STATE_TEXT[state] || '—';
 
+/** A finding without its case and spacing, to tell a reworded one from a retyped one. */
+const sameWords = (text: string) => text.split(/\s+/).filter(Boolean).join(' ').toLowerCase();
+
 /** A symbol that only repeats what the word next to it says, so a screen reader skips it. */
 function Mark({ symbol }: { symbol: string }) {
   return <span aria-hidden="true">{symbol} </span>;
@@ -192,7 +195,7 @@ function FindingGroup({ name, findings }: { name: string; findings: FindingChang
             {findings.remaining.map((pair, index) => (
               <li key={index}>
                 <span>{pair.b}</span>
-                {pair.a !== pair.b && (
+                {sameWords(pair.a) !== sameWords(pair.b) && (
                   <span className="block break-words text-muted-foreground">Before: {pair.a}</span>
                 )}
               </li>
