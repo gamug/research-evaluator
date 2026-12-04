@@ -113,3 +113,21 @@ fn a_text_longer_than_the_model_input_is_cut_not_refused() {
         assert!((norm - 1.0).abs() < 1e-3, "norm {norm}");
     }
 }
+
+#[test]
+#[ignore = "needs the model files from scripts/fetch-model.mjs"]
+fn two_embedders_can_live_in_one_process() {
+    // The indexing worker and the question embedder each load their own copy (`lib.rs`), and the
+    // runtime allows one environment per process: the second load used to fail with "only one
+    // environment is allowed per process", so chatting about a revision showed that error.
+    let folder = real_model_folder();
+    let first = OnnxEmbedder::load(&folder).expect("the first load works");
+    let second = OnnxEmbedder::load(&folder).unwrap_or_else(|error| {
+        panic!("the second load must work too: {error}");
+    });
+    let text = vec!["a random sample".to_owned()];
+    assert_eq!(
+        first.embed(&text).unwrap()[0].len(),
+        second.embed(&text).unwrap()[0].len()
+    );
+}
