@@ -1,0 +1,340 @@
+import { useEffect, useRef, useState } from 'react';
+import CostConfirmDialog from '../components/CostConfirmDialog';
+import EvaluationProgress from '../components/EvaluationProgress';
+import ExportPanel from '../components/ExportPanel';
+import FileDropZone from '../components/FileDropZone';
+import ScoreMatrix from '../components/ScoreMatrix';
+import {
+  estimateEvaluation,
+  retrySteps,
+  startEvaluation,
+  type EvaluationEstimate,
+  type RunReport,
+} from '../services/evaluation';
+import { createProject, type ProjectSummary } from '../services/projects';
+import type { StepKey } from '../types/progress';
+import Results from './Results';
+
+type View =
+  | { kind: 'idle' }
+  | { kind: 'estimating'; path: string }
+  | { kind: 'confirm'; path: string; estimate: EvaluationEstimate }
+  | { kind: 'running' }
+  | { kind: 'done'; report: RunReport };
+
+type Props = {
+  projects: ProjectSummary[];
+  /** The project open in the sidebar, or null for Unfiled. */
+  initialProjectId: number | null;
+  /** Called once an evaluation is stored as a revision. */
+  onFinished: (result: { revisionId: number; projectId: number | null }) => void;
+  /** Called after this screen creates a project, so the sidebar reloads. */
+  onProjectsChanged: () => void;
+};
+
+const LISTENER_WAIT_MS = 100;
+const NEW_PROJECT = 'new';
+
+const messageOf = (reason: unknown, fallback: string) =>
+  reason instanceof Error ? reason.message : fallback;
+
+/** The failed steps of a run; a section that was not found is not a failure. */
+const failedSteps = (report: RunReport): StepKey[] =>
+  report.steps.filter((s) => s.result === null && !s.not_found).map((s) => s.step);
+
+export default function NewEvaluation({
+  projects,
+  initialProjectId,
+  onFinished,
+  onProjectsChanged,
+}: Props) {
+  const [view, setView] = useState<View>({ kind: 'idle' });
+  const [error, setError] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<number | null>(initialProjectId);
+  const [label, setLabel] = useState('');
+  // Projects created here, shown before the parent has reloaded its list.
+  const [made, setMade] = useState<ProjectSummary[]>([]);
+  const [naming, setNaming] = useState(false);
+  const [newName, setNewName] = useState('');
+  const creating = useRef(false);
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Set when the name form closes, so the focus goes back to the selector once it is shown.
+  const returnFocus = useRef(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (naming) nameRef.current?.focus();
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      selectRef.current?.focus();
+    }
+  }, [naming]);
+
+  const options = [...projects, ...made.filter((m) => !projects.some((p) => p.id === m.id))];
+  // What the selector shows is what is sent: an id that is not in the list counts as Unfiled.
+  const chosen = options.some((p) => p.id === projectId) ? projectId : null;
+  const sentLabel = chosen === null ? '' : label;
+
+  /** Reports a stored run to the shell; a run that was not stored stays here with its results. */
+  function finish(report: RunReport) {
+    setView({ kind: 'done', report });
+    if (
+      report.revision_id !== null &&
+      report.revision_id !== undefined &&
+      failedSteps(report).length === 0 &&
+      report.overall !== null
+    ) {
+      onFinished({ revisionId: report.revision_id, projectId: chosen });
+    }
+  }
+
+  /**
+   * Shows the progress list, then starts `work`. The short wait lets the progress list register
+   * its listener first, so the first events of the run are not missed.
+   */
+  async function run(work: () => Promise<RunReport>) {
+    setView({ kind: 'running' });
+    setError(null);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, LISTENER_WAIT_MS));
+      finish(await work());
+    } catch (reason) {
+      setError(messageOf(reason, 'The evaluation could not be completed.'));
+      setView({ kind: 'idle' });
+    }
+  }
+
+  async function onFile(path: string) {
+    setError(null);
+    setView({ kind: 'estimating', path });
+    try {
+      const estimate = await estimateEvaluation(path, chosen);
+      if (estimate.needs_confirmation) {
+        setView({ kind: 'confirm', path, estimate });
+      } else {
+        await run(() => startEvaluation(path, false, chosen, sentLabel));
+      }
+    } catch (reason) {
+      setError(messageOf(reason, 'The cost could not be estimated.'));
+      setView({ kind: 'idle' });
+    }
+  }
+
+  async function create() {
+    if (creating.current) return;
+    creating.current = true;
+    setNameError(null);
+    try {
+      const id = await createProject(newName);
+      const name = newName.trim();
+      setMade((current) => [
+        ...current,
+        {
+          id,
+          name,
+          created_at: '',
+          revision_count: 0,
+          last_revision_at: null,
+          latest_overall: null,
+        },
+      ]);
+      setProjectId(id);
+      returnFocus.current = true;
+      setNaming(false);
+      setNewName('');
+      onProjectsChanged();
+    } catch (reason) {
+      setNameError(messageOf(reason, 'The project could not be created.'));
+    } finally {
+      creating.current = false;
+    }
+  }
+
+  if (view.kind === 'confirm') {
+    const { path } = view;
+    return (
+      <CostConfirmDialog
+        estimate={view.estimate}
+        onDecline={() => setView({ kind: 'idle' })}
+        onConfirm={() => void run(() => startEvaluation(path, true, chosen, sentLabel))}
+      />
+    );
+  }
+
+  return (
+    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+      <h1 className="text-3xl font-semibold tracking-tight">New evaluation</h1>
+      <p className="text-muted-foreground">
+        Evaluate an academic PDF or DOCX section by section and export a report.
+      </p>
+
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {error}
+        </p>
+      )}
+
+      {view.kind === 'idle' && (
+        <>
+          <div className="flex flex-col gap-2 text-sm">
+            <label htmlFor="save-to" className="font-medium">
+              Save to
+            </label>
+            <select
+              id="save-to"
+              ref={selectRef}
+              value={naming ? NEW_PROJECT : (chosen ?? '')}
+              onChange={(event) => {
+                const value = event.target.value;
+                setNameError(null);
+                if (value === NEW_PROJECT) {
+                  setNaming(true);
+                } else {
+                  setNaming(false);
+                  setProjectId(value === '' ? null : Number(value));
+                }
+              }}
+              className="rounded border border-border px-2 py-1"
+            >
+              <option value="">Unfiled</option>
+              {options.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+              <option value={NEW_PROJECT}>+ New project…</option>
+            </select>
+            {naming && (
+              <form
+                className="flex flex-col gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void create();
+                }}
+              >
+                <label className="flex flex-col gap-1 font-medium">
+                  Name of the new project
+                  <input
+                    type="text"
+                    ref={nameRef}
+                    value={newName}
+                    maxLength={120}
+                    onChange={(event) => setNewName(event.target.value)}
+                    className="rounded border border-border px-2 py-1 font-normal"
+                  />
+                </label>
+                {nameError && (
+                  <p role="alert" className="text-red-700">
+                    {nameError}
+                  </p>
+                )}
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="rounded-md bg-primary px-3 py-1 font-medium text-white"
+                  >
+                    Create project
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      returnFocus.current = true;
+                      setNaming(false);
+                      setNameError(null);
+                    }}
+                    className="rounded-md border border-border px-3 py-1 font-medium"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
+            {!naming && chosen !== null && (
+              <>
+                <label htmlFor="revision-label" className="font-medium">
+                  Revision label (optional)
+                </label>
+                <input
+                  id="revision-label"
+                  type="text"
+                  value={label}
+                  maxLength={120}
+                  onChange={(event) => setLabel(event.target.value)}
+                  placeholder="For example: after advisor comments"
+                  className="rounded border border-border px-2 py-1"
+                />
+              </>
+            )}
+          </div>
+          {/* Hidden while a project is being named, so a file cannot be filed by mistake. */}
+          {!naming && <FileDropZone onFile={(path) => void onFile(path)} />}
+        </>
+      )}
+      {view.kind === 'estimating' && <p role="status">Estimating the cost…</p>}
+      {view.kind === 'running' && <EvaluationProgress />}
+      {view.kind === 'done' && (
+        <Finished
+          report={view.report}
+          onRetry={(steps) => void run(() => retrySteps(steps))}
+          onAnother={() => setView({ kind: 'idle' })}
+        />
+      )}
+    </div>
+  );
+}
+
+function Finished({
+  report,
+  onRetry,
+  onAnother,
+}: {
+  report: RunReport;
+  onRetry: (steps: StepKey[]) => void;
+  onAnother: () => void;
+}) {
+  const failed = failedSteps(report);
+  return (
+    <>
+      {report.save_error && (
+        <p role="alert" className="text-sm text-red-700">
+          {report.save_error}
+        </p>
+      )}
+      {failed.length === 0 && report.overall !== null ? (
+        <>
+          <Results payload={report} embedded />
+          <ExportPanel />
+        </>
+      ) : (
+        <section aria-labelledby="incomplete-title" className="flex flex-col gap-3">
+          <h2 id="incomplete-title" className="text-lg font-semibold">
+            The evaluation is not complete
+          </h2>
+          <p className="text-sm">
+            {failed.length > 0
+              ? 'Some steps did not finish. Retry them to get the overall score; the steps that finished are kept.'
+              : 'No section of the document could be evaluated.'}
+          </p>
+          <ScoreMatrix steps={report.steps} />
+          {failed.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onRetry(failed)}
+              className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-white"
+            >
+              Retry the failed steps
+            </button>
+          )}
+        </section>
+      )}
+      <button
+        type="button"
+        onClick={onAnother}
+        className="self-start rounded-md border border-border px-4 py-2 text-sm font-medium"
+      >
+        Evaluate another file
+      </button>
+    </>
+  );
+}

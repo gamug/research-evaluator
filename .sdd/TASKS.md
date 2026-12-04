@@ -1100,7 +1100,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-105 — The new evaluation screen
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-047
 - **Depends on:** TASK-100
 - **Acceptance criteria:** AC-FR032-01
