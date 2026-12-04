@@ -1122,7 +1122,7 @@ Parent: FR-004. Proposed 2026-12-04 after a real thesis lost its Literature Revi
 
 ### TASK-107 — A known heading below an unknown chapter heading starts a section
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-048
 - **Depends on:** WI-010 (complete)
 - **Acceptance criteria:** AC-FR004-01
