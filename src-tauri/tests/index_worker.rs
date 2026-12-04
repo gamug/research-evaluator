@@ -283,3 +283,44 @@ fn an_interrupted_index_is_marked_at_startup() {
     // Running it again changes nothing.
     assert_eq!(fail_unfinished(&store, INTERRUPTED).unwrap(), 0);
 }
+
+#[test]
+fn a_panicking_embedder_fails_the_job_and_the_worker_keeps_going() {
+    let (_dir, path, store, project) = setup();
+    let first = add_revision(&path, project, "a");
+    let second = add_revision(&path, project, "b");
+    let probe = Arc::new(Probe::panicking(1));
+    let (worker, recorder) = worker(&store, &probe);
+    worker.enqueue(first, document("First text.")).unwrap();
+    worker.enqueue(second, document("Second text.")).unwrap();
+    assert!(worker.wait_until_idle(WAIT));
+    let failed = index_state(&store, first).unwrap();
+    assert_eq!(failed.state, IndexState::Failed);
+    assert!(failed.error.unwrap().contains("crashed"));
+    assert_eq!(recorder.states_of(first).last(), Some(&IndexState::Failed));
+    // The next job still ran, and later ones are still accepted.
+    assert_eq!(
+        index_state(&store, second).unwrap().state,
+        IndexState::Ready
+    );
+    worker.retry(first).unwrap();
+    assert!(worker.wait_until_idle(WAIT));
+    assert_eq!(index_state(&store, first).unwrap().state, IndexState::Ready);
+}
+
+#[test]
+fn a_deleted_revisions_held_document_is_dropped() {
+    let (_dir, path, store, project) = setup();
+    let doomed = add_revision(&path, project, "a");
+    let other = add_revision(&path, project, "b");
+    let probe = Arc::new(Probe::failing(1));
+    let (worker, _recorder) = worker(&store, &probe);
+    worker.enqueue(doomed, document("Some text.")).unwrap();
+    assert!(worker.wait_until_idle(WAIT));
+    assert_eq!(worker.handle().held_documents(), 1);
+    delete_revision(&store, doomed).unwrap();
+    // The next job notices that the revision is gone and lets its document go.
+    worker.enqueue(other, document("More text.")).unwrap();
+    assert!(worker.wait_until_idle(WAIT));
+    assert_eq!(worker.handle().held_documents(), 0);
+}

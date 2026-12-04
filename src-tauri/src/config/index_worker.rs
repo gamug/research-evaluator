@@ -5,6 +5,7 @@
 //! into `index-state` events). Nothing here sends text anywhere.
 
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -91,6 +92,15 @@ impl IndexHandle {
             return Err("The indexing worker has stopped.".to_owned());
         }
         Ok(())
+    }
+
+    /// How many failed documents are kept for a retry.
+    pub fn held_documents(&self) -> usize {
+        self.shared
+            .held
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .len()
     }
 
     /// Queues a failed revision again, with the document the worker kept. Fails when nothing is
@@ -186,33 +196,67 @@ fn run_job(
         revision_id,
         document,
     } = job;
+    prune_held(shared);
     // A revision deleted while it waited has no index row any more (it went with the revision),
     // and one that is no longer `pending` belongs to a newer job. Either way, there is no work.
     match index_state(&shared.store, revision_id) {
         Ok(record) if record.state == IndexState::Pending => {}
         _ => return,
     }
-    if embedder.is_none() {
-        match loader() {
-            Ok(loaded) => *embedder = Some(loaded),
-            Err(error) => {
-                fail(shared, revision_id, document, &error.0);
-                return;
-            }
+    // The embedder is native code: a panic in it must fail this job, not end the thread, or no
+    // later revision would be indexed until the application restarts.
+    let outcome = catch_unwind(AssertUnwindSafe(|| {
+        attempt(shared, loader, embedder, revision_id, &document)
+    }));
+    match outcome {
+        Ok(Ok(())) => shared
+            .observer
+            .changed(revision_id, IndexState::Ready, None),
+        Ok(Err(message)) => fail(shared, revision_id, document, &message),
+        Err(panic) => {
+            // Whatever state the model was left in, load it afresh for the next job.
+            *embedder = None;
+            let detail = panic
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_owned())
+                .or_else(|| panic.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "unknown error".to_owned());
+            fail(
+                shared,
+                revision_id,
+                document,
+                &format!("The embedding model crashed: {detail}"),
+            );
         }
     }
+}
+
+/// Loads the model if needed and indexes one revision.
+fn attempt(
+    shared: &Shared,
+    loader: &mut EmbedderLoader,
+    embedder: &mut Option<Arc<dyn Embedder>>,
+    revision_id: i64,
+    document: &Document,
+) -> Result<(), String> {
+    if embedder.is_none() {
+        *embedder = Some(loader().map_err(|error| error.0)?);
+    }
     let Some(model) = embedder.as_ref() else {
-        return;
+        return Err("The embedding model is not loaded.".to_owned());
     };
     shared
         .observer
         .changed(revision_id, IndexState::Indexing, None);
-    match index_revision(&shared.store, model.as_ref(), revision_id, &document) {
-        Ok(()) => shared
-            .observer
-            .changed(revision_id, IndexState::Ready, None),
-        Err(message) => fail(shared, revision_id, document, &message),
-    }
+    index_revision(&shared.store, model.as_ref(), revision_id, document)
+}
+
+/// Lets go of a held document once its revision is gone or no longer failed.
+fn prune_held(shared: &Shared) {
+    let mut held = shared.held.lock().unwrap_or_else(|p| p.into_inner());
+    held.retain(|revision_id, _| {
+        matches!(index_state(&shared.store, *revision_id), Ok(record) if record.state == IndexState::Failed)
+    });
 }
 
 /// Records a failed job: the state, the observer and the document kept for a retry. A revision

@@ -45,6 +45,8 @@ pub struct Probe {
     pub max_active: AtomicUsize,
     /// How many of the next calls fail.
     pub failures: AtomicUsize,
+    /// How many of the next calls panic, as a native library might.
+    pub panics: AtomicUsize,
     pub pause: Duration,
 }
 
@@ -57,6 +59,7 @@ impl Probe {
             active: AtomicUsize::new(0),
             max_active: AtomicUsize::new(0),
             failures: AtomicUsize::new(0),
+            panics: AtomicUsize::new(0),
             pause: Duration::ZERO,
         }
     }
@@ -71,6 +74,12 @@ impl Probe {
     pub fn failing(times: usize) -> Self {
         let probe = Self::new();
         probe.failures.store(times, Ordering::SeqCst);
+        probe
+    }
+
+    pub fn panicking(times: usize) -> Self {
+        let probe = Self::new();
+        probe.panics.store(times, Ordering::SeqCst);
         probe
     }
 
@@ -102,6 +111,13 @@ impl Embedder for Probe {
             std::thread::sleep(self.pause);
         }
         self.active.fetch_sub(1, Ordering::SeqCst);
+        if self
+            .panics
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+            .is_ok()
+        {
+            panic!("the native embedder crashed");
+        }
         if self
             .failures
             .try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
