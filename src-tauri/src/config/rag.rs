@@ -4,7 +4,7 @@
 
 use serde::Serialize;
 
-use super::revision_text::{index_state, read_chunks, IndexState};
+use super::revision_text::{index_state, read_chunks_by_id, IndexState};
 use super::store::Store;
 use super::vectors::nearest;
 use crate::embed::Embedder;
@@ -70,23 +70,25 @@ pub fn retrieve(
     }
     let vector = embedder.embed_query(question).map_err(|e| e.to_string())?;
     let floor = embedder.min_similarity();
-    let chunks = read_chunks(store, revision_id)?;
-    let mut found = Vec::new();
-    for neighbour in nearest(store, revision_id, &vector, k)? {
-        // The table gives a cosine distance: 0 is identical.
-        let similarity = 1.0 - neighbour.distance;
-        if similarity < floor {
-            continue;
-        }
-        if let Some(chunk) = chunks.iter().find(|c| c.id == neighbour.chunk_id) {
-            found.push(Excerpt {
+    // The table gives a cosine distance: 0 is identical. Closest first.
+    let close: Vec<(i64, f32)> = nearest(store, revision_id, &vector, k)?
+        .into_iter()
+        .map(|n| (n.chunk_id, 1.0 - n.distance))
+        .filter(|(_, similarity)| *similarity >= floor)
+        .collect();
+    // Only the chunks found are read, not the whole document.
+    let ids: Vec<i64> = close.iter().map(|(id, _)| *id).collect();
+    let chunks = read_chunks_by_id(store, revision_id, &ids)?;
+    Ok(close
+        .into_iter()
+        .filter_map(|(id, similarity)| {
+            chunks.iter().find(|c| c.id == id).map(|chunk| Excerpt {
                 chunk_id: chunk.id,
                 section: chunk.section.clone(),
                 ordinal: chunk.ordinal,
                 text: chunk.text.clone(),
                 similarity,
-            });
-        }
-    }
-    Ok(found)
+            })
+        })
+        .collect())
 }

@@ -4,7 +4,7 @@
 use research_evaluator_lib::config::projects::create_project;
 use research_evaluator_lib::config::rag::retrieve;
 use research_evaluator_lib::config::revision_text::{
-    read_chunks, set_index_state, write_chunks, IndexState, NewChunk,
+    read_chunks, read_chunks_by_id, set_index_state, write_chunks, IndexState, NewChunk,
 };
 use research_evaluator_lib::config::store::Store;
 use research_evaluator_lib::config::vectors::{put_vectors, VECTOR_DIMENSION};
@@ -319,4 +319,30 @@ fn a_question_the_document_does_not_touch_finds_nothing() {
         let found = retrieve(&f.store, &embedder, revision, question, 3).unwrap();
         assert!(found.is_empty(), "{question}: {found:?}");
     }
+}
+
+#[test]
+fn only_the_chunks_asked_for_are_read_and_only_from_that_revision() {
+    let f = fixture();
+    let (mine, other) = (add_revision(&f, "a"), add_revision(&f, "b"));
+    index(
+        &f,
+        mine,
+        &[
+            ("problem", CELL),
+            ("methodology", SAMPLE),
+            ("methodology", TEST),
+        ],
+    );
+    index(&f, other, &[("problem", CELL)]);
+    let mine_chunks = read_chunks(&f.store, mine).unwrap();
+    let foreign = read_chunks(&f.store, other).unwrap()[0].id;
+    let wanted = [mine_chunks[2].id, mine_chunks[0].id, foreign, 99999];
+    let got = read_chunks_by_id(&f.store, mine, &wanted).unwrap();
+    // In reading order; the foreign and unknown ids are ignored.
+    assert_eq!(
+        got.iter().map(|c| c.id).collect::<Vec<_>>(),
+        [mine_chunks[0].id, mine_chunks[2].id]
+    );
+    assert!(read_chunks_by_id(&f.store, mine, &[]).unwrap().is_empty());
 }
