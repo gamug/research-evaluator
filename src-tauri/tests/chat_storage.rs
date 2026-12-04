@@ -313,3 +313,15 @@ fn a_chat_is_not_cleared_while_a_question_about_it_is_being_answered() {
     // Clearing took the claim only for as long as it ran.
     assert!(lock.acquire(revision).is_some());
 }
+
+#[test]
+fn an_empty_question_or_answer_is_never_stored() {
+    let f = fixture();
+    let revision = add_revision(&f.path, f.project, "a");
+    assert!(save_exchange(&f.store, revision, "   ", &answer("A", &[])).is_err());
+    assert!(save_exchange(&f.store, revision, "Q", &answer("  ", &[])).is_err());
+    assert_eq!(count(&f.path), 0);
+    // What is stored has no stray spaces around it.
+    save_exchange(&f.store, revision, "  Q  ", &answer("A", &[])).unwrap();
+    assert_eq!(chat_history(&f.store, revision).unwrap()[0].content, "Q");
+}

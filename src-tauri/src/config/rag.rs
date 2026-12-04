@@ -380,6 +380,10 @@ pub fn save_exchange(
     question: &str,
     answer: &Answer,
 ) -> Result<(), String> {
+    let (question, text) = (question.trim(), answer.answer.trim());
+    if question.is_empty() || text.is_empty() {
+        return Err("An empty message is not kept.".to_owned());
+    }
     let sources = serde_json::to_string(&answer.sources).map_err(|error| error.to_string())?;
     store
         .with_connection(|connection| {
@@ -392,12 +396,7 @@ pub fn save_exchange(
             )?;
             transaction.execute(
                 insert,
-                rusqlite::params![
-                    revision_id,
-                    ChatRole::Assistant.as_str(),
-                    answer.answer,
-                    sources
-                ],
+                rusqlite::params![revision_id, ChatRole::Assistant.as_str(), text, sources],
             )?;
             transaction.commit()
         })
