@@ -2,6 +2,7 @@
 //! calls the language model (adr-003).
 
 mod blocks;
+pub mod chunk;
 pub mod docx;
 pub mod fingerprint;
 pub mod metrics;

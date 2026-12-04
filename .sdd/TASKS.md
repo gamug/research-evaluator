@@ -726,7 +726,7 @@ Parent: FR-025. Proposed 2026-12-03; gate cleared 2026-12-03 (`PLAN.md`, Project
 
 ## WI-034 — Revision text storage
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -740,7 +740,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-071 — Chunker
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-034
 - **Depends on:** TASK-070
 - **Acceptance criteria:** AC-FR028-01
