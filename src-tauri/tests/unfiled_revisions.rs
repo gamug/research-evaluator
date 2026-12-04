@@ -182,3 +182,19 @@ fn index_states_can_be_listed_for_unfiled() {
     assert_eq!(states[0].0, loose);
     assert_eq!(states[0].1.state, IndexState::None);
 }
+
+#[test]
+fn revisions_saved_at_the_same_time_are_listed_with_the_highest_id_first() {
+    let f = fixture();
+    let project = create_project(&f.store, "Thesis").unwrap();
+    let first = add(&f, Some(project), "a", "2026-03-01T10:00:00Z");
+    let second = add(&f, None, "b", "2026-03-01T10:00:00Z");
+    let third = add(&f, Some(project), "c", "2026-03-01T10:00:00Z");
+
+    let ids: Vec<i64> = list_revisions(&f.store)
+        .unwrap()
+        .iter()
+        .map(|row| row.revision_id)
+        .collect();
+    assert_eq!(ids, vec![third, second, first]);
+}
