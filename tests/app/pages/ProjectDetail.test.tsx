@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   timelineReads: 0,
   indexFails: false,
   picked: null as string | null,
+  pickGate: null as null | Promise<void>,
   added: [] as [number, string][],
   addError: null as string | null,
   indexGate: null as null | Promise<void>,
@@ -97,11 +98,13 @@ vi.mock('../../../src/services/projects', () => ({
 }));
 
 vi.mock('../../../src/services/dialogs', () => ({
-  pickDocument: () => Promise.resolve(state.picked),
+  pickDocument: () =>
+    state.pickGate ? state.pickGate.then(() => state.picked) : Promise.resolve(state.picked),
 }));
 
 beforeEach(() => {
   state.picked = null;
+  state.pickGate = null;
   state.added = [];
   state.addError = null;
   state.fail = false;
@@ -448,4 +451,24 @@ test('each_button_names_its_revision', async () => {
   expect(
     screen.getByRole('button', { name: 'Add text from the file… (Revision #2)' }),
   ).toBeTruthy();
+});
+
+test('a_refusal_keeps_what_happened_while_the_picker_was_open', async () => {
+  state.indexes = [{ revision_id: 2, state: 'none', error: null }];
+  state.picked = 'C:\\Docs\\other.docx';
+  state.addError = 'This file is not the one this revision was made from.';
+  let close = () => {};
+  state.pickGate = new Promise<void>((resolve) => {
+    close = resolve;
+  });
+  await open();
+  fireEvent.click(within(row(1)).getByRole('button', { name: ADD }));
+  // While the picker is open the worker reports a failure for this revision.
+  emit(2, 'failed', 'The model failed.');
+  await act(async () => {
+    close();
+    await Promise.resolve();
+  });
+  expect((await screen.findByRole('alert')).textContent).toContain('not the one');
+  expect(row(1).textContent).toContain('Indexing failed');
 });

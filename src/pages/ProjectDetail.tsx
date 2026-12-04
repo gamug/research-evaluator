@@ -47,6 +47,11 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [indexes, setIndexes] = useState<Record<number, RevisionIndex>>({});
   const known = useRef<Set<number>>(new Set());
+  // The newest states, for code that runs long after the render that started it.
+  const latestIndexes = useRef(indexes);
+  useEffect(() => {
+    latestIndexes.current = indexes;
+  }, [indexes]);
   // The newest event per revision and when it came, so a read that was already out when an event
   // arrived does not put an older state back over it.
   const events = useRef({
@@ -143,7 +148,7 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
    */
   async function startIndexing(revisionId: number, start: () => Promise<void>, fallback: string) {
     setError(null);
-    const before = indexes[revisionId];
+    const before = latestIndexes.current[revisionId];
     setIndexes((now) => ({
       ...now,
       [revisionId]: { revision_id: revisionId, state: 'pending', error: null },
