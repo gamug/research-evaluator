@@ -269,9 +269,10 @@ impl Store {
 ///
 /// Foreign keys are off while a migration runs, because rebuilding a table (SQLite cannot alter a
 /// column in place) would otherwise delete, through `ON DELETE CASCADE`, every row that points at
-/// the table being dropped. Before the transaction commits, `PRAGMA foreign_key_check` must find
-/// nothing, so a migration cannot leave a broken reference behind. They are turned on again
-/// whether or not the migration worked.
+/// the table being dropped. Before the transaction commits, `PRAGMA foreign_key_check` must not
+/// find more broken references than there were before, so a migration cannot leave a new one
+/// behind (one that was already there is left alone). They are turned on again whether or not
+/// the migration worked.
 fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<(), StoreError> {
     let current: i32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let latest = migrations
