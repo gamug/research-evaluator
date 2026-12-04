@@ -241,7 +241,7 @@ pub async fn retry_steps_observed_with<P: LlmProvider>(
     )
     .await;
     let mut report = run.report(&document, language);
-    save_when_enabled(store, session, &document, &mut report);
+    save_result(store, session, &document, &mut report);
     session.release(Some(run));
     Ok(report)
 }
@@ -449,7 +449,7 @@ async fn start_run<P: LlmProvider>(
     let run =
         evaluate_document_observed(&document, provider, language, BASE_DELAY, &observer).await;
     let mut report = run.report(&document, language);
-    save_when_enabled(store, session, &document, &mut report);
+    save_result(store, session, &document, &mut report);
     session.release(Some(run));
     Ok(report)
 }
@@ -577,7 +577,7 @@ pub fn set_report_language(store: State<'_, Store>, language: String) -> Result<
 /// puts the revision's id in the report. A retried step updates the revision already stored. A
 /// failure does not fail the evaluation: the user gets the result, and the report says it could
 /// not be saved.
-fn save_when_enabled(
+fn save_result(
     store: &Store,
     session: &EvaluationSession,
     document: &Document,
