@@ -803,7 +803,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-037 — Background indexing
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -825,7 +825,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-079 — Index status in the revision list
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-037
 - **Depends on:** TASK-078, TASK-061
 - **Acceptance criteria:** AC-FR028-01

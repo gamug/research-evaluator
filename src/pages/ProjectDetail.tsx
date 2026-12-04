@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Results from './Results';
 import CompareView from '../components/CompareView';
+import IndexStatus from '../components/IndexStatus';
 import Timeline from '../components/Timeline';
 import type { EvaluationPayload } from '../types/evaluation';
 import {
   deleteRevision,
   getRevision,
+  listIndexStates,
   listProjects,
+  onIndexState,
   projectTimeline,
+  retryIndex,
+  type RevisionIndex,
   type ProjectSummary,
   type TimelinePoint,
 } from '../services/projects';
@@ -38,6 +43,8 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [shown, setShown] = useState<EvaluationPayload | null>(null);
   const [comparing, setComparing] = useState<[number, number] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [indexes, setIndexes] = useState<Record<number, RevisionIndex>>({});
+  const known = useRef<Set<number>>(new Set());
 
   // One chosen revision shows its evaluation; a third choice drops the oldest choice.
   const toggle = (id: number) => {
@@ -64,11 +71,13 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   /** Reads the project and its revisions again; `active` stops a late answer from landing. */
   const load = useCallback(
     (active: () => boolean = () => true) =>
-      Promise.all([listProjects(), projectTimeline(projectId)])
-        .then(([projects, timeline]) => {
+      Promise.all([listProjects(), projectTimeline(projectId), listIndexStates(projectId)])
+        .then(([projects, timeline, states]) => {
           if (!active()) return;
           setProject(projects.find((p) => p.id === projectId) ?? null);
           setPoints(timeline);
+          known.current = new Set(timeline.map((p) => p.revision_id));
+          setIndexes(Object.fromEntries(states.map((s) => [s.revision_id, s])));
         })
         .catch(
           (reason) => active() && setError(messageOf(reason, 'The project could not be loaded.')),
@@ -83,6 +92,37 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
       live = false;
     };
   }, [load]);
+
+  // The state of an index follows the worker. A change for a revision this list does not hold yet
+  // (it was just saved) means the list is out of date, so it is read again.
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void onIndexState((change) => {
+      if (!live) return;
+      if (known.current.has(change.revision_id)) {
+        setIndexes((now) => ({ ...now, [change.revision_id]: change }));
+      } else {
+        void load(() => live);
+      }
+    }).then((unlisten) => {
+      if (live) stop = unlisten;
+      else unlisten();
+    });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [load]);
+
+  async function retry(revisionId: number) {
+    setError(null);
+    try {
+      await retryIndex(revisionId);
+    } catch (reason) {
+      setError(messageOf(reason, 'The indexing could not be started again.'));
+    }
+  }
 
   const chosen =
     selected.length === 1 ? points.find((p) => p.revision_id === selected[0]) : undefined;
@@ -202,6 +242,11 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
                     <span>
                       {point.overall === null ? 'no score' : `${point.overall.toFixed(1)} / 5`}
                     </span>
+                    <IndexStatus
+                      state={indexes[point.revision_id]?.state ?? 'none'}
+                      error={indexes[point.revision_id]?.error ?? null}
+                      onRetry={() => void retry(point.revision_id)}
+                    />
                   </li>
                 ))}
               </ol>

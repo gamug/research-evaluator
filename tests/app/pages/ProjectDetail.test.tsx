@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ProjectDetail from '../../../src/pages/ProjectDetail';
 
@@ -8,6 +8,13 @@ const state = vi.hoisted(() => ({
   requested: [] as number[],
   compared: [] as number[][],
   deleted: [] as number[],
+  indexes: [] as { revision_id: number; state: string; error: string | null }[],
+  retried: [] as number[],
+  retryFails: false,
+  listener: null as
+    null | ((event: { revision_id: number; state: string; error: string | null }) => void),
+  unlistened: 0,
+  timelineReads: 0,
 }));
 
 vi.mock('../../../src/services/projects', () => ({
@@ -24,7 +31,21 @@ vi.mock('../../../src/services/projects', () => ({
             latest_overall: null,
           },
         ]),
-  projectTimeline: () => Promise.resolve(state.points),
+  projectTimeline: () => {
+    state.timelineReads += 1;
+    return Promise.resolve(state.points);
+  },
+  listIndexStates: () => Promise.resolve(state.indexes),
+  retryIndex: (id: number) => {
+    state.retried.push(id);
+    return state.retryFails ? Promise.reject(new Error('No text is held.')) : Promise.resolve();
+  },
+  onIndexState: (callback: typeof state.listener) => {
+    state.listener = callback;
+    return Promise.resolve(() => {
+      state.unlistened += 1;
+    });
+  },
   deleteRevision: (id: number) => {
     state.deleted.push(id);
     state.points = (state.points as { revision_id: number }[]).filter((p) => p.revision_id !== id);
@@ -62,6 +83,12 @@ beforeEach(() => {
   state.requested = [];
   state.compared = [];
   state.deleted = [];
+  state.indexes = [];
+  state.retried = [];
+  state.retryFails = false;
+  state.listener = null;
+  state.unlistened = 0;
+  state.timelineReads = 0;
   state.points = [
     {
       revision_id: 1,
@@ -184,4 +211,95 @@ test('cancelling_changes_nothing', async () => {
   expect(state.deleted).toEqual([]);
   expect(screen.getByRole('button', { name: /^first draft,/ })).toBeTruthy();
   expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+const open = async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await screen.findByRole('heading', { name: 'Thesis' });
+  await waitFor(() => expect(state.listener).not.toBeNull());
+};
+const emit = (revision_id: number, stateName: string, error: string | null = null) =>
+  act(() => state.listener?.({ revision_id, state: stateName, error }));
+const row = (index: number) => screen.getAllByRole('listitem')[index]!;
+
+test('the_status_follows_the_event', async () => {
+  state.indexes = [{ revision_id: 1, state: 'pending', error: null }];
+  await open();
+  await waitFor(() => expect(row(0).textContent).toContain('Indexing…'));
+  emit(1, 'indexing');
+  expect(row(0).textContent).toContain('Indexing…');
+  emit(1, 'ready');
+  expect(row(0).textContent).toContain('Ready for chat');
+  expect(row(0).textContent).not.toContain('Indexing…');
+  // The other revision has no index and shows nothing.
+  expect(row(1).textContent).not.toMatch(/Indexing|Ready for chat/);
+});
+
+test('a_failed_index_offers_retry', async () => {
+  state.indexes = [{ revision_id: 1, state: 'failed', error: 'The model failed.' }];
+  await open();
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  fireEvent.click(retry);
+  await waitFor(() => expect(state.retried).toEqual([1]));
+  // The worker answers with the new state through the event.
+  emit(1, 'pending');
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(row(0).textContent).toContain('Indexing…');
+});
+
+test('a_retry_that_cannot_start_is_shown', async () => {
+  state.indexes = [{ revision_id: 1, state: 'failed', error: 'The model failed.' }];
+  state.retryFails = true;
+  await open();
+  fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('No text is held.');
+  // Still failed, still retryable.
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+});
+
+test('nothing_else_is_disabled_while_indexing', async () => {
+  state.indexes = [
+    { revision_id: 1, state: 'indexing', error: null },
+    { revision_id: 2, state: 'pending', error: null },
+  ];
+  await open();
+  await waitFor(() => expect(row(0).textContent).toContain('Indexing…'));
+  expect((screen.getByRole('button', { name: 'New revision' }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^first draft,/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^Revision #2,/ }));
+  expect((screen.getByRole('button', { name: 'Compare' }) as HTMLButtonElement).disabled).toBe(
+    false,
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^Revision #2,/ }));
+  expect(
+    (screen.getByRole('button', { name: 'Delete revision' }) as HTMLButtonElement).disabled,
+  ).toBe(false);
+});
+
+test('an_event_for_a_revision_not_in_the_list_reads_the_list_again', async () => {
+  await open();
+  const before = state.timelineReads;
+  state.points = [
+    ...(state.points as object[]),
+    {
+      revision_id: 3,
+      created_at: '2026-03-10T10:00:00Z',
+      label: 'third',
+      file_name: null,
+      overall: 4,
+    },
+  ];
+  state.indexes = [{ revision_id: 3, state: 'pending', error: null }];
+  emit(3, 'pending');
+  await screen.findByRole('button', { name: /^third,/ });
+  expect(state.timelineReads).toBeGreaterThan(before);
+  await waitFor(() => expect(row(2).textContent).toContain('Indexing…'));
+});
+
+test('leaving_the_page_stops_listening', async () => {
+  await open();
+  cleanup();
+  await waitFor(() => expect(state.unlistened).toBe(1));
 });
