@@ -225,3 +225,6 @@ node_modules/
 
 # Tauri generated files
 src-tauri/gen/
+
+# Embedding model files: fetched at build time by scripts/fetch-model.mjs, never committed (adr-019)
+src-tauri/resources/models/

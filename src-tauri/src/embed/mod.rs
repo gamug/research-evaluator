@@ -3,6 +3,7 @@
 //! application uses the local ONNX model. Nothing here calls the language model.
 
 pub mod fake;
+pub mod onnx;
 
 use std::fmt;
 
@@ -29,6 +30,15 @@ pub trait Embedder: Send + Sync {
 
     /// One vector per text, in the same order. An empty batch gives an empty list.
     fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError>;
+
+    /// The vector of a question, to search the vectors made by [`Embedder::embed`]. Some models
+    /// want a question marked differently from a passage; the default treats them alike.
+    fn embed_query(&self, text: &str) -> Result<Vec<f32>, EmbedError> {
+        let mut vectors = self.embed(&[text.to_owned()])?;
+        vectors
+            .pop()
+            .ok_or_else(|| EmbedError("The embedder returned no vector.".to_owned()))
+    }
 }
 
 /// The cosine similarity of two vectors of equal length. For unit vectors it is the dot product.

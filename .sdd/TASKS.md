@@ -763,7 +763,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-073 — ONNX embedder (spike, then implementation)
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-035
 - **Depends on:** TASK-072
 - **Acceptance criteria:** AC-FR028-01
