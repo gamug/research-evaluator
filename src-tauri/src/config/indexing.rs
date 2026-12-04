@@ -2,11 +2,18 @@
 //! embedder and store both with the revision (FR-028, adr-017, adr-018). Nothing here sends text
 //! anywhere: the embedder runs on this computer.
 
+use std::path::Path;
+
+use rusqlite::OptionalExtension;
+
 use crate::embed::Embedder;
 use crate::parser::chunk::chunk;
+use crate::parser::fingerprint::fingerprint;
 use crate::parser::model::Document;
+use crate::parser::parse_document;
 
-use super::revision_text::{replace_chunks, write_state, IndexState, NewChunk};
+use super::index_worker::IndexHandle;
+use super::revision_text::{index_state, replace_chunks, write_state, IndexState, NewChunk};
 use super::store::Store;
 use super::vectors::{check_size, insert_vectors, VECTOR_DIMENSION};
 
@@ -107,4 +114,47 @@ fn embed_and_store(
             transaction.commit()
         })
         .map_err(|error| error.to_string())
+}
+
+/// What the user is told when the file is not the one the revision came from.
+pub const WRONG_FILE: &str = "This file is not the one this revision was made from.";
+
+/// Adds the text of an older revision, one saved before the text was kept, from the file it was
+/// made from (FR-031). The file is accepted only if its whole-text fingerprint equals the one
+/// stored with the revision, so the text can never disagree with the evaluation. It is then
+/// queued for indexing like any other revision.
+///
+/// A revision that is queued, being indexed or ready is refused: its text is already there. One
+/// with no text, or whose indexing failed, is accepted.
+pub fn add_text_from_file(
+    store: &Store,
+    indexer: &IndexHandle,
+    revision_id: i64,
+    path: &Path,
+) -> Result<(), String> {
+    let stored_hash: Option<String> = store
+        .with_connection(|connection| {
+            connection
+                .query_row(
+                    "SELECT content_hash FROM revisions WHERE id = ?1",
+                    [revision_id],
+                    |row| row.get(0),
+                )
+                .optional()
+        })
+        .map_err(|error| error.to_string())?;
+    let Some(stored_hash) = stored_hash else {
+        return Err("The revision does not exist.".to_owned());
+    };
+    match index_state(store, revision_id)?.state {
+        IndexState::None | IndexState::Failed => {}
+        IndexState::Pending | IndexState::Indexing | IndexState::Ready => {
+            return Err("This revision already has its text.".to_owned());
+        }
+    }
+    let document = parse_document(path).map_err(|error| error.to_string())?;
+    if fingerprint(&document).whole != stored_hash {
+        return Err(WRONG_FILE.to_owned());
+    }
+    indexer.enqueue(revision_id, document)
 }

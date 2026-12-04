@@ -3,6 +3,8 @@
 use tauri::State;
 
 use crate::config::compare::{self, Comparison};
+use crate::config::index_worker::IndexWorker;
+use crate::config::indexing::add_text_from_file;
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::store::Store;
 
@@ -68,4 +70,21 @@ pub fn clone_project(
     new_name: String,
 ) -> Result<i64, String> {
     projects::clone_project(&store, source_id, &new_name)
+}
+
+/// Adds the text of an older revision from the file it was made from, and indexes it in the
+/// background. Refuses a file that is not the one the revision was made from.
+#[tauri::command]
+pub fn index_revision_from_file(
+    store: State<'_, Store>,
+    worker: State<'_, IndexWorker>,
+    revision_id: i64,
+    path: String,
+) -> Result<(), String> {
+    add_text_from_file(
+        &store,
+        &worker.handle(),
+        revision_id,
+        std::path::Path::new(&path),
+    )
 }

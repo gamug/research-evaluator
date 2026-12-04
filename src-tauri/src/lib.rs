@@ -74,7 +74,8 @@ pub fn run() {
             commands::projects::delete_revision,
             commands::projects::clone_project,
             commands::indexing::project_index_state,
-            commands::indexing::retry_index
+            commands::indexing::retry_index,
+            commands::projects::index_revision_from_file
         ])
         .run(tauri::generate_context!())
         .expect("failed to run the Research Evaluation Assistant");
