@@ -4,10 +4,11 @@
 use std::path::PathBuf;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::config::index_worker::IndexObserver;
-use crate::config::revision_text::IndexState;
+use crate::config::index_worker::{IndexObserver, IndexWorker};
+use crate::config::revision_text::{project_index_states, IndexState};
+use crate::config::store::Store;
 
 /// The event the window listens to for the progress of an index.
 pub const INDEX_EVENT: &str = "index-state";
@@ -62,4 +63,34 @@ pub fn model_folder(app: &AppHandle) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("resources")
         .join(MODEL_SUBFOLDER)
+}
+
+/// The index state of one revision, for the revision list.
+#[derive(Debug, Clone, Serialize)]
+pub struct RevisionIndex {
+    pub revision_id: i64,
+    pub state: IndexState,
+    pub error: Option<String>,
+}
+
+/// The index state of every revision of a project.
+#[tauri::command]
+pub fn project_index_state(
+    store: State<'_, Store>,
+    project_id: i64,
+) -> Result<Vec<RevisionIndex>, String> {
+    Ok(project_index_states(&store, project_id)?
+        .into_iter()
+        .map(|(revision_id, record)| RevisionIndex {
+            revision_id,
+            state: record.state,
+            error: record.error,
+        })
+        .collect())
+}
+
+/// Indexes a failed revision again, from the text the application still holds.
+#[tauri::command]
+pub fn retry_index(worker: State<'_, IndexWorker>, revision_id: i64) -> Result<(), String> {
+    worker.retry(revision_id)
 }

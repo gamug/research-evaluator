@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import type { EvaluationPayload } from '../types/evaluation';
 
 export type ProjectSummary = {
@@ -123,4 +124,36 @@ export async function cloneProject(sourceId: number, newName: string): Promise<n
   } catch (reason) {
     throw reasonOf(reason, 'The project could not be cloned.');
   }
+}
+
+/** Where the indexing of a revision stands; `none` for a revision saved before text was kept. */
+export type IndexState = 'none' | 'pending' | 'indexing' | 'ready' | 'failed';
+
+export type RevisionIndex = {
+  revision_id: number;
+  state: IndexState;
+  error: string | null;
+};
+
+/** The index state of every revision of a project. */
+export async function listIndexStates(projectId: number): Promise<RevisionIndex[]> {
+  try {
+    return await invoke<RevisionIndex[]>('project_index_state', { projectId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The index state could not be loaded.');
+  }
+}
+
+/** Indexes a failed revision again. Rejects when the application no longer holds its text. */
+export async function retryIndex(revisionId: number): Promise<void> {
+  try {
+    await invoke<void>('retry_index', { revisionId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The indexing could not be started again.');
+  }
+}
+
+/** Calls `callback` on every change of an index state. Resolves with the function that stops it. */
+export function onIndexState(callback: (change: RevisionIndex) => void): Promise<() => void> {
+  return listen<RevisionIndex>('index-state', (event) => callback(event.payload));
 }

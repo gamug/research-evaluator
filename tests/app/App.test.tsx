@@ -32,6 +32,9 @@ vi.mock('../../src/services/evaluation', () => ({
 }));
 
 vi.mock('../../src/services/projects', () => ({
+  listIndexStates: () => Promise.resolve([]),
+  retryIndex: () => Promise.resolve(),
+  onIndexState: () => Promise.resolve(() => {}),
   listProjects: () =>
     Promise.resolve([
       {

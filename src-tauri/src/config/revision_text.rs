@@ -238,3 +238,45 @@ pub fn index_state(store: &Store, revision_id: i64) -> Result<IndexRecord, Strin
         },
     })
 }
+
+/// The index state of every revision of a project, oldest first. A revision with no index row
+/// reads as [`IndexState::None`].
+pub fn project_index_states(
+    store: &Store,
+    project_id: i64,
+) -> Result<Vec<(i64, IndexRecord)>, String> {
+    let rows = store
+        .with_connection(|connection| {
+            let mut statement = connection.prepare(
+                "SELECT r.id, i.state, i.model, i.error
+                   FROM revisions r
+                   LEFT JOIN revision_index i ON i.revision_id = r.id
+                  WHERE r.project_id = ?1
+                  ORDER BY r.created_at, r.id",
+            )?;
+            let rows = statement.query_map([project_id], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                ))
+            })?;
+            rows.collect::<Result<Vec<_>, _>>()
+        })
+        .map_err(|error| error.to_string())?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, state, model, error)| {
+            let state = state.map_or(IndexState::None, |text| IndexState::parse(&text));
+            (
+                id,
+                IndexRecord {
+                    state,
+                    model,
+                    error,
+                },
+            )
+        })
+        .collect())
+}

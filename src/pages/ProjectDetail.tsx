@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Results from './Results';
 import CompareView from '../components/CompareView';
+import IndexStatus from '../components/IndexStatus';
 import Timeline from '../components/Timeline';
 import type { EvaluationPayload } from '../types/evaluation';
 import {
   deleteRevision,
   getRevision,
+  listIndexStates,
   listProjects,
+  onIndexState,
   projectTimeline,
+  retryIndex,
+  type RevisionIndex,
   type ProjectSummary,
   type TimelinePoint,
 } from '../services/projects';
@@ -38,6 +43,14 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [shown, setShown] = useState<EvaluationPayload | null>(null);
   const [comparing, setComparing] = useState<[number, number] | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [indexes, setIndexes] = useState<Record<number, RevisionIndex>>({});
+  const known = useRef<Set<number>>(new Set());
+  // The newest event per revision and when it came, so a read that was already out when an event
+  // arrived does not put an older state back over it.
+  const events = useRef({
+    count: 0,
+    latest: new Map<number, { at: number; change: RevisionIndex }>(),
+  });
 
   // One chosen revision shows its evaluation; a third choice drops the oldest choice.
   const toggle = (id: number) => {
@@ -63,16 +76,29 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
 
   /** Reads the project and its revisions again; `active` stops a late answer from landing. */
   const load = useCallback(
-    (active: () => boolean = () => true) =>
-      Promise.all([listProjects(), projectTimeline(projectId)])
-        .then(([projects, timeline]) => {
+    (active: () => boolean = () => true) => {
+      const startedAt = events.current.count;
+      return Promise.all([
+        listProjects(),
+        projectTimeline(projectId),
+        // The index state is extra information: without it the history still opens.
+        listIndexStates(projectId).catch((): RevisionIndex[] => []),
+      ])
+        .then(([projects, timeline, states]) => {
           if (!active()) return;
           setProject(projects.find((p) => p.id === projectId) ?? null);
           setPoints(timeline);
+          known.current = new Set(timeline.map((p) => p.revision_id));
+          const merged = Object.fromEntries(states.map((s) => [s.revision_id, s]));
+          for (const [id, { at, change }] of events.current.latest) {
+            if (at > startedAt && id in merged) merged[id] = change;
+          }
+          setIndexes(merged);
         })
         .catch(
           (reason) => active() && setError(messageOf(reason, 'The project could not be loaded.')),
-        ),
+        );
+    },
     [projectId],
   );
 
@@ -83,6 +109,47 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
       live = false;
     };
   }, [load]);
+
+  // The state of an index follows the worker. A change for a revision this list does not hold yet
+  // (it was just saved) means the list is out of date, so it is read again.
+  useEffect(() => {
+    let live = true;
+    let stop: (() => void) | undefined;
+    void onIndexState((change) => {
+      if (!live) return;
+      events.current.count += 1;
+      events.current.latest.set(change.revision_id, { at: events.current.count, change });
+      if (known.current.has(change.revision_id)) {
+        setIndexes((now) => ({ ...now, [change.revision_id]: change }));
+      } else {
+        void load(() => live);
+      }
+    }).then((unlisten) => {
+      if (live) stop = unlisten;
+      else unlisten();
+    });
+    return () => {
+      live = false;
+      stop?.();
+    };
+  }, [load]);
+
+  async function retry(revisionId: number) {
+    setError(null);
+    // Show the work as started at once, so the button cannot be pressed twice; the worker's own
+    // event confirms it, and a refusal puts the failure back.
+    const before = indexes[revisionId];
+    setIndexes((now) => ({
+      ...now,
+      [revisionId]: { revision_id: revisionId, state: 'pending', error: null },
+    }));
+    try {
+      await retryIndex(revisionId);
+    } catch (reason) {
+      setIndexes((now) => (before ? { ...now, [revisionId]: before } : now));
+      setError(messageOf(reason, 'The indexing could not be started again.'));
+    }
+  }
 
   const chosen =
     selected.length === 1 ? points.find((p) => p.revision_id === selected[0]) : undefined;
@@ -202,6 +269,11 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
                     <span>
                       {point.overall === null ? 'no score' : `${point.overall.toFixed(1)} / 5`}
                     </span>
+                    <IndexStatus
+                      state={indexes[point.revision_id]?.state ?? 'none'}
+                      error={indexes[point.revision_id]?.error ?? null}
+                      onRetry={() => void retry(point.revision_id)}
+                    />
                   </li>
                 ))}
               </ol>
