@@ -358,3 +358,56 @@ fn the_order_only_flips_the_signs() {
         assert_eq!(f.delta.map(|d| -d), r.delta);
     }
 }
+
+#[test]
+fn an_empty_section_in_one_revision_is_all_added_in_the_other() {
+    let (_dir, path, store) = setup();
+    let project = create_project(&store, "Thesis").unwrap();
+    // The older revision had the heading and no body for `results`, so it has no chunk for it.
+    let a = add(
+        &path,
+        project,
+        "2026-01-01",
+        json!({"problem": "x", "results": "e"}),
+        vec![],
+    );
+    let b = add(
+        &path,
+        project,
+        "2026-02-01",
+        json!({"problem": "x", "results": "f"}),
+        vec![],
+    );
+    keep(&store, a, &[("problem", "Same.")]);
+    keep(
+        &store,
+        b,
+        &[("problem", "Same."), ("results", "Now there are results.")],
+    );
+    let comparison = compare_revisions(&store, a, b).unwrap();
+    assert!(comparison.text_available);
+    let results = comparison
+        .sections
+        .iter()
+        .find(|s| s.section == "results")
+        .unwrap();
+    assert_eq!(results.change, SectionChange::Changed);
+    let diff = results
+        .diff
+        .as_ref()
+        .expect("an empty section still has a diff");
+    assert_eq!(diff.added, ["Now there are results."]);
+    assert_eq!(diff.words_a, 0);
+    assert_eq!(diff.words_b, 4);
+    // And the other way round, the whole section is removed.
+    let backward = compare_revisions(&store, b, a).unwrap();
+    let back = backward
+        .sections
+        .iter()
+        .find(|s| s.section == "results")
+        .unwrap();
+    assert_eq!(
+        back.diff.as_ref().unwrap().removed,
+        ["Now there are results."]
+    );
+}

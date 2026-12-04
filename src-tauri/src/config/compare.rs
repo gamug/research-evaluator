@@ -201,21 +201,23 @@ fn step_state(payload: &Value, step: &str) -> (StepState, Option<f64>) {
     }
 }
 
-/// The text difference of one section, when it changed and the text is there to compare. An
-/// added section is compared with nothing and a removed one with nothing, but a changed one needs
-/// the text of both.
+/// The text difference of one section, when it changed and the text of both revisions was kept.
+/// A revision whose text was kept but that has nothing under this section had it empty (a heading
+/// with no body), so the other side's text is all added or all removed. `None` means only that
+/// the text of a revision was not kept at all.
 fn text_diff(
     a: &BTreeMap<String, String>,
     b: &BTreeMap<String, String>,
     section: &str,
     change: SectionChange,
 ) -> Option<SectionDiff> {
-    match change {
-        SectionChange::Unchanged => None,
-        SectionChange::Changed => Some(diff_text(a.get(section)?, b.get(section)?)),
-        SectionChange::Added => Some(diff_text("", b.get(section)?)),
-        SectionChange::Removed => Some(diff_text(a.get(section)?, "")),
+    if change == SectionChange::Unchanged || a.is_empty() || b.is_empty() {
+        return None;
     }
+    let text = |side: &'_ BTreeMap<String, String>| {
+        side.get(section).map_or("", String::as_str).to_owned()
+    };
+    Some(diff_text(&text(a), &text(b)))
 }
 
 /// Compares revision `a` with revision `b`. Everything is read from the database.
