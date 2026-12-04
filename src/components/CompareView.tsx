@@ -75,6 +75,11 @@ const CHANGE_TEXT: Record<SectionChange, string> = {
 const side = (score: number | null, state: StepState) =>
   score !== null ? String(score) : STATE_TEXT[state] || '—';
 
+/** A symbol that only repeats what the word next to it says, so a screen reader skips it. */
+function Mark({ symbol }: { symbol: string }) {
+  return <span aria-hidden="true">{symbol} </span>;
+}
+
 /** How many paragraphs there were beyond the ones listed. */
 const more = (total: number, listed: number) => Math.max(0, total - listed);
 
@@ -101,9 +106,10 @@ function ParagraphList({
       {items.map((text, index) => (
         <li key={index} className={`rounded border-l-4 pl-2 ${tone}`}>
           <span className="font-medium">
-            {mark} {word}
+            <Mark symbol={mark} />
+            <span>{word}</span>
           </span>
-          <span className="block whitespace-pre-wrap">{text}</span>
+          <span className="block whitespace-pre-wrap break-words">{text}</span>
         </li>
       ))}
       {left > 0 && (
@@ -145,27 +151,40 @@ function FindingGroup({ name, findings }: { name: string; findings: FindingChang
       <h4 className="font-medium">{name}</h4>
       {findings.resolved.length > 0 && (
         <div>
-          <p className="font-medium">✔ Resolved ({findings.resolved.length})</p>
+          <p className="font-medium">
+            <Mark symbol="✔" />
+            <span>Resolved ({findings.resolved.length})</span>
+          </p>
           <ul className="list-disc pl-5">
             {findings.resolved.map((text, index) => (
-              <li key={index}>{text}</li>
+              <li key={index} className="break-words">
+                {text}
+              </li>
             ))}
           </ul>
         </div>
       )}
       {findings.new.length > 0 && (
         <div>
-          <p className="font-medium">＋ New ({findings.new.length})</p>
+          <p className="font-medium">
+            <Mark symbol="＋" />
+            <span>New ({findings.new.length})</span>
+          </p>
           <ul className="list-disc pl-5">
             {findings.new.map((text, index) => (
-              <li key={index}>{text}</li>
+              <li key={index} className="break-words">
+                {text}
+              </li>
             ))}
           </ul>
         </div>
       )}
       {findings.remaining.length > 0 && (
         <div>
-          <p className="font-medium">↻ Remaining ({findings.remaining.length})</p>
+          <p className="font-medium">
+            <Mark symbol="↻" />
+            <span>Remaining ({findings.remaining.length})</span>
+          </p>
           <p className="text-muted-foreground">
             The same topic was raised again; the advice may differ.
           </p>
@@ -174,7 +193,7 @@ function FindingGroup({ name, findings }: { name: string; findings: FindingChang
               <li key={index}>
                 <span>{pair.b}</span>
                 {pair.a !== pair.b && (
-                  <span className="block text-muted-foreground">Before: {pair.a}</span>
+                  <span className="block break-words text-muted-foreground">Before: {pair.a}</span>
                 )}
               </li>
             ))}

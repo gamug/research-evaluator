@@ -163,9 +163,9 @@ test('marks_are_not_only_colour', async () => {
   expect(added.textContent).toMatch(/^\+ Added/);
   expect(removed.textContent).toMatch(/^− Removed/);
   // Findings carry a symbol and a word too.
-  expect(screen.getByText('✔ Resolved (1)')).toBeTruthy();
-  expect(screen.getByText('＋ New (1)')).toBeTruthy();
-  expect(screen.getByText(/↻ Remaining \(2\)/)).toBeTruthy();
+  expect(screen.getByText('Resolved (1)')).toBeTruthy();
+  expect(screen.getByText('New (1)')).toBeTruthy();
+  expect(screen.getByText('Remaining (2)')).toBeTruthy();
 });
 
 test('paragraphs_not_listed_are_counted', async () => {
@@ -191,11 +191,13 @@ test('findings_are_grouped_as_resolved_new_and_remaining', async () => {
   const heading = await screen.findByRole('heading', { name: 'Findings' });
   const block = heading.parentElement as HTMLElement;
   const problem = within(block).getByRole('group', { name: 'Problem' });
-  const resolved = within(problem).getByText('✔ Resolved (1)').parentElement!;
+  const resolved = within(problem).getByText('Resolved (1)').closest('div')!;
   expect(within(resolved).getByText('Define the problem statement.')).toBeTruthy();
-  const added = within(problem).getByText('＋ New (1)').parentElement!;
+  const added = within(problem).getByText('New (1)').closest('div')!;
   expect(within(added).getByText('Narrow the scope of the study.')).toBeTruthy();
-  const remaining = within(problem).getByText(/↻ Remaining/).parentElement!;
+  const remaining = within(problem)
+    .getByText(/^Remaining/)
+    .closest('div')!;
   // A reworded finding shows the newer wording and what it said before.
   expect(within(remaining).getByText('Cite primary sources for the main claim.')).toBeTruthy();
   expect(within(remaining).getByText('Before: Cite sources for the claim.')).toBeTruthy();
@@ -240,4 +242,31 @@ test('no_note_is_shown_when_the_text_is_available', async () => {
   open();
   await screen.findByText('Sections that changed');
   expect(screen.queryByRole('note')).toBeNull();
+});
+
+test('symbols_are_decorative_and_the_words_carry_the_meaning', async () => {
+  open();
+  await screen.findByText('Sections that changed');
+  const problem = sectionItem('Problem');
+  for (const [word, symbol] of [
+    ['Added', '+'],
+    ['Removed', '−'],
+  ] as const) {
+    const labels = within(problem).getAllByText(word);
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      const mark = label.previousElementSibling;
+      expect(mark?.getAttribute('aria-hidden')).toBe('true');
+      expect(mark?.textContent?.trim()).toBe(symbol);
+    }
+  }
+  for (const [label, symbol] of [
+    ['Resolved (1)', '✔'],
+    ['New (1)', '＋'],
+    ['Remaining (2)', '↻'],
+  ] as const) {
+    const mark = screen.getByText(label).previousElementSibling;
+    expect(mark?.getAttribute('aria-hidden')).toBe('true');
+    expect(mark?.textContent?.trim()).toBe(symbol);
+  }
 });
