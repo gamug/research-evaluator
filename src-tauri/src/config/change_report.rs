@@ -481,8 +481,18 @@ pub async fn write_change_reports<P: LlmProvider>(
             write_change_report(provider, language, &input.borrow(), base_delay).await
         };
         match result {
+            // A report that cannot be stored is a failed section, not a failed run: the others
+            // still get their calls and the window still learns the outcome of each.
+            Ok(report) if save_report(store, older, newer, section, language, &report).is_err() => {
+                progress(section, ReportStatus::Failed);
+                outcome.push(SectionReport {
+                    section: section.clone(),
+                    report: None,
+                    error: Some("The report was written but could not be saved.".to_owned()),
+                    reused: false,
+                });
+            }
             Ok(report) => {
-                save_report(store, older, newer, section, language, &report)?;
                 progress(section, ReportStatus::Done);
                 outcome.push(SectionReport {
                     section: section.clone(),

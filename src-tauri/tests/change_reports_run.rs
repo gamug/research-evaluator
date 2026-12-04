@@ -25,6 +25,8 @@ struct Provider {
     fail: Mutex<Vec<String>>,
     unauthorized: Mutex<bool>,
     requests: Mutex<Vec<CompletionRequest>>,
+    /// Runs inside the first call, to change the world while a report is being written.
+    during_call: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Provider {
@@ -60,6 +62,9 @@ impl LlmProvider for Provider {
     }
     async fn complete(&self, request: &CompletionRequest) -> Result<String, LlmError> {
         self.requests.lock().unwrap().push(request.clone());
+        if let Some(action) = self.during_call.lock().unwrap().take() {
+            action();
+        }
         if *self.unauthorized.lock().unwrap() {
             return Err(LlmError::Unauthorized);
         }
@@ -596,4 +601,26 @@ async fn a_comparison_with_no_changed_section_needs_no_call_and_no_confirmation(
     .unwrap();
     assert!(outcome.is_empty());
     assert_eq!(provider.calls(), 0);
+}
+
+#[tokio::test]
+async fn a_report_that_cannot_be_stored_fails_its_section_and_keeps_the_run_going() {
+    let p = pair();
+    let provider = Provider::default();
+    // While the first section is being written, the older revision is deleted from under the run.
+    let (path, older) = (p.path.clone(), p.older);
+    *provider.during_call.lock().unwrap() = Some(Box::new(move || {
+        let connection = Connection::open(&path).unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", true)
+            .unwrap();
+        connection
+            .execute("DELETE FROM revisions WHERE id = ?1", [older])
+            .unwrap();
+    }));
+    let outcome = write(&p, &provider, true).await.unwrap();
+    assert_eq!(outcome.len(), 3, "every section is accounted for");
+    assert!(outcome
+        .iter()
+        .all(|s| s.report.is_none() && s.error.is_some()));
 }
