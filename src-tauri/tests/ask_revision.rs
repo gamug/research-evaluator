@@ -428,3 +428,10 @@ fn a_revision_has_one_question_in_flight() {
         "the next question goes once the first is answered"
     );
 }
+
+#[test]
+fn the_refusal_starts_with_the_text_the_window_looks_for() {
+    // src/services/chatConsent.ts matches the start of the message; changing this breaks the
+    // notice, so the two are tied together here.
+    assert_eq!(CONFIRMATION_REQUIRED, "Confirmation is required");
+}

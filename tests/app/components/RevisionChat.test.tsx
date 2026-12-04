@@ -247,6 +247,10 @@ test('the_first_question_asks_for_confirmation_once', async () => {
   const dialog = await notice();
   expect(within(dialog).getByText(/DeepSeek/, { selector: 'p' })).toBeTruthy();
   expect(within(dialog).getByText(/never the whole file/)).toBeTruthy();
+  // It says how far the agreement goes: every revision, until the application is closed.
+  expect(
+    within(dialog).getByText(/until\s+you close the application, questions about any revision/),
+  ).toBeTruthy();
   expect(within(dialog).getByText(/How was the sample selected\?/)).toBeTruthy();
   // Nothing was confirmed yet: the only call was the one that found excerpts.
   expect(mocks.asked.map((a) => a[2])).toEqual([false]);

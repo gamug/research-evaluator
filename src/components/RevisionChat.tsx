@@ -217,8 +217,8 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
           </p>
           <p>
             To answer it, the question and a few excerpts of this revision (only the parts that bear
-            on it, never the whole file) are sent to DeepSeek. You are asked this once; later
-            questions are sent without asking again.
+            on it, never the whole file) are sent to DeepSeek. You are asked this once: until you
+            close the application, questions about any revision are sent without asking again.
           </p>
           <div className="flex gap-3">
             <button
