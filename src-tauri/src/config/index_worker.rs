@@ -89,7 +89,19 @@ impl IndexHandle {
         };
         if self.sender.send(job).is_err() {
             self.shared.finish_one();
-            return Err("The indexing worker has stopped.".to_owned());
+            // Leave no revision waiting for a worker that will never come.
+            let message = "The indexing worker has stopped.";
+            let _ = set_index_state(
+                &self.shared.store,
+                revision_id,
+                IndexState::Failed,
+                None,
+                Some(message),
+            );
+            self.shared
+                .observer
+                .changed(revision_id, IndexState::Failed, Some(message));
+            return Err(message.to_owned());
         }
         Ok(())
     }
