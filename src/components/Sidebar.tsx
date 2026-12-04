@@ -20,7 +20,9 @@ const UNFILED = 'unfiled';
 const nameOf = (row: RevisionRow) => row.label?.trim() || `Revision #${row.revision_id}`;
 const scoreOf = (row: RevisionRow) =>
   row.overall === null ? 'no score' : `${row.overall.toFixed(1)} / 5`;
-const same = (text: string | null, query: string) => (text ?? '').toLowerCase().includes(query);
+/** Lower case with the accents taken off, so "teorico" finds "Teórico" and the other way round. */
+const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const same = (text: string | null, query: string) => plain(text ?? '').includes(query);
 const countOf = (n: number) => `${n} ${n === 1 ? 'revision' : 'revisions'}`;
 
 /** The key of the group a selection lives in, so that group starts open. */
@@ -83,7 +85,7 @@ export default function Sidebar({
     if (open) setManual((now) => ({ ...now, [open]: true }));
   }
 
-  const q = query.trim().toLowerCase();
+  const q = plain(query.trim());
   const matches = (row: RevisionRow) => same(nameOf(row), q) || same(row.file_name, q);
 
   const byProject = new Map<string, RevisionRow[]>();

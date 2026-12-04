@@ -374,3 +374,22 @@ test('thirty_projects_with_five_revisions_each_render_only_the_expanded_ones', (
       .filter((b) => b.hasAttribute('aria-controls')),
   ).toHaveLength(31);
 });
+
+test('the_search_ignores_accents_in_both_directions', () => {
+  const accented = [project(20, 'Tesis de maestría', '2026-05-01T00:00:00Z', 1)];
+  const list = [row(30, 20, '2026-05-02T10:00:00Z', 'Marco Teórico', 'Capítulo_2.docx')];
+  show(undefined, { projects: accented, rows: list });
+  type('maestria');
+  expect(header(/^Tesis de maestría/)).toBeTruthy();
+  type('teorico');
+  expect(screen.getByRole('button', { name: /^Marco Teórico/ })).toBeTruthy();
+  type('capitulo');
+  expect(screen.getByRole('button', { name: /^Marco Teórico/ })).toBeTruthy();
+  type('Teórico');
+  expect(screen.getByRole('button', { name: /^Marco Teórico/ })).toBeTruthy();
+  const plain = [row(31, 20, '2026-05-03T10:00:00Z', 'Marco Teorico')];
+  cleanup();
+  show(undefined, { projects: accented, rows: plain });
+  type('teórico');
+  expect(screen.getByRole('button', { name: /^Marco Teorico/ })).toBeTruthy();
+});
