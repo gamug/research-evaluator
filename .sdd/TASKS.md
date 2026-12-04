@@ -809,7 +809,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-077 — Index a revision
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-037
 - **Depends on:** TASK-071, TASK-072, TASK-076
 - **Acceptance criteria:** AC-FR028-01

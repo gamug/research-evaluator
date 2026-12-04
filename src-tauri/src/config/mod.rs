@@ -2,6 +2,7 @@
 
 pub mod compare;
 pub mod history;
+pub mod indexing;
 pub mod projects;
 pub mod revision_text;
 pub mod secrets;

@@ -67,7 +67,8 @@ pub struct IndexRecord {
 }
 
 /// Replaces the chunks of a revision with `chunks`, in one transaction: either all of them are
-/// stored, in the order given, or the earlier chunks stay as they were.
+/// stored, in the order given, or the earlier chunks stay as they were. The vectors of the
+/// replaced chunks go too, because their chunk ids disappear.
 pub fn write_chunks(
     store: &Store,
     revision_id: i64,
@@ -76,20 +77,40 @@ pub fn write_chunks(
     store
         .with_connection(|connection| {
             let transaction = connection.transaction()?;
-            transaction.execute(
-                "DELETE FROM revision_chunks WHERE revision_id = ?1",
-                [revision_id],
-            )?;
-            for (ordinal, chunk) in chunks.iter().enumerate() {
-                transaction.execute(
-                    "INSERT INTO revision_chunks (revision_id, ordinal, section, text)
-                     VALUES (?1, ?2, ?3, ?4)",
-                    params![revision_id, ordinal as i64, chunk.section, chunk.text],
-                )?;
-            }
+            replace_chunks(&transaction, revision_id, chunks)?;
             transaction.commit()
         })
         .map_err(|error| error.to_string())
+}
+
+/// Replaces the chunks and their vectors of a revision on a connection that is already inside a
+/// transaction, and returns the ids of the new chunks in order. The old vectors go first, since
+/// the vector table has no foreign key. A revision that does not exist fails on the chunk
+/// insert, so nothing is left.
+pub(super) fn replace_chunks(
+    connection: &rusqlite::Connection,
+    revision_id: i64,
+    chunks: &[NewChunk<'_>],
+) -> Result<Vec<i64>, rusqlite::Error> {
+    connection.execute(
+        "DELETE FROM chunk_vectors WHERE chunk_id IN
+           (SELECT id FROM revision_chunks WHERE revision_id = ?1)",
+        [revision_id],
+    )?;
+    connection.execute(
+        "DELETE FROM revision_chunks WHERE revision_id = ?1",
+        [revision_id],
+    )?;
+    let mut ids = Vec::with_capacity(chunks.len());
+    for (ordinal, chunk) in chunks.iter().enumerate() {
+        connection.execute(
+            "INSERT INTO revision_chunks (revision_id, ordinal, section, text)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![revision_id, ordinal as i64, chunk.section, chunk.text],
+        )?;
+        ids.push(connection.last_insert_rowid());
+    }
+    Ok(ids)
 }
 
 /// The chunks of a revision in reading order. Empty when none are stored.
@@ -136,25 +157,36 @@ pub fn set_index_state(
     error: Option<&str>,
 ) -> Result<(), String> {
     store
-        .with_connection(|connection| match state.as_str() {
-            None => connection
-                .execute(
-                    "DELETE FROM revision_index WHERE revision_id = ?1",
-                    [revision_id],
-                )
-                .map(|_| ()),
-            Some(text) => connection
-                .execute(
-                    "INSERT INTO revision_index (revision_id, state, model, error)
-                     VALUES (?1, ?2, ?3, ?4)
-                     ON CONFLICT (revision_id) DO UPDATE SET
-                       state = excluded.state, model = excluded.model, error = excluded.error,
-                       updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
-                    params![revision_id, text, model, error],
-                )
-                .map(|_| ()),
-        })
+        .with_connection(|connection| write_state(connection, revision_id, state, model, error))
         .map_err(|error| error.to_string())
+}
+
+/// [`set_index_state`] on a connection, so it can be part of a larger transaction.
+pub(super) fn write_state(
+    connection: &rusqlite::Connection,
+    revision_id: i64,
+    state: IndexState,
+    model: Option<&str>,
+    error: Option<&str>,
+) -> Result<(), rusqlite::Error> {
+    match state.as_str() {
+        None => connection
+            .execute(
+                "DELETE FROM revision_index WHERE revision_id = ?1",
+                [revision_id],
+            )
+            .map(|_| ()),
+        Some(text) => connection
+            .execute(
+                "INSERT INTO revision_index (revision_id, state, model, error)
+                 VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (revision_id) DO UPDATE SET
+                   state = excluded.state, model = excluded.model, error = excluded.error,
+                   updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')",
+                params![revision_id, text, model, error],
+            )
+            .map(|_| ()),
+    }
 }
 
 /// The state of the index of a revision; `IndexState::None` when it has no row.

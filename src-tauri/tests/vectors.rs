@@ -265,3 +265,32 @@ fn k_of_zero_finds_nothing_and_a_large_k_finds_what_exists() {
         2
     );
 }
+
+#[test]
+fn replacing_the_chunks_of_a_revision_removes_their_vectors() {
+    let (_dir, path, store, project) = setup();
+    let revision = add_revision(&path, project, "a");
+    index(
+        &store,
+        revision,
+        &["the old first chunk", "the old second chunk"],
+    );
+    // New chunks, with new ids: the old vectors must not stay behind pointing at nothing.
+    write_chunks(
+        &store,
+        revision,
+        &[NewChunk {
+            section: "problem",
+            text: "the new chunk",
+        }],
+    )
+    .unwrap();
+    assert!(nearest(&store, revision, &query("old chunk"), 10)
+        .unwrap()
+        .is_empty());
+    let rows: i64 = Connection::open(&path)
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM chunk_vectors", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 0);
+}
