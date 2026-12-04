@@ -133,7 +133,7 @@ test('the_retry_button_is_not_part_of_the_announced_error', async () => {
   fireEvent.click(within(await ask()).getByRole('button', { name: /send to deepseek/i }));
   const alert = await screen.findByRole('alert');
   expect(within(alert).queryByRole('button')).toBeNull();
-  expect(screen.getByRole('button', { name: /retry methodology/i })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Retry the failed section' })).toBeTruthy();
 });
 
 test('the_safe_choice_has_the_focus', async () => {
@@ -270,4 +270,15 @@ test('the_listener_is_removed_when_the_view_goes', async () => {
   await open();
   cleanup();
   await waitFor(() => expect(mocks.unlistened).toBe(1));
+});
+
+test('one_retry_button_covers_all_failed_sections_because_one_run_writes_them_all', async () => {
+  mocks.write = () =>
+    Promise.resolve([failed('problem'), failed('methodology'), report('results')]);
+  await open();
+  fireEvent.click(within(await ask()).getByRole('button', { name: /send to deepseek/i }));
+  await screen.findByText('Summary of results.');
+  expect(screen.getAllByRole('alert').length).toBe(2);
+  expect(screen.getAllByRole('button', { name: /retry/i }).length).toBe(1);
+  expect(screen.getByRole('button', { name: 'Retry the failed sections' })).toBeTruthy();
 });

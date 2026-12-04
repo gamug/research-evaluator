@@ -146,6 +146,9 @@ export default function ChangeReports({ older, newer, sections }: Props) {
 
   const written = sections.filter((s) => reports[s]?.report).length;
   const missing = sections.length - written;
+  const failedCount = sections.filter(
+    (s) => !reports[s]?.report && reports[s]?.error && !progress[s],
+  ).length;
 
   return (
     <div className="flex flex-col gap-2" aria-labelledby="change-reports-title" role="region">
@@ -194,23 +197,19 @@ export default function ChangeReports({ older, newer, sections }: Props) {
         }
         if (item?.error) {
           return (
-            <div key={section} className="flex flex-col gap-1 text-sm text-red-700">
-              <p role="alert">
-                <strong>{nameOf(section)}:</strong> the report could not be written. {item.error}
-              </p>
-              <button
-                type="button"
-                disabled={busy !== null || estimate !== null}
-                onClick={ask}
-                className="w-fit rounded border px-3 py-1"
-              >
-                Retry {nameOf(section)}
-              </button>
-            </div>
+            <p key={section} role="alert" className="text-sm text-red-700">
+              <strong>{nameOf(section)}:</strong> the report could not be written. {item.error}
+            </p>
           );
         }
         return null;
       })}
+
+      {failedCount > 0 && busy === null && !estimate && (
+        <button type="button" onClick={ask} className="w-fit rounded border px-3 py-1 text-sm">
+          {failedCount === 1 ? 'Retry the failed section' : 'Retry the failed sections'}
+        </button>
+      )}
 
       {error && (
         <p role="alert" className="text-sm text-red-700">
