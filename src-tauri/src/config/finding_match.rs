@@ -2,6 +2,11 @@
 //! recommendation of the step's stored result. Two findings are the same one when the words they
 //! use overlap enough, so a finding reworded between revisions is still recognised. It runs on
 //! this computer and needs no model.
+//!
+//! What this can and cannot tell. It sees which words two findings share, not what they mean: two
+//! findings about the same topic match even when they give opposite advice ("add" or "remove" a
+//! limitations paragraph), and two that say the same thing in different words may not. So the
+//! `remaining` group means "the same topic was raised again", and a view should say that.
 
 use std::collections::BTreeSet;
 
@@ -43,11 +48,16 @@ impl FindingChanges {
     }
 }
 
-/// The significant words of a finding.
+/// How many letters of a word are compared. A crude stem that needs no dictionary and works in
+/// both languages: plurals and verb forms keep the same start.
+const STEM_LETTERS: usize = 5;
+
+/// The significant words of a finding, each cut to its first [`STEM_LETTERS`] letters.
 fn words(text: &str) -> BTreeSet<String> {
     text.split(|c: char| !c.is_alphanumeric())
         .map(str::to_lowercase)
         .filter(|word| word.chars().count() >= 3 && !STOPWORDS.contains(&word.as_str()))
+        .map(|word| word.chars().take(STEM_LETTERS).collect())
         .collect()
 }
 

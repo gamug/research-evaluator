@@ -124,3 +124,21 @@ fn blank_findings_are_ignored() {
     assert_eq!(changes.resolved, ["Real finding about the method."]);
     assert!(changes.new.is_empty());
 }
+
+#[test]
+fn an_inflected_short_finding_still_matches() {
+    let changes = match_findings(
+        &list(&["Define objectives."]),
+        &list(&["Defining objective."]),
+    );
+    assert_eq!(changes.remaining.len(), 1, "{changes:?}");
+    assert!(changes.resolved.is_empty() && changes.new.is_empty());
+}
+
+#[test]
+fn short_findings_with_no_shared_stem_are_not_matched() {
+    let changes = match_findings(&list(&["Revise tables."]), &list(&["Review samples."]));
+    assert_eq!(changes.remaining.len(), 0, "{changes:?}");
+    assert_eq!(changes.resolved.len(), 1);
+    assert_eq!(changes.new.len(), 1);
+}
