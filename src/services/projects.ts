@@ -196,3 +196,81 @@ export async function indexRevisionFromFile(revisionId: number, path: string): P
     throw reasonOf(reason, 'The text could not be added.');
   }
 }
+
+/** The change report of one section, as the model wrote it. */
+export type ChangeReport = {
+  summary: string;
+  improvements: string[];
+  regressions: string[];
+  open_issues: string[];
+};
+
+/** The outcome for one section: its report, or the reason it has none. */
+export type SectionReport = {
+  section: string;
+  report: ChangeReport | null;
+  error: string | null;
+  /** The language code the report was written in. */
+  language: string | null;
+  /** The report was already stored, so no call was made. */
+  reused: boolean;
+};
+
+/** What writing the reports of a comparison will cost, known before anything is sent. */
+export type ReportEstimate = {
+  sections: string[];
+  calls: number;
+  reused: number;
+  input_tokens: number;
+  output_tokens: number;
+  usd: number;
+};
+
+export type ReportStatus = 'pending' | 'running' | 'done' | 'failed';
+
+/** One change of status while the reports are written; the pair is older first. */
+export type ReportProgress = {
+  revision_a: number;
+  revision_b: number;
+  section: string;
+  status: ReportStatus;
+};
+
+/** What the reports still to be written will cost. Nothing is sent. */
+export async function estimateChangeReports(a: number, b: number): Promise<ReportEstimate> {
+  try {
+    return await invoke<ReportEstimate>('estimate_change_reports', { a, b });
+  } catch (reason) {
+    throw reasonOf(reason, 'The cost of the reports could not be estimated.');
+  }
+}
+
+/** The reports already stored for two revisions. Free: no call is made. */
+export async function listChangeReports(a: number, b: number): Promise<SectionReport[]> {
+  try {
+    return await invoke<SectionReport[]>('list_change_reports', { a, b });
+  } catch (reason) {
+    throw reasonOf(reason, 'The stored reports could not be loaded.');
+  }
+}
+
+/**
+ * Writes the reports that are missing, one call to DeepSeek per changed section. Rejects when
+ * `confirmed` is false and there is anything to write.
+ */
+export async function writeChangeReports(
+  a: number,
+  b: number,
+  confirmed: boolean,
+): Promise<SectionReport[]> {
+  try {
+    return await invoke<SectionReport[]>('write_change_reports', { a, b, confirmed });
+  } catch (reason) {
+    throw reasonOf(reason, 'The reports could not be written.');
+  }
+}
+
+/** Calls `callback` on every change of status of a report. Resolves with the function that stops it. */
+export function onReportProgress(callback: (change: ReportProgress) => void): Promise<() => void> {
+  return listen<ReportProgress>('change-report-progress', (event) => callback(event.payload));
+}

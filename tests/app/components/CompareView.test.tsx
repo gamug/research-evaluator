@@ -90,6 +90,13 @@ vi.mock('../../../src/services/projects', () => ({
     comparison.asked.push([a, b]);
     return Promise.resolve(comparison.value);
   },
+  listChangeReports: () => Promise.resolve([]),
+  estimateChangeReports: () => Promise.reject(new Error('not used')),
+  writeChangeReports: () => Promise.reject(new Error('not used')),
+  onReportProgress: () => Promise.resolve(() => {}),
+}));
+vi.mock('../../../src/services/settings', () => ({
+  getReportLanguage: () => Promise.resolve('en'),
 }));
 
 const original = JSON.stringify(comparison.value);
@@ -280,4 +287,15 @@ test('a_finding_that_differs_only_in_spacing_or_case_shows_no_before_line', asyn
   await screen.findByRole('heading', { name: 'Findings' });
   expect(screen.queryByText(/Before: Report/)).toBeNull();
   expect(screen.getByText('Before: Cite sources.')).toBeTruthy();
+});
+
+test('change_reports_are_offered_only_where_there_is_text_to_report_on', async () => {
+  open();
+  await screen.findByText('Sections that changed');
+  expect(await screen.findByRole('button', { name: 'Write change reports' })).toBeTruthy();
+  cleanup();
+  comparison.value = { ...comparison.value, text_available: false, text_note: 'No text.' };
+  open();
+  await screen.findByText('No text.');
+  expect(screen.queryByRole('button', { name: /change reports/i })).toBeNull();
 });

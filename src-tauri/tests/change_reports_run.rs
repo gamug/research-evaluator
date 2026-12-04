@@ -628,3 +628,21 @@ async fn a_report_that_cannot_be_stored_fails_its_section_and_keeps_the_run_goin
         .iter()
         .all(|s| s.report.is_none() && s.error.is_some()));
 }
+
+#[tokio::test]
+async fn a_report_says_the_language_it_was_written_in() {
+    let p = pair();
+    let provider = Provider::default().failing(&["methodology"]);
+    let written = write(&p, &provider, true).await.unwrap();
+    for section in &written {
+        let expected = if section.report.is_some() {
+            Some("en")
+        } else {
+            None
+        };
+        assert_eq!(section.language.as_deref(), expected, "{}", section.section);
+    }
+    let stored = stored_change_reports(&p.store, p.older, p.newer).unwrap();
+    assert_eq!(stored.len(), 2, "the failed section has nothing stored");
+    assert!(stored.iter().all(|s| s.language.as_deref() == Some("en")));
+}

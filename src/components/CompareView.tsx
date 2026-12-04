@@ -8,6 +8,8 @@ import {
   type SectionDiff,
   type StepState,
 } from '../services/projects';
+import ChangeReports from './ChangeReports';
+import { SECTION_NAMES } from './sectionNames';
 import { STEP_LABELS, type StepKey } from '../types/progress';
 
 type Props = {
@@ -20,14 +22,6 @@ type Props = {
 const nameOf = (ref: RevisionRef) => ref.label?.trim() || `Revision #${ref.revision_id}`;
 const stepName = (key: string) => STEP_LABELS[key as StepKey] ?? key;
 
-const SECTION_NAMES: Record<string, string> = {
-  problem: 'Problem',
-  objectives: 'Objectives',
-  literature_review: 'Literature review',
-  methodology: 'Methodology',
-  results: 'Results',
-  conclusions: 'Conclusions',
-};
 const METRIC_NAMES: Record<string, string> = {
   pages: 'Pages',
   sections: 'Sections',
@@ -362,6 +356,14 @@ export default function CompareView({ older, newer, onClose }: Props) {
                 </p>
               )}
             </>
+          )}
+
+          {result.text_available && changedSections.some((s) => s.diff) && (
+            <ChangeReports
+              older={older}
+              newer={newer}
+              sections={changedSections.filter((s) => s.diff).map((s) => s.section)}
+            />
           )}
 
           <Findings steps={result.steps} />

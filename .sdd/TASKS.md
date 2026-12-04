@@ -919,13 +919,13 @@ Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-041 — Change report of each section (screen)
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-027. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
 ### TASK-088 — Change reports in the comparison view
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-041
 - **Depends on:** TASK-087, TASK-085
 - **Acceptance criteria:** AC-FR027-01
