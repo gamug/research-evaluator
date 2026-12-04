@@ -127,3 +127,61 @@ fn the_chats_get_their_summary_columns_empty() {
         ("Chat 1", 0, "", 0)
     );
 }
+
+#[test]
+fn the_first_chat_of_a_revision_that_does_not_exist_is_an_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = Store::open(&dir.path().join("settings.db")).unwrap();
+    assert!(first_chat(&store, 9999).is_err());
+    let chats: i64 = Connection::open(dir.path().join("settings.db"))
+        .unwrap()
+        .query_row("SELECT COUNT(*) FROM chats", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(chats, 0, "a failed read leaves no chat behind");
+}
+
+#[test]
+fn deleting_a_quoted_message_keeps_the_reply_and_deleting_a_chat_deletes_its_messages() {
+    let dir = tempfile::tempdir().unwrap();
+    let (path, [first, ..]) = version_8_database(&dir);
+    let store = Store::open(&path).unwrap();
+    let chat = first_chat(&store, first).unwrap();
+    let connection = Connection::open(&path).unwrap();
+    connection
+        .pragma_update(None, "foreign_keys", true)
+        .unwrap();
+    let ids: Vec<i64> = chat_history(&store, chat)
+        .unwrap()
+        .iter()
+        .map(|m| m.id)
+        .collect();
+    connection
+        .execute(
+            "UPDATE chat_messages SET reply_to_id = ?1 WHERE id = ?2",
+            rusqlite::params![ids[0], ids[2]],
+        )
+        .unwrap();
+
+    connection
+        .execute("DELETE FROM chat_messages WHERE id = ?1", [ids[0]])
+        .unwrap();
+    let reply = chat_history(&store, chat)
+        .unwrap()
+        .into_iter()
+        .find(|m| m.id == ids[2])
+        .expect("the reply stays");
+    assert_eq!(reply.reply_to_id, None);
+
+    connection
+        .execute("DELETE FROM chats WHERE id = ?1", [chat])
+        .unwrap();
+    assert!(chat_history(&store, chat).unwrap().is_empty());
+    let left: i64 = connection
+        .query_row(
+            "SELECT COUNT(*) FROM chat_messages WHERE revision_id = ?1",
+            [first],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, 0);
+}
