@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CostConfirmDialog from '../components/CostConfirmDialog';
 import EvaluationProgress from '../components/EvaluationProgress';
 import ExportPanel from '../components/ExportPanel';
@@ -56,8 +56,20 @@ export default function NewEvaluation({
   const [made, setMade] = useState<ProjectSummary[]>([]);
   const [naming, setNaming] = useState(false);
   const [newName, setNewName] = useState('');
-  const [creating, setCreating] = useState(false);
+  const creating = useRef(false);
+  const selectRef = useRef<HTMLSelectElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  // Set when the name form closes, so the focus goes back to the selector once it is shown.
+  const returnFocus = useRef(false);
   const [nameError, setNameError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (naming) nameRef.current?.focus();
+    else if (returnFocus.current) {
+      returnFocus.current = false;
+      selectRef.current?.focus();
+    }
+  }, [naming]);
 
   const options = [...projects, ...made.filter((m) => !projects.some((p) => p.id === m.id))];
 
@@ -107,8 +119,8 @@ export default function NewEvaluation({
   }
 
   async function create() {
-    if (creating) return;
-    setCreating(true);
+    if (creating.current) return;
+    creating.current = true;
     setNameError(null);
     try {
       const id = await createProject(newName);
@@ -125,13 +137,14 @@ export default function NewEvaluation({
         },
       ]);
       setProjectId(id);
+      returnFocus.current = true;
       setNaming(false);
       setNewName('');
       onProjectsChanged();
     } catch (reason) {
       setNameError(messageOf(reason, 'The project could not be created.'));
     } finally {
-      setCreating(false);
+      creating.current = false;
     }
   }
 
@@ -167,6 +180,7 @@ export default function NewEvaluation({
             </label>
             <select
               id="save-to"
+              ref={selectRef}
               value={naming ? NEW_PROJECT : (projectId ?? '')}
               onChange={(event) => {
                 const value = event.target.value;
@@ -200,6 +214,7 @@ export default function NewEvaluation({
                   Name of the new project
                   <input
                     type="text"
+                    ref={nameRef}
                     value={newName}
                     maxLength={120}
                     onChange={(event) => setNewName(event.target.value)}
@@ -214,7 +229,6 @@ export default function NewEvaluation({
                 <div className="flex gap-2">
                   <button
                     type="submit"
-                    disabled={creating}
                     className="rounded-md bg-primary px-3 py-1 font-medium text-white"
                   >
                     Create project
@@ -222,6 +236,7 @@ export default function NewEvaluation({
                   <button
                     type="button"
                     onClick={() => {
+                      returnFocus.current = true;
                       setNaming(false);
                       setNameError(null);
                     }}

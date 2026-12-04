@@ -320,3 +320,40 @@ test('the_file_cannot_be_dropped_while_a_new_project_is_being_named', () => {
   expect(screen.getByRole('region', { name: 'Choose a file' })).toBeTruthy();
   expect(saveTo().value).toBe('');
 });
+
+test('choosing_new_project_focuses_the_name_and_closing_the_form_returns_to_save_to', async () => {
+  show();
+  fireEvent.change(saveTo(), { target: { value: 'new' } });
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText('Name of the new project')),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(document.activeElement).toBe(saveTo()));
+});
+
+test('a_created_project_returns_the_focus_to_save_to', async () => {
+  show();
+  fireEvent.change(saveTo(), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText('Name of the new project'), {
+    target: { value: 'Dissertation' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+  await waitFor(() => expect(document.activeElement).toBe(saveTo()));
+});
+
+test('submitting_the_name_twice_in_one_tick_creates_one_project', async () => {
+  let release: (id: number) => void = () => {};
+  mocks.createProject = () => new Promise<number>((resolve) => (release = resolve));
+  show();
+  fireEvent.change(saveTo(), { target: { value: 'new' } });
+  fireEvent.change(screen.getByLabelText('Name of the new project'), {
+    target: { value: 'Dissertation' },
+  });
+  const form = screen.getByRole('button', { name: 'Create project' }).closest('form')!;
+  act(() => {
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+  });
+  expect(mocks.calls.filter((c) => c.startsWith('create'))).toHaveLength(1);
+  await act(async () => release(9));
+});

@@ -292,6 +292,7 @@ Frontend (`src/`):
   - `settings_opens_from_the_sidebar`
   - `the_project_overview_is_not_shown_until_the_list_is_loaded` (from the review of TASK-103: before the first load the overview would say "0 revisions" and "No revisions yet." for a project that has some)
   - `choosing_compare_with_in_the_header_moves_the_focus_to_the_compare_picker` (from the review of TASK-102: the shell owns the focus on navigation)
+  - `new_evaluation_from_another_project_preselects_that_project` (from the review of TASK-105: `NewEvaluation` reads `initialProjectId` only when it mounts, so the shell must key it by the project, or the selector keeps the old one)
 - [ ] **Step 2:** Run `pnpm exec vitest run tests/app/App.test.tsx`; Expected: FAIL.
 - [ ] **Step 3:** Implement; then remove the old pages and tests.
 - [ ] **Step 4:** Run `pnpm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `pnpm lint`, clippy, `pnpm tsc --noEmit`; Expected: all pass, with no reference left to the removed files (`rg "ProjectDetail|ProjectPicker|pages/Home|pages/Projects" src tests`).
