@@ -274,3 +274,32 @@ async fn retrying_a_step_updates_the_unfiled_revision_it_created() {
     assert_eq!(third.revision_id, Some(id));
     assert_eq!(count(&path, "revisions"), 1);
 }
+
+#[tokio::test]
+async fn retrying_after_the_revision_was_deleted_keeps_the_result_and_says_it_was_not_saved() {
+    let (_dir, path, store, _project) = setup();
+    let session = EvaluationSession::default();
+    let provider = working();
+    let first = start_in_project_with(
+        &store,
+        &session,
+        &provider,
+        document(),
+        false,
+        None,
+        &|_| {},
+    )
+    .await
+    .unwrap();
+    let id = first.revision_id.unwrap();
+    research_evaluator_lib::config::projects::delete_revision(&store, id).unwrap();
+
+    let second = retry_steps_with(&store, &session, &provider, &[Step::Results])
+        .await
+        .unwrap();
+
+    // The user still gets the result, and is told it is not stored; nothing was added.
+    assert!(second.overall.is_some());
+    assert!(second.save_error.is_some());
+    assert_eq!(count(&path, "revisions"), 0);
+}
