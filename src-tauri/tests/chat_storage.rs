@@ -276,7 +276,7 @@ fn migration_007_applies_once_and_keeps_what_was_there() {
     assert_eq!(version(&path), 6);
     let revision = add_revision(&path, 1, "a");
     let store = Store::open(&path).unwrap();
-    assert_eq!(version(&path), 7);
+    assert_eq!(version(&path), 8);
     assert_eq!(count(&path), 0);
     let kept: i64 = Connection::open(&path)
         .unwrap()
@@ -290,7 +290,7 @@ fn migration_007_applies_once_and_keeps_what_was_there() {
     save_exchange(&store, revision, "Q", &answer("A", &[])).unwrap();
     drop(store);
     Store::open(&path).unwrap();
-    assert_eq!(version(&path), 7);
+    assert_eq!(version(&path), 8);
     assert_eq!(count(&path), 2, "opening again did not apply it again");
 }
 

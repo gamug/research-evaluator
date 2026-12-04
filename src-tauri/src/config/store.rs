@@ -20,6 +20,10 @@ const MIGRATIONS: &[(i32, &str)] = &[
         include_str!("../../migrations/006_comparison_reports.sql"),
     ),
     (7, include_str!("../../migrations/007_chat.sql")),
+    (
+        8,
+        include_str!("../../migrations/008_revisions_without_project.sql"),
+    ),
 ];
 
 /// Why a store operation failed.
@@ -262,6 +266,12 @@ impl Store {
 
 /// Applies the migrations newer than the database, each in its own transaction, and records the
 /// new version. A database from a newer version of the application is refused.
+///
+/// Foreign keys are off while a migration runs, because rebuilding a table (SQLite cannot alter a
+/// column in place) would otherwise delete, through `ON DELETE CASCADE`, every row that points at
+/// the table being dropped. Before the transaction commits, `PRAGMA foreign_key_check` must find
+/// nothing, so a migration cannot leave a broken reference behind. They are turned on again
+/// whether or not the migration worked.
 fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<(), StoreError> {
     let current: i32 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
     let latest = migrations
@@ -275,11 +285,27 @@ fn migrate(connection: &mut Connection, migrations: &[(i32, &str)]) -> Result<()
         )));
     }
     for (version, sql) in migrations.iter().filter(|(version, _)| *version > current) {
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(sql)?;
-        transaction.pragma_update(None, "user_version", version)?;
-        transaction.commit()?;
+        connection.pragma_update(None, "foreign_keys", false)?;
+        let applied = apply_migration(connection, *version, sql);
+        connection.pragma_update(None, "foreign_keys", true)?;
+        applied?;
     }
+    Ok(())
+}
+
+fn apply_migration(connection: &mut Connection, version: i32, sql: &str) -> Result<(), StoreError> {
+    let transaction = connection.transaction()?;
+    transaction.execute_batch(sql)?;
+    let broken: Option<String> = transaction
+        .query_row("PRAGMA foreign_key_check", [], |row| row.get(0))
+        .optional()?;
+    if let Some(table) = broken {
+        return Err(StoreError(format!(
+            "migration {version} left a row in `{table}` that points at a row that does not exist"
+        )));
+    }
+    transaction.pragma_update(None, "user_version", version)?;
+    transaction.commit()?;
     Ok(())
 }
 
