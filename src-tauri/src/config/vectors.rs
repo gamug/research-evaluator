@@ -41,7 +41,7 @@ pub(super) fn register_extension() {
     });
 }
 
-fn check_size(vector: &[f32]) -> Result<(), String> {
+pub(super) fn check_size(vector: &[f32]) -> Result<(), String> {
     if vector.len() == VECTOR_DIMENSION {
         Ok(())
     } else {
@@ -70,17 +70,27 @@ pub fn put_vectors(
     store
         .with_connection(|connection| {
             let transaction = connection.transaction()?;
-            for (chunk_id, vector) in vectors {
-                transaction.execute("DELETE FROM chunk_vectors WHERE chunk_id = ?1", [chunk_id])?;
-                transaction.execute(
-                    "INSERT INTO chunk_vectors (chunk_id, revision_id, embedding)
-                     VALUES (?1, ?2, ?3)",
-                    params![chunk_id, revision_id, bytes(vector)],
-                )?;
-            }
+            insert_vectors(&transaction, revision_id, vectors)?;
             transaction.commit()
         })
         .map_err(|error| error.to_string())
+}
+
+/// [`put_vectors`] on a connection that is already inside a transaction. The caller has checked
+/// the sizes.
+pub(super) fn insert_vectors(
+    connection: &rusqlite::Connection,
+    revision_id: i64,
+    vectors: &[(i64, Vec<f32>)],
+) -> Result<(), rusqlite::Error> {
+    for (chunk_id, vector) in vectors {
+        connection.execute("DELETE FROM chunk_vectors WHERE chunk_id = ?1", [chunk_id])?;
+        connection.execute(
+            "INSERT INTO chunk_vectors (chunk_id, revision_id, embedding) VALUES (?1, ?2, ?3)",
+            params![chunk_id, revision_id, bytes(vector)],
+        )?;
+    }
+    Ok(())
 }
 
 /// The `k` chunks of `revision_id` closest to `query`, closest first. A revision with no

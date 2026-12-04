@@ -1,0 +1,101 @@
+//! Indexing the text of a revision: cut it into chunks, give each chunk a vector with the local
+//! embedder and store both with the revision (FR-028, adr-017, adr-018). Nothing here sends text
+//! anywhere: the embedder runs on this computer.
+
+use crate::embed::Embedder;
+use crate::parser::chunk::chunk;
+use crate::parser::model::Document;
+
+use super::revision_text::{replace_chunks, write_state, IndexState, NewChunk};
+use super::store::Store;
+use super::vectors::{check_size, insert_vectors, VECTOR_DIMENSION};
+
+/// Indexes `document` as the text of `revision_id`. The state goes `indexing`, then `ready`; on
+/// any error the state is `failed` with the reason and the error is returned.
+///
+/// The embedding runs first, outside any transaction, and the chunks, the vectors and the
+/// `ready` state are then written together, chunks first. So a failure leaves the text that was
+/// stored before, and a revision deleted in the meantime makes the chunk insert fail on its
+/// foreign key and leaves nothing, vectors included. Indexing again replaces the earlier chunks
+/// and vectors.
+pub fn index_revision(
+    store: &Store,
+    embedder: &dyn Embedder,
+    revision_id: i64,
+    document: &Document,
+) -> Result<(), String> {
+    let model = embedder.model_id().to_owned();
+    // Fails when the revision does not exist, and then there is nothing to mark as failed.
+    store
+        .with_connection(|connection| {
+            write_state(
+                connection,
+                revision_id,
+                IndexState::Indexing,
+                Some(&model),
+                None,
+            )
+        })
+        .map_err(|error| error.to_string())?;
+    let result = embed_and_store(store, embedder, revision_id, document, &model);
+    if let Err(message) = &result {
+        // Best effort: if the revision is gone this fails too, and there is no row to keep.
+        let _ = store.with_connection(|connection| {
+            write_state(
+                connection,
+                revision_id,
+                IndexState::Failed,
+                Some(&model),
+                Some(message),
+            )
+        });
+    }
+    result
+}
+
+fn embed_and_store(
+    store: &Store,
+    embedder: &dyn Embedder,
+    revision_id: i64,
+    document: &Document,
+    model: &str,
+) -> Result<(), String> {
+    if embedder.dimension() != VECTOR_DIMENSION {
+        return Err(format!(
+            "The embedding model gives vectors of {} numbers; the index needs {VECTOR_DIMENSION}.",
+            embedder.dimension()
+        ));
+    }
+    let chunks = chunk(document);
+    let texts: Vec<String> = chunks.iter().map(|c| c.text.clone()).collect();
+    let vectors = embedder.embed(&texts).map_err(|error| error.0)?;
+    if vectors.len() != texts.len() {
+        return Err("The embedding model returned the wrong number of vectors.".to_owned());
+    }
+    for vector in &vectors {
+        check_size(vector)?;
+    }
+    let new_chunks: Vec<NewChunk<'_>> = chunks
+        .iter()
+        .map(|c| NewChunk {
+            section: &c.section,
+            text: &c.text,
+        })
+        .collect();
+    store
+        .with_connection(|connection| {
+            let transaction = connection.transaction()?;
+            let ids = replace_chunks(&transaction, revision_id, &new_chunks)?;
+            let items: Vec<(i64, Vec<f32>)> = ids.into_iter().zip(vectors).collect();
+            insert_vectors(&transaction, revision_id, &items)?;
+            write_state(
+                &transaction,
+                revision_id,
+                IndexState::Ready,
+                Some(model),
+                None,
+            )?;
+            transaction.commit()
+        })
+        .map_err(|error| error.to_string())
+}
