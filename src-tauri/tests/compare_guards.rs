@@ -106,13 +106,46 @@ fn a_revision_without_text_falls_back_to_hashes_and_says_why() {
         json!({"problem": "y"}),
         vec![],
     );
+    Connection::open(&path)
+        .unwrap()
+        .execute(
+            "UPDATE revisions SET label = 'first draft' WHERE id = ?1",
+            [a],
+        )
+        .unwrap();
     // Only the newer revision has its text.
     keep(&store, b, &[("problem", "New.")]);
     let comparison = compare_revisions(&store, a, b).unwrap();
     assert!(!comparison.text_available);
     let note = comparison.text_note.as_deref().expect("a reason is given");
-    assert!(note.contains("older"), "{note}");
+    // The revision that lacks text is named, by its label and date, not by its position.
+    assert!(note.contains("first draft"), "{note}");
+    assert!(note.contains("2026-01-01"), "{note}");
     assert!(note.contains("Add"), "{note}");
+    assert!(!note.contains("  "), "no stray spaces: {note}");
+    // Passing them the other way round names the same revision.
+    let swapped_note = compare_revisions(&store, b, a).unwrap().text_note.unwrap();
+    assert!(swapped_note.contains("first draft"), "{swapped_note}");
+    assert!(
+        !swapped_note.contains("older") && !swapped_note.contains("newer"),
+        "{swapped_note}"
+    );
+    // An unlabelled revision is named by its number.
+    let bare = add(
+        &path,
+        project,
+        "2026-05-01",
+        json!({"problem": "q"}),
+        vec![],
+    );
+    let unlabelled = compare_revisions(&store, bare, b)
+        .unwrap()
+        .text_note
+        .unwrap();
+    assert!(
+        unlabelled.contains(&format!("Revision #{bare}")),
+        "{unlabelled}"
+    );
     // The hash-based result is still complete.
     assert_eq!(comparison.sections[0].change, SectionChange::Changed);
     assert!(comparison.sections[0].diff.is_none());
@@ -134,7 +167,8 @@ fn a_revision_without_text_falls_back_to_hashes_and_says_why() {
     );
     let both = compare_revisions(&store, c, d).unwrap();
     assert!(!both.text_available);
-    assert!(both.text_note.unwrap().contains("Neither"));
+    let both_note = both.text_note.unwrap();
+    assert!(both_note.contains("Neither"), "{both_note}");
 }
 
 #[test]

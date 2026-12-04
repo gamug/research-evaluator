@@ -297,20 +297,35 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
         })
         .collect();
 
+    // A revision is named as the list names it, so the user knows which one to add text to.
+    let name = |side: &Loaded| {
+        let label = side
+            .reference
+            .label
+            .as_deref()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map_or_else(
+                || format!("Revision #{}", side.reference.revision_id),
+                str::to_owned,
+            );
+        let day: String = side.reference.created_at.chars().take(10).collect();
+        format!("\"{label}\" ({day})")
+    };
     let text_note = match (text_a.is_empty(), text_b.is_empty()) {
         (false, false) => None,
         (true, true) => Some(
-            "Neither revision has stored text, so only which sections changed is shown, not how.              Add the text from each file in the revision list."
+            "Neither revision has stored text, so only which sections changed is shown, not how. Add the text from each file in the revision list."
                 .to_owned(),
         ),
-        (true, false) => Some(
-            "The older revision has no stored text, so only which sections changed is shown, not              how. Add its text from the file in the revision list."
-                .to_owned(),
-        ),
-        (false, true) => Some(
-            "The newer revision has no stored text, so only which sections changed is shown, not              how. Add its text from the file in the revision list."
-                .to_owned(),
-        ),
+        (true, false) => Some(format!(
+            "The revision {} has no stored text, so only which sections changed is shown, not how. Add its text from the file in the revision list.",
+            name(&left)
+        )),
+        (false, true) => Some(format!(
+            "The revision {} has no stored text, so only which sections changed is shown, not how. Add its text from the file in the revision list.",
+            name(&right)
+        )),
     };
     Ok(Comparison {
         text_available: text_note.is_none(),
