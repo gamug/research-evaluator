@@ -302,3 +302,31 @@ export async function askRevision(
     throw reasonOf(reason, 'The question could not be answered.');
   }
 }
+
+/** One message of the chat of a revision, as it was stored. */
+export type ChatMessage = {
+  id: number;
+  role: 'user' | 'assistant';
+  content: string;
+  /** The labels of the sections an answer used; empty for a question. */
+  sources: string[];
+  created_at: string;
+};
+
+/** The messages of a revision's chat, oldest first. */
+export async function chatHistory(revisionId: number): Promise<ChatMessage[]> {
+  try {
+    return await invoke<ChatMessage[]>('chat_history', { revisionId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The earlier messages could not be read.');
+  }
+}
+
+/** Removes the chat of a revision, after the person has confirmed. Resolves with how many messages there were. */
+export async function clearChat(revisionId: number): Promise<number> {
+  try {
+    return await invoke<number>('clear_chat', { revisionId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The chat could not be cleared.');
+  }
+}

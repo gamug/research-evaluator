@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { CONFIRMATION_REQUIRED, confirmChat, hasConfirmedChat } from '../services/chatConsent';
-import { askRevision, type IndexState } from '../services/projects';
+import { askRevision, chatHistory, clearChat, type IndexState } from '../services/projects';
 import IndexStatus from './IndexStatus';
 import { SECTION_NAMES } from './sectionNames';
 
@@ -18,7 +18,8 @@ type Props = {
 };
 
 type Message =
-  { role: 'user'; text: string } | { role: 'assistant'; text: string; sources: string[] };
+  | { role: 'user'; text: string }
+  | { role: 'assistant'; text: string; sources: string[]; saved?: boolean };
 
 const nameOf = (section: string) => SECTION_NAMES[section] ?? section;
 
@@ -82,11 +83,19 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   const [failed, setFailed] = useState<{ question: string; reason: string } | null>(null);
   // The question waiting for the person to agree to send it, with what is sent.
   const [awaiting, setAwaiting] = useState<string | null>(null);
+  // The earlier messages of the revision are read when the chat opens; nothing is asked before.
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // Whether the person is being asked to confirm clearing the chat, and why a clearing failed.
+  const [clearing, setClearing] = useState(false);
+  const [clearError, setClearError] = useState<string | null>(null);
+  const keep = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const hintId = useId();
   const noticeId = useId();
+  const clearId = useId();
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -95,13 +104,40 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
       mounted.current = false;
     };
   }, []);
+  const load = useCallback(() => {
+    setLoadState('loading');
+    setLoadError(null);
+    chatHistory(revisionId)
+      .then((stored) => {
+        if (!mounted.current) return;
+        setMessages(
+          stored.map((m) =>
+            m.role === 'user'
+              ? { role: 'user' as const, text: m.content }
+              : { role: 'assistant' as const, text: m.content, sources: m.sources },
+          ),
+        );
+        setLoadState('loaded');
+      })
+      .catch((reason) => {
+        if (!mounted.current) return;
+        setLoadError(
+          reason instanceof Error ? reason.message : 'The earlier messages could not be read.',
+        );
+        setLoadState('failed');
+      });
+  }, [revisionId]);
+  useEffect(() => {
+    load();
+  }, [load]);
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [messages, busy]);
 
   const ready = index?.state === 'ready';
   const question = draft.trim();
-  const canSend = ready && !busy && awaiting === null && question.length > 0;
+  const loaded = loadState === 'loaded';
+  const canSend = ready && loaded && !busy && awaiting === null && !clearing && question.length > 0;
 
   /** Asks `text` and shows what comes of it. The question is already in the conversation. */
   async function run(text: string) {
@@ -115,7 +151,12 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
       if (mounted.current) {
         setMessages((now) => [
           ...now,
-          { role: 'assistant', text: answer.answer, sources: answer.sources },
+          {
+            role: 'assistant',
+            text: answer.answer,
+            sources: answer.sources,
+            saved: answer.saved,
+          },
         ]);
       }
     } catch (reason) {
@@ -159,6 +200,27 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   useEffect(() => {
     if (awaiting !== null) cancel.current?.focus();
   }, [awaiting]);
+  useEffect(() => {
+    if (clearing) keep.current?.focus();
+  }, [clearing]);
+
+  /** Removes the stored chat, and the list with it only when that worked. */
+  async function clear() {
+    setClearing(false);
+    setClearError(null);
+    input.current?.focus();
+    try {
+      await clearChat(revisionId);
+      if (mounted.current) {
+        setMessages([]);
+        setFailed(null);
+      }
+    } catch (reason) {
+      if (mounted.current) {
+        setClearError(reason instanceof Error ? reason.message : 'The chat could not be cleared.');
+      }
+    }
+  }
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter sends; Shift+Enter adds a line; Enter that confirms a composed character does neither.
@@ -176,7 +238,8 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
         aria-label="Conversation"
         className="flex max-h-96 flex-col gap-2 overflow-y-auto rounded border p-2 text-sm"
       >
-        {messages.length === 0 && ready && (
+        {loadState === 'loading' && <p role="status">Loading earlier messages…</p>}
+        {messages.length === 0 && ready && loaded && (
           <p className="text-muted-foreground">
             Ask about this revision. Answers come from the parts of it that bear on the question.
           </p>
@@ -198,12 +261,73 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
                   Sections used: {message.sources.map(nameOf).join(', ')}
                 </p>
               )}
+              {message.saved === false && (
+                <p className="text-xs text-muted-foreground">
+                  This answer could not be saved, so it will not be here when you reopen the
+                  revision.
+                </p>
+              )}
             </div>
           ),
         )}
         {busy && <p role="status">Looking through the revision…</p>}
         <div ref={end} />
       </div>
+      {loadState === 'failed' && (
+        <div className="flex flex-col gap-1">
+          <p role="alert" className="text-sm text-red-700">
+            {loadError}
+          </p>
+          <button type="button" onClick={load} className="w-fit rounded border px-3 py-1 text-sm">
+            Load again
+          </button>
+        </div>
+      )}
+      {clearError && (
+        <p role="alert" className="text-sm text-red-700">
+          {clearError}
+        </p>
+      )}
+      {clearing && (
+        <div
+          role="alertdialog"
+          aria-labelledby={clearId}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              setClearing(false);
+              input.current?.focus();
+            }
+          }}
+          className="flex flex-col gap-2 rounded border p-3 text-sm"
+        >
+          <h4 id={clearId} className="font-medium">
+            Clear the chat of this revision?
+          </h4>
+          <p>
+            Every question and answer stored with this revision is deleted. This cannot be undone.
+          </p>
+          <div className="flex gap-3">
+            <button
+              ref={keep}
+              type="button"
+              onClick={() => {
+                setClearing(false);
+                input.current?.focus();
+              }}
+              className="rounded border px-3 py-1"
+            >
+              Keep the chat
+            </button>
+            <button
+              type="button"
+              onClick={() => void clear()}
+              className="rounded bg-primary px-3 py-1 text-white"
+            >
+              Clear the chat
+            </button>
+          </div>
+        </div>
+      )}
       {awaiting !== null && (
         <div
           role="alertdialog"
@@ -266,7 +390,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
           ref={input}
           aria-label="Question"
           value={draft}
-          disabled={!ready}
+          disabled={!ready || !loaded}
           rows={2}
           placeholder={ready ? 'Ask a question about this revision' : undefined}
           aria-describedby={hintId}
@@ -283,6 +407,19 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
           Send
         </button>
       </div>
+      {loaded && messages.length > 0 && !clearing && (
+        <button
+          type="button"
+          disabled={busy || awaiting !== null}
+          onClick={() => {
+            setClearError(null);
+            setClearing(true);
+          }}
+          className="w-fit rounded border px-3 py-1 text-sm disabled:opacity-50"
+        >
+          Clear chat
+        </button>
+      )}
     </div>
   );
 }

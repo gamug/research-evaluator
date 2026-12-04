@@ -980,7 +980,7 @@ Parent: FR-029. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ## WI-044 — Keep the chat with the revision
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports and revision chat).
 
@@ -1002,7 +1002,7 @@ Parent: FR-030. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-095 — Reload and clear the chat
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-044
 - **Depends on:** TASK-093, TASK-091
 - **Acceptance criteria:** AC-FR030-01
