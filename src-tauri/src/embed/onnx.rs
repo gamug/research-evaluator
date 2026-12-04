@@ -243,3 +243,38 @@ impl Embedder for OnnxEmbedder {
             .ok_or_else(|| EmbedError("The embedding model returned no vector.".to_owned()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn padding_does_not_count_in_the_mean() {
+        // Two texts, three positions. The second text has one real token and two padding
+        // positions that hold a large value, which must be ignored.
+        let mut hidden = vec![0.0_f32; 2 * 3 * MODEL_DIMENSION];
+        let set = |hidden: &mut Vec<f32>, row: usize, token: usize, first: f32, second: f32| {
+            let start = (row * 3 + token) * MODEL_DIMENSION;
+            hidden[start] = first;
+            hidden[start + 1] = second;
+        };
+        set(&mut hidden, 0, 0, 3.0, 0.0);
+        set(&mut hidden, 0, 1, 1.0, 0.0);
+        set(&mut hidden, 0, 2, 2.0, 0.0);
+        set(&mut hidden, 1, 0, 0.0, 5.0);
+        set(&mut hidden, 1, 1, 900.0, 900.0);
+        set(&mut hidden, 1, 2, 900.0, 900.0);
+        let mask = [1, 1, 1, 1, 0, 0];
+        let pooled = mean_pool(&hidden, &mask, 2, 3);
+        // Row 0 averages to (2, 0) and row 1 to (0, 5); both are scaled to length 1.
+        assert!((pooled[0][0] - 1.0).abs() < 1e-6 && pooled[0][1].abs() < 1e-6);
+        assert!(pooled[1][0].abs() < 1e-6 && (pooled[1][1] - 1.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_text_with_no_real_token_stays_a_zero_vector_not_nan() {
+        let hidden = vec![1.0_f32; MODEL_DIMENSION * 2];
+        let pooled = mean_pool(&hidden, &[0, 0], 1, 2);
+        assert!(pooled[0].iter().all(|x| *x == 0.0));
+    }
+}

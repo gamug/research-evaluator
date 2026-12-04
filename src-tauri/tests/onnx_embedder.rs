@@ -99,3 +99,17 @@ fn spike_time_to_embed_a_thirty_page_document() {
     );
     assert_eq!(vectors.len(), 100);
 }
+
+#[test]
+#[ignore = "needs the model files from scripts/fetch-model.mjs"]
+fn a_text_longer_than_the_model_input_is_cut_not_refused() {
+    let embedder = OnnxEmbedder::load(&real_model_folder()).unwrap();
+    // About 3,000 tokens, far over the 512 the model reads.
+    let long = "the intervention improved reading comprehension. ".repeat(400);
+    let vector = embedder.embed(&[long, "short".to_owned()]).unwrap();
+    assert_eq!(vector.len(), 2);
+    for v in &vector {
+        let norm: f32 = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+        assert!((norm - 1.0).abs() < 1e-3, "norm {norm}");
+    }
+}
