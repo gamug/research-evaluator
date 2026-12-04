@@ -79,7 +79,9 @@ pub fn match_findings(a: &[String], b: &[String]) -> FindingChanges {
     let words_a: Vec<_> = older.iter().map(|f| words(f)).collect();
     let words_b: Vec<_> = newer.iter().map(|f| words(f)).collect();
 
-    let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
+    // Each pair at or above the threshold is worth more than any gain in closeness, so the pairing
+    // with the most matches wins and, among those, the closest overall.
+    let mut worth = vec![vec![0.0; newer.len()]; older.len()];
     for (i, wa) in words_a.iter().enumerate() {
         for (j, wb) in words_b.iter().enumerate() {
             let score = if wa.is_empty() && wb.is_empty() {
@@ -91,20 +93,14 @@ pub fn match_findings(a: &[String], b: &[String]) -> FindingChanges {
                 overlap(wa, wb)
             };
             if score >= MATCH_THRESHOLD {
-                pairs.push((score, i, j));
+                worth[i][j] = 1.0 + score;
             }
         }
     }
-    // The closest pair first; ties go to the earlier finding, so the result never varies.
-    pairs.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)).then(x.2.cmp(&y.2)));
-
-    let mut matched_a = vec![None; older.len()];
+    let matched_a = best_assignment(&worth, newer.len());
     let mut taken_b = vec![false; newer.len()];
-    for (_, i, j) in pairs {
-        if matched_a[i].is_none() && !taken_b[j] {
-            matched_a[i] = Some(j);
-            taken_b[j] = true;
-        }
+    for j in matched_a.iter().flatten() {
+        taken_b[*j] = true;
     }
 
     let mut changes = FindingChanges::default();
@@ -123,4 +119,79 @@ pub fn match_findings(a: &[String], b: &[String]) -> FindingChanges {
         }
     }
     changes
+}
+
+/// The assignment of rows to columns that has the greatest total worth (the Hungarian method).
+/// Only cells with a worth above zero count as a match; a row with no such cell stays `None`.
+/// Deterministic: the same matrix always gives the same assignment.
+fn best_assignment(worth: &[Vec<f64>], columns: usize) -> Vec<Option<usize>> {
+    let rows = worth.len();
+    let size = rows.max(columns);
+    // The method minimises a cost over a square table, so the worth is negated and the table is
+    // padded with zero-worth cells.
+    let cost = |row: usize, column: usize| -> f64 {
+        if row < rows && column < columns {
+            -worth[row][column]
+        } else {
+            0.0
+        }
+    };
+    let mut u = vec![0.0; size + 1];
+    let mut v = vec![0.0; size + 1];
+    let mut owner = vec![0usize; size + 1];
+    let mut way = vec![0usize; size + 1];
+    for row in 1..=size {
+        owner[0] = row;
+        let mut column = 0;
+        let mut min_to = vec![f64::INFINITY; size + 1];
+        let mut used = vec![false; size + 1];
+        loop {
+            used[column] = true;
+            let current = owner[column];
+            let mut delta = f64::INFINITY;
+            let mut next = 0;
+            for j in 1..=size {
+                if used[j] {
+                    continue;
+                }
+                let reduced = cost(current - 1, j - 1) - u[current] - v[j];
+                if reduced < min_to[j] {
+                    min_to[j] = reduced;
+                    way[j] = column;
+                }
+                if min_to[j] < delta {
+                    delta = min_to[j];
+                    next = j;
+                }
+            }
+            for j in 0..=size {
+                if used[j] {
+                    u[owner[j]] += delta;
+                    v[j] -= delta;
+                } else {
+                    min_to[j] -= delta;
+                }
+            }
+            column = next;
+            if owner[column] == 0 {
+                break;
+            }
+        }
+        loop {
+            let previous = way[column];
+            owner[column] = owner[previous];
+            column = previous;
+            if column == 0 {
+                break;
+            }
+        }
+    }
+    let mut assigned = vec![None; rows];
+    for column in 1..=size {
+        let row = owner[column];
+        if row >= 1 && row <= rows && column <= columns && worth[row - 1][column - 1] > 0.0 {
+            assigned[row - 1] = Some(column - 1);
+        }
+    }
+    assigned
 }

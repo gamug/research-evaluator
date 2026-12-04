@@ -142,3 +142,41 @@ fn short_findings_with_no_shared_stem_are_not_matched() {
     assert_eq!(changes.resolved.len(), 1);
     assert_eq!(changes.new.len(), 1);
 }
+
+#[test]
+fn the_pairing_that_matches_the_most_findings_is_chosen() {
+    // Overlaps: A1-B2 0.67 (the best pair), A1-B1 0.5, A2-B2 0.5, A2-B1 none. Taking the best pair
+    // first would leave A2 and B1 unmatched; the better answer pairs A1-B1 and A2-B2.
+    let older = list(&["alpha bravo delta gamma", "kappa sigma omega"]);
+    let newer = list(&["alpha bravo zulu yankee", "alpha bravo delta kappa sigma"]);
+    let changes = match_findings(&older, &newer);
+    assert!(changes.resolved.is_empty(), "{changes:?}");
+    assert!(changes.new.is_empty(), "{changes:?}");
+    assert_eq!(changes.remaining.len(), 2);
+    let pair = |a: &str| {
+        changes
+            .remaining
+            .iter()
+            .find(|r| r.a == a)
+            .map(|r| r.b.as_str())
+    };
+    assert_eq!(
+        pair("alpha bravo delta gamma"),
+        Some("alpha bravo zulu yankee")
+    );
+    assert_eq!(
+        pair("kappa sigma omega"),
+        Some("alpha bravo delta kappa sigma")
+    );
+}
+
+#[test]
+fn more_findings_on_one_side_leave_the_extra_ones_unmatched() {
+    let changes = match_findings(
+        &list(&["one two three", "four five six", "seven eight nine"]),
+        &list(&["four five six"]),
+    );
+    assert_eq!(changes.remaining.len(), 1);
+    assert_eq!(changes.resolved.len(), 2);
+    assert!(changes.new.is_empty());
+}
