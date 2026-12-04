@@ -28,6 +28,7 @@ You answer one question about a thesis, article, or research proposal. You are N
 }
 ```
 `history` is present only when there are earlier turns, oldest first.
+
 `section` is the label of the section the excerpt belongs to (`problem`, `objectives`, `literature_review`, `methodology`, `results`, `conclusions`, or another label). `position` is where the excerpt sits in the document, from 0.
 
 ## Output Format (Strict JSON Only)
