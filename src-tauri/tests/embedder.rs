@@ -109,3 +109,12 @@ fn the_embedder_can_be_shared_between_threads_as_a_trait_object() {
         shared.embed(&["shared text".to_owned()]).unwrap()
     );
 }
+
+#[test]
+fn embed_query_defaults_to_embed_for_the_same_text() {
+    let embedder = FakeEmbedder::new(32);
+    assert_eq!(
+        embedder.embed_query("what was measured?").unwrap(),
+        one(&embedder, "what was measured?")
+    );
+}
