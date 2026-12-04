@@ -18,6 +18,15 @@ use super::vectors::{check_size, insert_vectors, VECTOR_DIMENSION};
 /// stored before, and a revision deleted in the meantime makes the chunk insert fail on its
 /// foreign key and leaves nothing, vectors included. Indexing again replaces the earlier chunks
 /// and vectors.
+///
+/// Decisions callers rely on:
+/// - The state turns `failed` on any error, even when nothing was changed and the text stored
+///   earlier is still there. Chat is off until a retry succeeds; that is simpler and safer than
+///   guessing whether the old text still matches the revision.
+/// - Two calls for the same revision at the same time would race on the state row. The caller
+///   serialises them: the background worker runs one job at a time.
+/// - The embedder gets every chunk in one call and does its own batching (the ONNX one runs 16
+///   at a time), so do not wrap it in another batching loop.
 pub fn index_revision(
     store: &Store,
     embedder: &dyn Embedder,
