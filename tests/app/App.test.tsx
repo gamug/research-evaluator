@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import App from '../../src/App';
 
@@ -318,4 +318,24 @@ test('new_evaluation_from_another_project_preselects_that_project', async () => 
   await screen.findByRole('heading', { name: 'Thesis' });
   fireEvent.click(screen.getByRole('button', { name: 'New revision' }));
   expect((await screen.findByLabelText('save to')).textContent).toBe('7');
+});
+
+test('a_finished_run_whose_reload_failed_keeps_its_landing_until_the_list_loads_again', async () => {
+  // The run stores revision 2, which the list read before it does not have.
+  const stored = data.rows.find((r) => r.revision_id === 2)!;
+  data.rows = data.rows.filter((r) => r.revision_id !== 2);
+  render(<App />);
+  await overview();
+  data.loadFails = true;
+  fireEvent.click(screen.getByRole('button', { name: 'finish run' }));
+  const alert = await screen.findByRole('alert');
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  // The new revision is not in the old list, but the screen must not drop back to New evaluation.
+  expect(screen.queryByRole('heading', { name: 'New evaluation' })).toBeNull();
+  data.loadFails = false;
+  data.rows = [...data.rows, stored];
+  fireEvent.click(within(alert).getByRole('button', { name: 'Load again' }));
+  expect(await screen.findByRole('heading', { name: 'v2' })).toBeTruthy();
 });

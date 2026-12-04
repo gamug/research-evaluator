@@ -43,8 +43,10 @@ export default function App() {
   }, [load]);
 
   // A selection that points at something no longer in the data falls back to a new evaluation.
+  // After a failed load the data may be older than the selection (a run just stored a revision),
+  // so nothing is judged until the list loads again.
   useEffect(() => {
-    if (!projects || !rows) return;
+    if (!projects || !rows || loadError !== null) return;
     const missing =
       (selection.kind === 'project' && !projects.some((p) => p.id === selection.id)) ||
       (selection.kind === 'revision' && !rows.some((r) => r.revision_id === selection.id)) ||
@@ -52,7 +54,7 @@ export default function App() {
         selection.projectId !== null &&
         !projects.some((p) => p.id === selection.projectId));
     if (missing) setSelection(NEW_EVALUATION);
-  }, [projects, rows, selection]);
+  }, [projects, rows, selection, loadError]);
 
   const tab: WorkspaceTab = selection.kind === 'revision' ? (selection.tab ?? 'report') : 'report';
 
