@@ -813,7 +813,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 - **Work Item:** WI-037
 - **Depends on:** TASK-071, TASK-072, TASK-076
 - **Acceptance criteria:** AC-FR028-01
-- **Action:** Files: create `src-tauri/src/config/indexing.rs`. `index_revision(store, embedder, revision_id, document)` sets `indexing`, chunks, embeds in batches, writes chunks and vectors in one transaction, sets `ready`; on any error it writes nothing and sets `failed` with the message. No LLM call. Tests: `a_ready_index_has_a_vector_for_every_chunk`, `an_embedder_failure_leaves_no_partial_rows_and_marks_failed`, `indexing_again_replaces_the_old_chunks`, `indexing_makes_no_llm_call`.
+- **Action:** Files: create `src-tauri/src/config/indexing.rs`. `index_revision(store, embedder, revision_id, document)` sets `indexing`, chunks, embeds in batches, writes chunks and vectors in one transaction, sets `ready`; on any error it writes nothing and sets `failed` with the message. No LLM call. Tests: `a_ready_index_has_a_vector_for_every_chunk`, `an_embedder_failure_leaves_no_partial_rows_and_marks_failed`, `indexing_again_replaces_the_old_chunks`, `indexing_makes_no_llm_call`, `a_revision_deleted_while_indexing_leaves_no_rows` (chunks and vectors are written in one transaction, chunks first, so a deleted revision makes the chunk insert fail on its foreign key and nothing is left, including vectors).
 
 ### TASK-078 — Background worker
 
