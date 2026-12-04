@@ -179,11 +179,17 @@ pub struct ChatContext {
     pub previous_question: Option<String>,
 }
 
-/// The exchanges of a chat, each a question with the answer stored after it.
+/// The exchanges of a chat, each a question with the answer stored after it. A question the
+/// document did not answer is left out: it says nothing about the document, and a follow-up to it
+/// would have nothing to refer to.
 fn exchanges(messages: &[ChatMessage]) -> Vec<Exchange> {
     messages
         .windows(2)
-        .filter(|pair| pair[0].role == ChatRole::User && pair[1].role == ChatRole::Assistant)
+        .filter(|pair| {
+            pair[0].role == ChatRole::User
+                && pair[1].role == ChatRole::Assistant
+                && pair[1].content != NOT_FOUND
+        })
         .map(|pair| Exchange {
             question: pair[0].content.clone(),
             answer: pair[1].content.clone(),

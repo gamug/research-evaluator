@@ -762,3 +762,25 @@ async fn a_real_follow_up_still_finds_its_topic_above_the_joined_floor() {
     .unwrap();
     assert_eq!(provider.payload()["excerpts"][0]["text"], SAMPLE);
 }
+
+#[tokio::test]
+async fn a_question_the_document_did_not_answer_is_not_history_for_the_next() {
+    let f = three();
+    earlier(&f, "Who won the football world cup in 2018?", NOT_FOUND);
+    let provider = Provider::replying(GOOD);
+    ask(&f, &provider, QUESTION, true).await.unwrap();
+    assert!(history_of(&provider).is_empty());
+}
+
+#[tokio::test]
+async fn a_question_the_document_did_not_answer_is_not_a_topic_for_the_next() {
+    let f = three();
+    // Had the sample question been the last answered one, "and why that way?" would find it.
+    earlier(&f, QUESTION, NOT_FOUND);
+    let provider = Provider::replying(GOOD);
+    let answer = ask(&f, &provider, "And why that way?", false)
+        .await
+        .unwrap();
+    assert_eq!(answer.answer, NOT_FOUND);
+    assert_eq!(provider.calls(), 0);
+}
