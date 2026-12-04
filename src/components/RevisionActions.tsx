@@ -47,6 +47,8 @@ export default function RevisionActions({
   const working = useRef(false);
   // The project a move created before the move itself failed, so a retry does not make another.
   const created = useRef<{ name: string; id: number } | null>(null);
+  const shown = useRef(revision.id);
+  shown.current = revision.id;
   const trigger = useRef<HTMLButtonElement>(null);
   const opener = useRef<Partial<Record<Mode, HTMLButtonElement | null>>>({});
   const nameInput = useRef<HTMLInputElement>(null);
@@ -83,7 +85,12 @@ export default function RevisionActions({
 
   /** Puts the focus back where the person started the action. */
   function giveFocusBack(from: Mode) {
-    queueMicrotask(() => (variant === 'menu' ? trigger.current : opener.current[from])?.focus());
+    const started = revision.id;
+    queueMicrotask(() => {
+      // A call that ends after another revision was shown must not take the focus.
+      if (shown.current !== started) return;
+      (variant === 'menu' ? trigger.current : opener.current[from])?.focus();
+    });
   }
 
   function close(from: Mode) {

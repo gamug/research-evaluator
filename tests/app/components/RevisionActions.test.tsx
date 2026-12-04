@@ -350,3 +350,30 @@ test('an_open_form_is_closed_when_another_revision_is_shown', () => {
 
   expect(screen.queryByLabelText(/New name for/)).toBeNull();
 });
+
+test('a_call_that_finishes_after_another_revision_is_shown_does_not_take_the_focus', async () => {
+  let finish: () => void = () => {};
+  svc.rename.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+  const view = bar();
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+
+  view.rerender(
+    <RevisionActions
+      revision={{ id: 8, label: 'second', projectId: 1 }}
+      projects={projects}
+      variant="bar"
+      onChanged={onChanged}
+      onDeleted={onDeleted}
+    />,
+  );
+  const elsewhere = document.createElement('button');
+  document.body.append(elsewhere);
+  elsewhere.focus();
+  finish();
+
+  await waitFor(() => expect(onChanged).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(document.activeElement).toBe(elsewhere);
+  elsewhere.remove();
+});
