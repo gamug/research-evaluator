@@ -1143,3 +1143,41 @@ Parent: FR-004. Proposed 2026-12-04 after a real thesis lost its Literature Revi
 - **Depends on:** TASK-108
 - **Acceptance criteria:** AC-FR004-01
 - **Action:** Files: modify `adr.md` (note on `adr-006`: sections below an unknown chapter heading, and joined sections), `.sdd/CHANGELOG.md`. Manual check with the product owner's thesis: the Literature Review is found and includes both subsections, the Research Problem includes both sections, and nothing else is reported "Not found" that is in the document. Add the vocabulary only if the check shows a missing name, and ask before adding names such as "marco referencial".
+
+## WI-049 — Make the CI tests reliable
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-001. Proposed 2026-12-04 (`PLAN.md`, WI-049). Test and tooling changes only; no product behaviour changes unless TASK-111 shows a real focus defect.
+
+### TASK-110 — Find the failing Python test and fix or explain it
+
+- [ ] **Done**
+- **Work Item:** WI-049
+- **Depends on:** WI-006 (complete)
+- **Acceptance criteria:** AC-FR001-06
+- **Action:** Start with the logs of runs 47298393545 (`master`), 47297157239 and 47297085539 (`feat/task-095-chat-reload`): the failing assertion is `Lists differ: [31] != []` in the `test (3.10)` and `test (3.x)` jobs, which run `python -m unittest discover -s tests`. Find the test, reproduce it locally under both Python versions, and say why it failed then and passes now (a changed fixture, a date, an environment variable, a file that was not yet merged). Fix the cause; if it is a real defect in a validator, the test stays and the validator is fixed. Do not mark it skipped. Tests: the failing test, run 30 times.
+
+### TASK-111 — Measure the two timing flakes under load
+
+- [ ] **Done**
+- **Work Item:** WI-049
+- **Depends on:** TASK-110
+- **Acceptance criteria:** AC-FR001-06
+- **Action:** Neither reproduced in the quiet runs (the database test 0 of 100, the chat focus test 0 of 16). Add no fix yet. Make a script (`scripts/repeat-test.sh`, a loop with the number of runs and a command) and use it while the machine is busy (for example four busy loops in the background, or the full suite in parallel) to reproduce each failure. For the focus test, record what `document.activeElement` is after every step (after the click on Cancel, after the state update, after the effect) to find why the focus stays on `body`: a disabled box at the time of `.focus()`, an element removed by React, or only a slow runner. For the database test, time the worker's write transactions and find the one that holds the lock for more than a few seconds. Write the cause of each in the PR; if one still does not reproduce, say so and use the strongest hypothesis.
+
+### TASK-112 — Fix the focus tests as a family
+
+- [ ] **Done**
+- **Work Item:** WI-049
+- **Depends on:** TASK-111
+- **Acceptance criteria:** AC-FR001-06
+- **Action:** Files: create `tests/app/helpers/focus.ts` with `expectFocus(element: () => HTMLElement | null)` (`waitFor` with a 5 s timeout, a message that names the element that has the focus instead) and use it in `RevisionChat.test.tsx`, `ChangeReports.test.tsx`, the consent dialog and the other tests that read `document.activeElement`. If TASK-111 finds a real defect in `RevisionChat.tsx` (a `.focus()` that runs while the box is disabled, or an effect that loses the race with an unmount), fix the component first and say so. Tests: the existing focus tests with the helper; a new test for the helper (`it_names_the_element_that_has_the_focus_when_it_fails`). Check: the repeat script from TASK-111, 30 runs of the full frontend suite under load, no failure.
+
+### TASK-113 — Stop the tests from locking their own database
+
+- [ ] **Done**
+- **Work Item:** WI-049
+- **Depends on:** TASK-111
+- **Acceptance criteria:** AC-FR001-06
+- **Action:** Files: modify `src-tauri/tests/common/mod.rs` (a helper `open_side_connection(path)` that sets a `busy_timeout` of 30 s) and replace the raw `Connection::open(path)` calls in the tests that write while a worker runs (`index_worker.rs` first; then the other tests that open a second connection). Decide, with the evidence of TASK-111, whether the application also needs `journal_mode = WAL` and a `busy_timeout` in `Store::open`; WAL changes how the database file is stored on disk, so ask the product owner before changing it. Tests: the existing ones; `a_side_connection_waits_for_the_worker_instead_of_failing`. Check: `cargo test --test index_worker` 50 times under load, no failure.

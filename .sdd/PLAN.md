@@ -634,6 +634,16 @@ Added after the product owner evaluated a real thesis (DOCX) and the Literature 
 
 **Exit criteria:** The four tests in `src-tauri/tests/section_nesting.rs` pass with no `ignore`; every existing parser, fingerprint and evaluation test still passes; and the original thesis gives a found Literature Review and a Research Problem that includes both of its sections.
 
+#### WI-049 — Make the CI tests reliable
+
+**Parent:** FR-001  
+**Depends on:** WI-006  
+**Acceptance criteria:** AC-FR001-06
+
+Added 2026-12-04 after PR #109 (Rust-only) needed two CI reruns, each failing on a different test unrelated to the change, and after a search of the failed runs showed the same kinds of failure before (TASK-095, TASK-096, TASK-098). Three separate causes, none of them planned until now. (1) Frontend focus tests: `RevisionChat.test.tsx` `focus_goes_back_to_the_box_when_the_notice_closes` (line 425) and `ChangeReports.test.tsx` `the_safe_choice_has_the_focus` read `document.activeElement` after a one-second `waitFor` and find `body`; six earlier commits fixed one test each. (2) Rust: `index_worker.rs` `the_model_is_loaded_once_for_many_jobs` failed with `database is locked` in the helper `add_revision`, which opens a second raw connection to the file the worker writes through the `Store` (81 such connections in the tests); the test took about 14 s against 1 to 3 s for its neighbours, consistent with the 5 s busy timeout running out on a slow runner; the application itself uses one connection behind a mutex. (3) Python: `Lists differ: [31] != []` failed twice on TASK-095 and once on `master`; it looks like a real failure, not a timing one, and is not understood yet. Neither (1) nor (2) reproduced locally in 100 and 16 runs, so the first task measures before it changes anything.
+
+**Exit criteria:** The three causes are each explained in the task that handles them; the Python failure is fixed or shown to be harmless; the focus and database tests pass 30 times in a row under CPU load; and a CI rerun is no longer needed to merge a change that passes locally.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.
