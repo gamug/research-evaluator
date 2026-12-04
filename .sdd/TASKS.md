@@ -1070,7 +1070,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-102 — The revision workspace
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-046
 - **Depends on:** TASK-101
 - **Acceptance criteria:** AC-FR033-01
