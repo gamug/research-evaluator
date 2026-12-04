@@ -1116,7 +1116,7 @@ Parent: FR-033. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ## WI-048 — Sections below an unknown chapter heading, and steps that read every section of their kind
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-004. Proposed 2026-12-04 after a real thesis lost its Literature Review (`PLAN.md`, WI-048). The failing tests and the fixture are already on the integration branch, ignored.
 
@@ -1138,7 +1138,7 @@ Parent: FR-004. Proposed 2026-12-04 after a real thesis lost its Literature Revi
 
 ### TASK-109 — Record the rule and check it on the original file
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-048
 - **Depends on:** TASK-108
 - **Acceptance criteria:** AC-FR004-01

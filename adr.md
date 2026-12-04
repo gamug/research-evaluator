@@ -151,6 +151,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: English only: smaller, but non-English documents would get no sections.
 - **Traceability**: `FR-004`, `FR-009`, `UC-002`
 - **External Docs**: N/A
+- **Note (2026-12-04, `WI-048`)**: A real Spanish thesis lost its Literature Review because its two sections ("Marco conceptual" and "Estado del arte") sat one level below an unknown chapter heading ("Marco referencial"), and the problem was stated in two sections. Two rules refine this decision without changing the vocabulary. (1) A heading of a known kind starts a section at any level when the section above it, at a shallower level, is not a known kind; below a known section a deeper heading stays inside it, and once the reference list has begun no section is started this way, so a "Metodología" in the annexes stays annex text. The unknown chapter keeps only the text before its first known subsection. (2) The section of a kind is every section of that kind joined in document order with a blank line, with the title of the first; `Other` is never found. Trade-off: the rule is keyed on the heading name, so an unknown chapter such as "Case study" with its own "Results" subheading adds a Results part that the step reads together with the real one. Precision over recall still holds after the references. Checked on the product owner's thesis: all six evaluated kinds are found, none is reported Not found.
 
 ### `adr-007`: Exclude Not found sections from the overall score and renormalize the weights
 
