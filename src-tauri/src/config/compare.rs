@@ -107,9 +107,15 @@ pub struct Comparison {
     pub steps: Vec<StepDelta>,
     pub metrics: Vec<MetricDelta>,
     pub sections: Vec<SectionDelta>,
+    /// Whether the text of both revisions was kept, so that the changes can be shown paragraph by
+    /// paragraph. When it was not, the comparison still works from the stored hashes.
+    pub text_available: bool,
+    /// Why the text changes are missing, when `text_available` is false.
+    pub text_note: Option<String>,
 }
 
 struct Loaded {
+    project_id: i64,
     reference: RevisionRef,
     overall: Option<f64>,
     payload: Value,
@@ -130,7 +136,7 @@ fn load(store: &Store, id: i64) -> Result<Loaded, String> {
         .with_connection(|connection| {
             connection
                 .query_row(
-                    "SELECT created_at, label, overall, payload, section_hashes
+                    "SELECT created_at, label, overall, payload, section_hashes, project_id
                      FROM revisions WHERE id = ?1",
                     [id],
                     |row| {
@@ -140,16 +146,18 @@ fn load(store: &Store, id: i64) -> Result<Loaded, String> {
                             row.get::<_, Option<f64>>(2)?,
                             row.get::<_, String>(3)?,
                             row.get::<_, String>(4)?,
+                            row.get::<_, i64>(5)?,
                         ))
                     },
                 )
                 .optional()
         })
         .map_err(|error| error.to_string())?;
-    let (created_at, label, overall, payload, hashes) =
+    let (created_at, label, overall, payload, hashes, project_id) =
         row.ok_or_else(|| "The revision does not exist.".to_owned())?;
     let unreadable = |_| "The stored revision could not be read.".to_owned();
     Ok(Loaded {
+        project_id,
         reference: RevisionRef {
             revision_id: id,
             created_at,
@@ -193,26 +201,36 @@ fn step_state(payload: &Value, step: &str) -> (StepState, Option<f64>) {
     }
 }
 
-/// The text difference of one section, when it changed and the text is there to compare. An
-/// added section is compared with nothing and a removed one with nothing, but a changed one needs
-/// the text of both.
+/// The text difference of one section, when it changed and the text of both revisions was kept.
+/// A revision whose text was kept but that has nothing under this section had it empty (a heading
+/// with no body), so the other side's text is all added or all removed. `None` means only that
+/// the text of a revision was not kept at all.
 fn text_diff(
     a: &BTreeMap<String, String>,
     b: &BTreeMap<String, String>,
     section: &str,
     change: SectionChange,
 ) -> Option<SectionDiff> {
-    match change {
-        SectionChange::Unchanged => None,
-        SectionChange::Changed => Some(diff_text(a.get(section)?, b.get(section)?)),
-        SectionChange::Added => Some(diff_text("", b.get(section)?)),
-        SectionChange::Removed => Some(diff_text(a.get(section)?, "")),
+    if change == SectionChange::Unchanged || a.is_empty() || b.is_empty() {
+        return None;
     }
+    let text = |side: &'_ BTreeMap<String, String>| {
+        side.get(section).map_or("", String::as_str).to_owned()
+    };
+    Some(diff_text(&text(a), &text(b)))
 }
 
 /// Compares revision `a` with revision `b`. Everything is read from the database.
 pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, String> {
+    if a == b {
+        return Err("Choose two different revisions to compare.".to_owned());
+    }
     let (left, right) = (load(store, a)?, load(store, b)?);
+    if left.project_id != right.project_id {
+        return Err(
+            "These revisions belong to different projects, so they cannot be compared.".to_owned(),
+        );
+    }
 
     // The steps of both revisions, in the order the first one that has them lists them.
     let mut names: Vec<String> = Vec::new();
@@ -281,7 +299,39 @@ pub fn compare_revisions(store: &Store, a: i64, b: i64) -> Result<Comparison, St
         })
         .collect();
 
+    // A revision is named as the list names it, so the user knows which one to add text to.
+    let name = |side: &Loaded| {
+        let label = side
+            .reference
+            .label
+            .as_deref()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map_or_else(
+                || format!("Revision #{}", side.reference.revision_id),
+                str::to_owned,
+            );
+        let day: String = side.reference.created_at.chars().take(10).collect();
+        format!("\"{label}\" ({day})")
+    };
+    let text_note = match (text_a.is_empty(), text_b.is_empty()) {
+        (false, false) => None,
+        (true, true) => Some(
+            "Neither revision has stored text, so only which sections changed is shown, not how. Add the text from each file in the revision list."
+                .to_owned(),
+        ),
+        (true, false) => Some(format!(
+            "The revision {} has no stored text, so only which sections changed is shown, not how. Add its text from the file in the revision list.",
+            name(&left)
+        )),
+        (false, true) => Some(format!(
+            "The revision {} has no stored text, so only which sections changed is shown, not how. Add its text from the file in the revision list.",
+            name(&right)
+        )),
+    };
     Ok(Comparison {
+        text_available: text_note.is_none(),
+        text_note,
         overall_delta: difference(left.overall, right.overall),
         overall_a: left.overall,
         overall_b: right.overall,

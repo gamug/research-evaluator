@@ -879,7 +879,7 @@ Parent: FR-026. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-084 — Comparison guards and the no-text fallback
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-039
 - **Depends on:** TASK-082, TASK-083
 - **Acceptance criteria:** AC-FR026-01
