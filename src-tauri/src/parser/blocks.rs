@@ -37,8 +37,9 @@ pub(super) fn assemble(blocks: Vec<Block>, source: FileKind) -> Document {
     let mut in_references = false;
     // Set once the reference list has begun and never cleared: nothing after it is promoted.
     let mut references_seen = false;
-    // The headings above the current one, as (level, is a known kind): the nearest one at a
-    // shallower level is the heading this one sits under.
+    // The headings that started a section, as (level, is a known kind): the nearest one at a
+    // shallower level is the section this heading sits under. A subheading that stayed inside a
+    // section is text of it, not a section to sit under.
     let mut above: Vec<(u8, bool)> = Vec::new();
     for block in blocks {
         match block {
@@ -48,10 +49,10 @@ pub(super) fn assemble(blocks: Vec<Block>, source: FileKind) -> Document {
                 }
                 let known_kind = classify_heading(&title) != SectionKind::Other;
                 let under_unknown = above.last().is_some_and(|(_, known)| !known);
-                above.push((level, known_kind));
                 document.headings += 1;
                 if Some(level) <= section_level || (known_kind && under_unknown && !references_seen)
                 {
+                    above.push((level, known_kind));
                     in_references = is_references_heading(&title);
                     references_seen |= in_references;
                     document.sections.push(Section {
@@ -191,5 +192,27 @@ mod tests {
             .unwrap()
             .text
             .contains("annex text"));
+    }
+
+    #[test]
+    fn a_known_heading_under_an_unknown_subheading_of_a_known_section_stays_inside_it() {
+        let document = assemble(
+            vec![
+                h(1, "Literature Review"),
+                h(2, "Prior Work"),
+                h(3, "Methodology"),
+                p("method of the review"),
+                h(1, "Results"),
+            ],
+            FileKind::Docx,
+        );
+        assert_eq!(
+            kinds(&document),
+            vec![
+                (SectionKind::LiteratureReview, "Literature Review"),
+                (SectionKind::Results, "Results"),
+            ]
+        );
+        assert!(document.sections[0].text.contains("method of the review"));
     }
 }
