@@ -2,7 +2,8 @@
 
 use research_evaluator_lib::config::projects::{create_project, delete_revision};
 use research_evaluator_lib::config::revision_text::{
-    index_state, read_chunks, section_text, set_index_state, write_chunks, IndexState, NewChunk,
+    index_state, read_chunks, section_text, section_texts, set_index_state, write_chunks,
+    IndexState, NewChunk,
 };
 use research_evaluator_lib::config::store::Store;
 use rusqlite::Connection;
@@ -213,4 +214,51 @@ fn chunks_are_written_in_one_transaction() {
         }]
     )
     .is_err());
+}
+
+#[test]
+fn the_text_of_a_revision_is_read_by_section_in_one_pass() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.db");
+    let store = Store::open(&path).unwrap();
+    let project = create_project(&store, "Thesis").unwrap();
+    let revision = add_revision(&path, project, "a");
+    write_chunks(
+        &store,
+        revision,
+        &[
+            NewChunk {
+                section: "problem",
+                text: "One.",
+            },
+            NewChunk {
+                section: "problem",
+                text: "Two.",
+            },
+            NewChunk {
+                section: "results",
+                text: "Three.",
+            },
+        ],
+    )
+    .unwrap();
+    let texts = section_texts(&store, revision).unwrap();
+    assert_eq!(texts.len(), 2);
+    assert_eq!(
+        texts["problem"],
+        "One.
+
+Two."
+    );
+    assert_eq!(texts["results"], "Three.");
+    // The same text `section_text` gives for one section.
+    assert_eq!(
+        section_text(&store, revision, "problem")
+            .unwrap()
+            .as_deref(),
+        Some(texts["problem"].as_str())
+    );
+    // A revision with no text has no sections.
+    let empty = add_revision(&path, project, "b");
+    assert!(section_texts(&store, empty).unwrap().is_empty());
 }
