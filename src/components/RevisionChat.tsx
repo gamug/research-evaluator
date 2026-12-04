@@ -92,6 +92,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   const keep = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const log = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const hintId = useId();
   const noticeId = useId();
@@ -104,6 +105,12 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
       mounted.current = false;
     };
   }, []);
+  /** The box takes the focus back; when it is off (the revision cannot be asked about), the conversation does. */
+  const refocus = () => {
+    const box = input.current;
+    (box && !box.disabled ? box : log.current)?.focus();
+  };
+
   const load = useCallback(() => {
     setLoadState('loading');
     setLoadError(null);
@@ -208,7 +215,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   async function clear() {
     setClearing(false);
     setClearError(null);
-    input.current?.focus();
+    refocus();
     try {
       await clearChat(revisionId);
       if (mounted.current) {
@@ -239,6 +246,8 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
         </p>
       )}
       <div
+        ref={log}
+        tabIndex={-1}
         role="log"
         aria-label="Conversation"
         aria-busy={loadState === 'loading'}
@@ -300,7 +309,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               setClearing(false);
-              input.current?.focus();
+              refocus();
             }
           }}
           className="flex flex-col gap-2 rounded border p-3 text-sm"
@@ -317,7 +326,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
               type="button"
               onClick={() => {
                 setClearing(false);
-                input.current?.focus();
+                refocus();
               }}
               className="rounded border px-3 py-1"
             >

@@ -623,3 +623,26 @@ test('the_loading_notice_is_not_inside_the_live_log_so_it_is_read_once', async (
   await waitFor(() => expect(screen.queryByText('Loading earlier messages…')).toBeNull());
   expect(screen.getByRole('log').getAttribute('aria-busy')).toBe('false');
 });
+
+test('focus_does_not_fall_to_the_page_when_the_box_is_off_and_the_chat_is_cleared', async () => {
+  mocks.history = earlierChat();
+  await open('failed', { error: 'The model file is missing.' });
+  expect(box().disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear chat' }));
+  fireEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Clear the chat' }),
+  );
+  await waitFor(() => expect(mocks.cleared).toEqual([4]));
+  // The box cannot take the focus, so the conversation does.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('log')));
+});
+
+test('keeping_the_chat_with_the_box_off_gives_the_focus_to_the_conversation', async () => {
+  mocks.history = earlierChat();
+  await open('failed', { error: 'The model file is missing.' });
+  fireEvent.click(screen.getByRole('button', { name: 'Clear chat' }));
+  fireEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Keep the chat' }),
+  );
+  expect(document.activeElement).toBe(screen.getByRole('log'));
+});
