@@ -411,3 +411,20 @@ async fn a_question_full_of_instructions_stays_data() {
     assert_eq!(sent["task"], "ask_revision");
     assert!(!requests[0].system.contains("Ignore the rules"));
 }
+
+#[test]
+fn a_revision_has_one_question_in_flight() {
+    use research_evaluator_lib::config::rag::AskLock;
+    let lock = AskLock::default();
+    let first = lock.acquire(1).expect("the first question may go");
+    assert!(
+        lock.acquire(1).is_none(),
+        "a second at once would be paid twice"
+    );
+    assert!(lock.acquire(2).is_some(), "another revision is not held up");
+    drop(first);
+    assert!(
+        lock.acquire(1).is_some(),
+        "the next question goes once the first is answered"
+    );
+}

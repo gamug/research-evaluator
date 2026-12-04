@@ -11,7 +11,7 @@ use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::rag::{
-    answer_question, check_question, retrieve, Answer, QueryEmbedder, ASK_EXCERPTS,
+    answer_question, check_question, retrieve, Answer, AskLock, QueryEmbedder, ASK_EXCERPTS,
 };
 use crate::config::store::Store;
 
@@ -105,6 +105,7 @@ pub async fn index_revision_from_file(
 pub async fn ask_revision(
     store: State<'_, Store>,
     embedder: State<'_, Arc<QueryEmbedder>>,
+    lock: State<'_, AskLock>,
     revision_id: i64,
     question: String,
     confirmed: bool,
@@ -123,6 +124,15 @@ pub async fn ask_revision(
     })
     .await
     .map_err(|error| error.to_string())??;
+    // One question per revision at a time, from the moment something is about to be sent.
+    let _guard = if confirmed && !excerpts.is_empty() {
+        Some(
+            lock.acquire(revision_id)
+                .ok_or("A question about this revision is already being answered.")?,
+        )
+    } else {
+        None
+    };
     answer_question(
         &evaluation_provider(),
         &question,

@@ -289,3 +289,39 @@ impl QueryEmbedder {
         Ok(embedder)
     }
 }
+
+/// Remembers which revisions have a question on its way to the provider, so a double click does
+/// not pay twice.
+#[derive(Default)]
+pub struct AskLock {
+    asking: Mutex<HashSet<i64>>,
+}
+
+/// Holds a revision in an [`AskLock`] until it is dropped.
+pub struct AskGuard<'a> {
+    lock: &'a AskLock,
+    revision_id: i64,
+}
+
+impl AskLock {
+    /// Takes the revision, or `None` when a question about it is already being answered.
+    pub fn acquire(&self, revision_id: i64) -> Option<AskGuard<'_>> {
+        let mut asking = self.asking.lock().unwrap_or_else(|p| p.into_inner());
+        // `then`, not `then_some`: a guard built for a taken revision would release the other
+        // holder's claim when dropped.
+        asking.insert(revision_id).then(|| AskGuard {
+            lock: self,
+            revision_id,
+        })
+    }
+}
+
+impl Drop for AskGuard<'_> {
+    fn drop(&mut self) {
+        self.lock
+            .asking
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&self.revision_id);
+    }
+}

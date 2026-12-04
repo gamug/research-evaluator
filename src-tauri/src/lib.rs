@@ -41,6 +41,7 @@ pub fn run() {
             app.manage(session);
             app.manage(worker);
             app.manage(config::change_report::ReportLock::default());
+            app.manage(config::rag::AskLock::default());
             app.manage(std::sync::Arc::new(config::rag::QueryEmbedder::new(
                 Box::new(move || {
                     embed::onnx::OnnxEmbedder::load(&query_model).map(|loaded| {
