@@ -5,6 +5,7 @@ use tauri::Manager;
 
 pub mod commands;
 pub mod config;
+pub mod embed;
 pub mod llm;
 pub mod parser;
 #[cfg(windows)]
