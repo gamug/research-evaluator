@@ -163,3 +163,56 @@ fn a_side_without_text_gives_no_diff() {
     assert_eq!(problem.change, SectionChange::Changed);
     assert!(problem.diff.is_none());
 }
+
+/// The chunker labels chunks and the fingerprint keys hashes; the comparison looks one up with the
+/// other. This runs both on real documents so the two cannot drift apart unnoticed.
+#[test]
+fn the_labels_the_chunker_writes_match_the_keys_the_fingerprint_stores() {
+    use research_evaluator_lib::config::indexing::index_revision;
+    use research_evaluator_lib::config::revision_text::{read_chunks, section_texts};
+    use research_evaluator_lib::config::vectors::VECTOR_DIMENSION;
+    use research_evaluator_lib::embed::fake::FakeEmbedder;
+    use research_evaluator_lib::parser::fingerprint::fingerprint;
+    use research_evaluator_lib::parser::parse_document;
+
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let (_dir, path, store, project) = setup();
+    let embedder = FakeEmbedder::new(VECTOR_DIMENSION);
+    let mut ids = Vec::new();
+    for (file, at) in [
+        ("thesis_en.docx", "2026-01-01"),
+        ("tesis_es.docx", "2026-02-01"),
+    ] {
+        let document = parse_document(&fixtures.join(file)).unwrap();
+        let print = fingerprint(&document);
+        let id = add(
+            &path,
+            project,
+            at,
+            serde_json::to_value(&print.sections).unwrap(),
+        );
+        index_revision(&store, &embedder, id, &document).unwrap();
+        // Every section the fingerprint keyed has text under that very key.
+        let texts = section_texts(&store, id).unwrap();
+        for key in print.sections.keys() {
+            assert!(texts.contains_key(key), "{file}: no text under {key}");
+        }
+        assert!(!read_chunks(&store, id).unwrap().is_empty());
+        ids.push(id);
+    }
+    let comparison = compare_revisions(&store, ids[0], ids[1]).unwrap();
+    let changed: Vec<_> = comparison
+        .sections
+        .iter()
+        .filter(|s| s.change == SectionChange::Changed)
+        .collect();
+    // The two documents are in different languages, so every section they share has changed.
+    assert!(!changed.is_empty());
+    for section in changed {
+        let diff = section
+            .diff
+            .as_ref()
+            .unwrap_or_else(|| panic!("{} has no diff", section.section));
+        assert!(!diff.is_unchanged(), "{} shows no change", section.section);
+    }
+}
