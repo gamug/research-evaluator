@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use research_evaluator_lib::config::change_report::{
     load_prompt, parse_report, system_prompt, write_change_report, SectionInput, SideInput,
+    MAX_SECTION_CHARS,
 };
 use research_evaluator_lib::llm::{CompletionRequest, LlmError, LlmProvider};
 use research_evaluator_lib::skill::retry::StepError;
@@ -283,4 +284,56 @@ fn the_instructions_end_with_the_configured_language() {
         .ends_with("Spanish."));
     // Placeholders are filled.
     assert!(!system_prompt(ReportLanguage::En).contains("{report_language}"));
+}
+
+#[tokio::test]
+async fn scores_are_sent_without_float_noise() {
+    let provider = Scripted::new(vec![Ok(GOOD.to_owned())]);
+    let (a, b) = (evaluation(4.2, "Fine."), evaluation(3.7, "Fine."));
+    write_change_report(&provider, ReportLanguage::En, &input(&a, &b), NO_WAIT)
+        .await
+        .unwrap();
+    let user = provider.last().user;
+    assert!(user.contains("\"score\":4.2"), "{user}");
+    assert!(user.contains("\"score\":3.7"), "{user}");
+    assert!(!user.contains("4.19999"), "{user}");
+}
+
+#[tokio::test]
+async fn a_section_too_long_for_one_request_is_refused_without_a_call() {
+    let provider = Scripted::new(vec![Ok(GOOD.to_owned())]);
+    let long = "word ".repeat(MAX_SECTION_CHARS / 5 + 1);
+    let evaluated = evaluation(3.0, "Fine.");
+    let too_long = SectionInput {
+        section: "results",
+        older: SideInput {
+            text: &long,
+            evaluation: Some(&evaluated),
+        },
+        newer: SideInput {
+            text: "short",
+            evaluation: Some(&evaluated),
+        },
+    };
+    let error = write_change_report(&provider, ReportLanguage::En, &too_long, NO_WAIT)
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("too long"), "{error}");
+    assert_eq!(provider.calls(), 0);
+    // The limit is on the two versions together; one just under it is sent.
+    let fits = SectionInput {
+        section: "results",
+        older: SideInput {
+            text: &"x".repeat(MAX_SECTION_CHARS - 10),
+            evaluation: None,
+        },
+        newer: SideInput {
+            text: "short",
+            evaluation: None,
+        },
+    };
+    write_change_report(&provider, ReportLanguage::En, &fits, NO_WAIT)
+        .await
+        .unwrap();
+    assert_eq!(provider.calls(), 1);
 }

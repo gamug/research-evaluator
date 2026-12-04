@@ -8,13 +8,19 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::llm::{CompletionRequest, LlmProvider};
+use crate::llm::{CompletionRequest, LlmError, LlmProvider};
 use crate::skill::retry::{with_retries_after, StepError};
 use crate::skill::schema::{split_version, Prompt, SchemaError, StepResult};
 use crate::skill::ReportLanguage;
 
 /// How many times a report is tried: once, and once more after an answer in the wrong format.
 pub const ATTEMPTS: u32 = 2;
+
+/// The most text, in characters, of the two versions together that one request carries. Two
+/// versions of a longer section are refused before any call is made, because the model could not
+/// read them in one request. About 20,000 words together, which leaves the model's context (64K
+/// tokens) room for the instructions, the evaluations and the answer, even in Spanish.
+pub const MAX_SECTION_CHARS: usize = 120_000;
 
 /// The validated report of one section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -70,7 +76,8 @@ fn payload(language: ReportLanguage, input: &SectionInput<'_>) -> serde_json::Va
     let side = |side: &SideInput<'_>| {
         json!({
             "text": side.text,
-            "score": side.evaluation.map(|e| e.score),
+            // Scores are stored as f32; two decimals hide the widening noise (4.2, not 4.19999981).
+            "score": side.evaluation.map(|e| (f64::from(e.score) * 100.0).round() / 100.0),
             "justification": side.evaluation.map(|e| e.justification.as_str()),
             "recommendations": side.evaluation.map(|e| e.recommendations.clone()),
         })
@@ -116,6 +123,12 @@ pub async fn write_change_report<P: LlmProvider>(
     input: &SectionInput<'_>,
     base_delay: Duration,
 ) -> Result<ChangeReport, StepError> {
+    let length = input.older.text.chars().count() + input.newer.text.chars().count();
+    if length > MAX_SECTION_CHARS {
+        return Err(StepError::Llm(LlmError::Other(
+            "This section is too long to compare in one request.".to_owned(),
+        )));
+    }
     let request = CompletionRequest {
         system: system_prompt(language),
         user: payload(language, input).to_string(),
