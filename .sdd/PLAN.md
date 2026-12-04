@@ -651,7 +651,7 @@ The chat part of the design the owner approved on 2026-12-04: several named chat
 #### WI-050 — Chats, replies, regeneration and summary (backend)
 
 **Parent:** FR-034  
-**Depends on:** WI-045  
+**Depends on:** WI-044, WI-045  
 **Acceptance criteria:** AC-FR034-01
 
 Migration 009 and the storage of chats; commands to create, list, rename and delete chats; a question that takes a chat and an optional message to reply to; regeneration; the summary of old messages and the context built from it.
