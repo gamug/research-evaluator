@@ -19,6 +19,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
         6,
         include_str!("../../migrations/006_comparison_reports.sql"),
     ),
+    (7, include_str!("../../migrations/007_chat.sql")),
 ];
 
 /// Why a store operation failed.

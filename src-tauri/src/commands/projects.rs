@@ -11,7 +11,8 @@ use crate::config::index_worker::IndexWorker;
 use crate::config::indexing::add_text_from_file;
 use crate::config::projects::{self, ProjectSummary, TimelinePoint};
 use crate::config::rag::{
-    answer_question, check_question, retrieve, Answer, AskLock, QueryEmbedder, ASK_EXCERPTS,
+    answer_question, chat_history as read_chat, check_question, clear_chat_unless_asking,
+    keep_exchange, retrieve, Answer, AskLock, ChatMessage, QueryEmbedder, ASK_EXCERPTS,
 };
 use crate::config::store::Store;
 
@@ -113,14 +114,14 @@ pub async fn ask_revision(
     require_consent(&store)?;
     check_question(&question)?;
     // Loading the model and embedding the question must not freeze the window.
-    let (store, embedder, asked) = (
+    let (owned, embedder, asked) = (
         store.inner().clone(),
         Arc::clone(&embedder),
         question.clone(),
     );
     let excerpts = tauri::async_runtime::spawn_blocking(move || {
         let model = embedder.get().map_err(|error| error.to_string())?;
-        retrieve(&store, model.as_ref(), revision_id, &asked, ASK_EXCERPTS)
+        retrieve(&owned, model.as_ref(), revision_id, &asked, ASK_EXCERPTS)
     })
     .await
     .map_err(|error| error.to_string())??;
@@ -133,12 +134,32 @@ pub async fn ask_revision(
     } else {
         None
     };
-    answer_question(
+    let answer = answer_question(
         &evaluation_provider(),
         &question,
         &excerpts,
         confirmed,
         Duration::from_secs(2),
     )
-    .await
+    .await?;
+    // The question and its answer join the revision's chat. The answer is kept even if they
+    // cannot be stored, and says so.
+    Ok(keep_exchange(&store, revision_id, &question, answer))
+}
+
+/// The messages of a revision's chat, oldest first.
+#[tauri::command]
+pub fn chat_history(store: State<'_, Store>, revision_id: i64) -> Result<Vec<ChatMessage>, String> {
+    read_chat(&store, revision_id)
+}
+
+/// Removes the chat of a revision, after the window has asked the person. Returns how many
+/// messages there were.
+#[tauri::command]
+pub fn clear_chat(
+    store: State<'_, Store>,
+    lock: State<'_, AskLock>,
+    revision_id: i64,
+) -> Result<usize, String> {
+    clear_chat_unless_asking(&store, &lock, revision_id)
 }
