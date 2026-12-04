@@ -36,7 +36,42 @@ test('the_reason_is_the_retry_buttons_description', () => {
   expect(document.getElementById(described ?? '')?.textContent).toBe('The model failed.');
 });
 
-test('a_revision_without_an_index_shows_nothing', () => {
-  const { container } = render(<IndexStatus state="none" error={null} onRetry={() => {}} />);
+const noop = () => {};
+
+test('the_action_appears_only_for_a_revision_without_text', () => {
+  for (const state of ['pending', 'indexing', 'ready'] as const) {
+    render(<IndexStatus state={state} error={null} onRetry={noop} onAddText={noop} />);
+    expect(screen.queryByRole('button', { name: 'Add text from the file…' })).toBeNull();
+    cleanup();
+  }
+  const onAddText = vi.fn();
+  render(<IndexStatus state="none" error={null} onRetry={noop} onAddText={onAddText} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Add text from the file…' }));
+  expect(onAddText).toHaveBeenCalledTimes(1);
+});
+
+test('a_failed_index_also_offers_the_file_for_when_nothing_is_held', () => {
+  const onAddText = vi.fn();
+  render(<IndexStatus state="failed" error="x" onRetry={noop} onAddText={onAddText} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Add text from the file…' }));
+  expect(onAddText).toHaveBeenCalledTimes(1);
+});
+
+test('without_a_handler_a_revision_without_an_index_shows_nothing', () => {
+  const { container } = render(<IndexStatus state="none" error={null} onRetry={noop} />);
   expect(container.textContent).toBe('');
+});
+
+test('a_subject_is_part_of_each_buttons_name', () => {
+  render(
+    <IndexStatus
+      state="failed"
+      error={null}
+      onRetry={() => {}}
+      onAddText={() => {}}
+      subject="draft 2"
+    />,
+  );
+  expect(screen.getByRole('button', { name: 'Retry (draft 2)' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add text from the file… (draft 2)' })).toBeTruthy();
 });

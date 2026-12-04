@@ -3,10 +3,12 @@ import Results from './Results';
 import CompareView from '../components/CompareView';
 import IndexStatus from '../components/IndexStatus';
 import Timeline from '../components/Timeline';
+import { pickDocument } from '../services/dialogs';
 import type { EvaluationPayload } from '../types/evaluation';
 import {
   deleteRevision,
   getRevision,
+  indexRevisionFromFile,
   listIndexStates,
   listProjects,
   onIndexState,
@@ -45,6 +47,11 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [indexes, setIndexes] = useState<Record<number, RevisionIndex>>({});
   const known = useRef<Set<number>>(new Set());
+  // The newest states, for code that runs long after the render that started it.
+  const latestIndexes = useRef(indexes);
+  useEffect(() => {
+    latestIndexes.current = indexes;
+  }, [indexes]);
   // The newest event per revision and when it came, so a read that was already out when an event
   // arrived does not put an older state back over it.
   const events = useRef({
@@ -134,21 +141,55 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
     };
   }, [load]);
 
-  async function retry(revisionId: number) {
+  /**
+   * Starts indexing a revision and shows it as started at once, so the button cannot be pressed
+   * twice. The worker's own event confirms it; a refusal puts the earlier state back and shows
+   * the reason.
+   */
+  async function startIndexing(revisionId: number, start: () => Promise<void>, fallback: string) {
     setError(null);
-    // Show the work as started at once, so the button cannot be pressed twice; the worker's own
-    // event confirms it, and a refusal puts the failure back.
-    const before = indexes[revisionId];
+    const before = latestIndexes.current[revisionId];
     setIndexes((now) => ({
       ...now,
       [revisionId]: { revision_id: revisionId, state: 'pending', error: null },
     }));
     try {
-      await retryIndex(revisionId);
+      await start();
     } catch (reason) {
-      setIndexes((now) => (before ? { ...now, [revisionId]: before } : now));
-      setError(messageOf(reason, 'The indexing could not be started again.'));
+      setIndexes((now) => {
+        const rest = Object.fromEntries(
+          Object.entries(now).filter(([id]) => Number(id) !== revisionId),
+        );
+        return before ? { ...rest, [revisionId]: before } : rest;
+      });
+      setError(messageOf(reason, fallback));
     }
+  }
+
+  const retry = (revisionId: number) =>
+    startIndexing(
+      revisionId,
+      () => retryIndex(revisionId),
+      'The indexing could not be started again.',
+    );
+
+  /** Asks for the file the revision was made from and indexes it. Cancelling does nothing. */
+  async function addText(revisionId: number) {
+    setError(null);
+    let path: string | null;
+    try {
+      path = await pickDocument();
+    } catch (reason) {
+      setError(messageOf(reason, 'The file could not be chosen.'));
+      return;
+    }
+    if (path === null) return;
+    const file = path;
+    await startIndexing(
+      revisionId,
+      () => indexRevisionFromFile(revisionId, file),
+      'The text could not be added.',
+    );
   }
 
   const chosen =
@@ -273,6 +314,8 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
                       state={indexes[point.revision_id]?.state ?? 'none'}
                       error={indexes[point.revision_id]?.error ?? null}
                       onRetry={() => void retry(point.revision_id)}
+                      onAddText={() => void addText(point.revision_id)}
+                      subject={point.label?.trim() || `Revision #${point.revision_id}`}
                     />
                   </li>
                 ))}

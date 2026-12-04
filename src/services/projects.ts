@@ -157,3 +157,15 @@ export async function retryIndex(revisionId: number): Promise<void> {
 export function onIndexState(callback: (change: RevisionIndex) => void): Promise<() => void> {
   return listen<RevisionIndex>('index-state', (event) => callback(event.payload));
 }
+
+/**
+ * Adds the text of an older revision from the file it was made from, and indexes it in the
+ * background. Rejects with the reason when the file is not the one the revision came from.
+ */
+export async function indexRevisionFromFile(revisionId: number, path: string): Promise<void> {
+  try {
+    await invoke<void>('index_revision_from_file', { revisionId, path });
+  } catch (reason) {
+    throw reasonOf(reason, 'The text could not be added.');
+  }
+}
