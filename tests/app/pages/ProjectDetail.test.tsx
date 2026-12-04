@@ -98,8 +98,10 @@ vi.mock('../../../src/services/projects', () => ({
 }));
 
 vi.mock('../../../src/components/RevisionChat', () => ({
-  default: ({ revisionId }: { revisionId: number }) => (
-    <div data-testid="chat">Chat of revision {revisionId}</div>
+  default: ({ revisionId, index }: { revisionId: number; index: { state: string } | null }) => (
+    <div data-testid="chat">
+      Chat of revision {revisionId}, index {index ? index.state : 'unknown'}
+    </div>
   ),
 }));
 
@@ -501,7 +503,7 @@ test('the_chat_tab_shows_the_chat_of_that_revision_and_the_evaluation_comes_back
   await screen.findByText('Evaluation results');
   fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(
-    within(screen.getByRole('tabpanel', { name: 'Chat' })).getByText('Chat of revision 1'),
+    within(screen.getByRole('tabpanel', { name: 'Chat' })).getByText(/^Chat of revision 1,/),
   ).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Chat' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.queryByRole('tabpanel', { name: 'Evaluation' })).toBeNull();
@@ -540,5 +542,21 @@ test('the_chat_tab_belongs_to_the_revision_chosen', async () => {
   render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
   await choose(/^Revision #2,/);
   fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
-  expect(screen.getByText('Chat of revision 2')).toBeTruthy();
+  expect(screen.getByText(/^Chat of revision 2,/)).toBeTruthy();
+});
+
+test('an_index_state_that_could_not_be_read_is_not_taken_for_no_text', async () => {
+  state.indexFails = true;
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
+  expect(screen.getByText('Chat of revision 1, index unknown', { exact: false })).toBeTruthy();
+});
+
+test('a_read_index_state_reaches_the_chat', async () => {
+  state.indexes = [{ revision_id: 1, state: 'ready', error: null }];
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
+  expect(await screen.findByText(/index ready/)).toBeTruthy();
 });

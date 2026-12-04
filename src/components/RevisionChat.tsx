@@ -7,8 +7,11 @@ type Props = {
   revisionId: number;
   /** The revision's name, so the buttons of a list of revisions have distinct names. */
   subject: string;
-  /** Where the indexing of the revision stands; a question can only be asked once it is ready. */
-  index: { state: IndexState; error: string | null };
+  /**
+   * Where the indexing of the revision stands; a question can only be asked once it is ready.
+   * `null` when it could not be read, which is not the same as there being no text.
+   */
+  index: { state: IndexState; error: string | null } | null;
   onRetry: () => void;
   onAddText: () => void;
 };
@@ -20,6 +23,14 @@ const nameOf = (section: string) => SECTION_NAMES[section] ?? section;
 
 /** Why a question cannot be asked yet, with the action that fixes it. */
 function Reason({ index, subject, onRetry, onAddText }: Omit<Props, 'revisionId'>) {
+  if (index === null) {
+    return (
+      <p role="status" className="text-sm">
+        Whether this revision can be asked about could not be read. Go back to the projects and open
+        this one again.
+      </p>
+    );
+  }
   if (index.state === 'none') {
     return (
       <div className="flex flex-col gap-2 text-sm">
@@ -80,7 +91,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
     end.current?.scrollIntoView?.({ block: 'end' });
   }, [messages, busy]);
 
-  const ready = index.state === 'ready';
+  const ready = index?.state === 'ready';
   const question = draft.trim();
   const canSend = ready && !busy && question.length > 0;
 

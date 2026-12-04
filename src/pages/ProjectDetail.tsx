@@ -48,6 +48,8 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState<'evaluation' | 'chat'>('evaluation');
   const [indexes, setIndexes] = useState<Record<number, RevisionIndex>>({});
+  // False when the index states could not be read, which says nothing about any revision's text.
+  const [indexesKnown, setIndexesKnown] = useState(true);
   const known = useRef<Set<number>>(new Set());
   // The newest states, for code that runs long after the render that started it.
   const latestIndexes = useRef(indexes);
@@ -92,14 +94,15 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
         listProjects(),
         projectTimeline(projectId),
         // The index state is extra information: without it the history still opens.
-        listIndexStates(projectId).catch((): RevisionIndex[] => []),
+        listIndexStates(projectId).catch(() => null),
       ])
         .then(([projects, timeline, states]) => {
           if (!active()) return;
           setProject(projects.find((p) => p.id === projectId) ?? null);
           setPoints(timeline);
           known.current = new Set(timeline.map((p) => p.revision_id));
-          const merged = Object.fromEntries(states.map((s) => [s.revision_id, s]));
+          setIndexesKnown(states !== null);
+          const merged = Object.fromEntries((states ?? []).map((s) => [s.revision_id, s]));
           for (const [id, { at, change }] of events.current.latest) {
             if (at > startedAt && id in merged) merged[id] = change;
           }
@@ -342,10 +345,14 @@ export default function ProjectDetail({ projectId, onBack, onNewRevision }: Prop
                       key={chosen.revision_id}
                       revisionId={chosen.revision_id}
                       subject={chosen.label?.trim() || `Revision #${chosen.revision_id}`}
-                      index={{
-                        state: indexes[chosen.revision_id]?.state ?? 'none',
-                        error: indexes[chosen.revision_id]?.error ?? null,
-                      }}
+                      index={
+                        indexesKnown
+                          ? {
+                              state: indexes[chosen.revision_id]?.state ?? 'none',
+                              error: indexes[chosen.revision_id]?.error ?? null,
+                            }
+                          : null
+                      }
                       onRetry={() => void retry(chosen.revision_id)}
                       onAddText={() => void addText(chosen.revision_id)}
                     />

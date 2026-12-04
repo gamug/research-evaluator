@@ -197,3 +197,19 @@ test('the_conversation_is_kept_when_the_index_state_changes_to_ready_again', asy
   );
   expect(screen.getByText('Q1?')).toBeTruthy();
 });
+
+test('an_index_state_that_could_not_be_read_is_not_shown_as_no_text', () => {
+  render(
+    <RevisionChat
+      revisionId={4}
+      subject="First draft"
+      index={null}
+      onRetry={() => {}}
+      onAddText={() => {}}
+    />,
+  );
+  expect(screen.getByText(/could not be read/)).toBeTruthy();
+  expect(screen.queryByText(/No text stored/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /add text/i })).toBeNull();
+  expect(box().disabled).toBe(true);
+});
