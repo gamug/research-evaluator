@@ -644,6 +644,30 @@ Added 2026-12-04 after PR #109 (Rust-only) needed two CI reruns, each failing on
 
 **Exit criteria:** The three causes are each explained in the task that handles them; the Python failure is fixed or shown to be harmless; the focus and database tests pass 30 times in a row under CPU load; and a CI rerun is no longer needed to merge a change that passes locally.
 
+### Chat interface (proposed 2026-12-04, stages 2 and 3 of the workspace redesign)
+
+The chat part of the design the owner approved on 2026-12-04: several named chats per revision, reply to a message, copy, regenerate, answers shown as they are written, a summary of old messages, and a chat that is a tab or docked beside the report. `migrations/009_chats.sql` (chats, a chat id and a reply-to id on messages, summaries) is approved in that design. Stage 2 is the backend (WI-050) and stage 3 the interface (WI-051); each needs its own plan in `docs/superpowers/plans/`, written before its first task starts, and the two are independent of WI-049. Calls that cost money (a question, a regeneration, a summary) share the one confirmation the user gives per session (anti-goal of the design). Streaming has not been tried with DeepSeek in this application, so its first task checks the stream format against the provider documentation and a mocked provider before any screen depends on it.
+
+#### WI-050 — Chats, replies, regeneration and summary (backend)
+
+**Parent:** FR-034  
+**Depends on:** WI-045  
+**Acceptance criteria:** AC-FR034-01
+
+Migration 009 and the storage of chats; commands to create, list, rename and delete chats; a question that takes a chat and an optional message to reply to; regeneration; the summary of old messages and the context built from it.
+
+**Exit criteria:** A version-8 database upgrades with every chat message kept, in one chat per revision; each chat keeps its own messages; a reply, a regeneration and a summary work against a mocked provider with a fake embedder and make no call when no piece is relevant; deleting a revision deletes its chats and a clone has none.
+
+#### WI-051 — The chat interface
+
+**Parent:** FR-035  
+**Depends on:** WI-050, WI-047  
+**Acceptance criteria:** AC-FR035-01
+
+The provider call that streams, the events that carry it to the window and its cancellation, the chat list, the conversation with copy, quote and regenerate, the answer as it arrives, and the tab or dock layout.
+
+**Exit criteria:** An answer appears as it is written and can be stopped; a failed stream keeps what arrived and is marked incomplete; a chat can be created, renamed, deleted, quoted from, copied and regenerated from the window; the chat can be a tab or docked beside the report, with focus and live-region behaviour as in the rest of the application.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

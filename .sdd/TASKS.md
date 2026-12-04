@@ -1181,3 +1181,95 @@ Parent: FR-001. Proposed 2026-12-04 (`PLAN.md`, WI-049). Test and tooling change
 - **Depends on:** TASK-111
 - **Acceptance criteria:** AC-FR001-06
 - **Action:** Files: modify `src-tauri/tests/common/mod.rs` (a helper `open_side_connection(path)` that sets a `busy_timeout` of 30 s) and replace the raw `Connection::open(path)` calls in the tests that write while a worker runs (`index_worker.rs` first; then the other tests that open a second connection). Decide, with the evidence of TASK-111, whether the application also needs `journal_mode = WAL` and a `busy_timeout` in `Store::open`; WAL changes how the database file is stored on disk, so ask the product owner before changing it. Tests: the existing ones; `a_side_connection_waits_for_the_worker_instead_of_failing`. Check: `cargo test --test index_worker` 50 times under load, no failure.
+
+## WI-050 — Chats, replies, regeneration and summary (backend)
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-034. Proposed 2026-12-04 (`PLAN.md`, Chat interface). Needs its own plan in `docs/superpowers/plans/` before TASK-114 starts. Migration 009 is approved in the design of 2026-12-04.
+
+### TASK-114 — Migration 009: chats, and the existing messages kept
+
+- [ ] **Done**
+- **Work Item:** WI-050
+- **Depends on:** WI-045 (complete)
+- **Acceptance criteria:** AC-FR034-01
+- **Action:** Files: create `src-tauri/migrations/009_chats.sql`; modify `src-tauri/src/config/rag.rs` (storage) and `src-tauri/tests/chat_storage.rs`. Schema: table `chats(id, revision_id, name, summary, summarised_up_to, created_at)` with `ON DELETE CASCADE` from the revision; `chat_messages` gains `chat_id` (not null, cascade) and `reply_to_id` (nullable). The migration moves each revision's existing messages into one chat named "Chat 1" and keeps their order and dates. Interface: `ChatMessage` gains `chat_id: i64` and `reply_to_id: Option<i64>`; `chat_history(store, chat_id)`. Tests: `a_database_made_by_version_8_keeps_every_message_in_one_chat_per_revision` (build a v8 file with messages of two revisions and upgrade it), `deleting_a_revision_deletes_its_chats_and_messages`, `a_cloned_project_has_no_chats`, and the existing storage tests moved to a chat id. The old Chat tab keeps working through the revision's first chat until WI-051.
+
+### TASK-115 — Create, list, rename and delete chats
+
+- [ ] **Done**
+- **Work Item:** WI-050
+- **Depends on:** TASK-114
+- **Acceptance criteria:** AC-FR034-01
+- **Action:** Files: modify `src-tauri/src/config/rag.rs`, `src-tauri/src/commands/projects.rs`, `src-tauri/src/lib.rs`; modify `src/services/projects.ts`. Interface: commands `create_chat(revision_id) -> Chat`, `list_chats(revision_id) -> Vec<Chat>`, `rename_chat(chat_id, name)`, `delete_chat(chat_id)`, and `clear_chat(chat_id)` (was per revision). A chat is named from its first question (the first 60 characters, trimmed) until the user renames it; a blank or over-long name is refused with a sentence; a revision always has at least one chat, so deleting the last one makes an empty "Chat 1". Tests: `a_new_chat_is_empty_and_listed_newest_last`, `a_chat_is_named_from_its_first_question_until_renamed`, `a_blank_name_is_refused`, `deleting_the_last_chat_leaves_an_empty_one`, `clearing_one_chat_keeps_the_others`, `a_chat_command_refuses_a_chat_of_another_revision`.
+
+### TASK-116 — Ask in a chat, with an optional reply
+
+- [ ] **Done**
+- **Work Item:** WI-050
+- **Depends on:** TASK-115
+- **Acceptance criteria:** AC-FR034-01
+- **Action:** Files: modify `src-tauri/src/config/rag.rs` (`ask_revision`, `answer_question`), `src-tauri/src/commands/projects.rs`, the ask prompt, `src/services/projects.ts`. Interface: `ask_revision(chat_id, question, reply_to: Option<i64>, confirmed)`; the stored user message keeps `reply_to_id`. The quoted message (question or answer, at most 1,500 characters) is added to the prompt under a heading that says it is context and not evidence; the prompt version is bumped and says the same of the summary. Retrieval uses the question as before, with the quoted text added to it only when the question is short. A reply to a message of another chat is refused. Tests with the mocked provider and the fake embedder: `a_reply_sends_the_quoted_message_as_context_and_stores_its_id`, `the_quoted_message_is_not_offered_as_a_source`, `a_reply_to_a_message_of_another_chat_is_refused`, `a_question_with_no_relevant_piece_makes_no_call_even_with_a_reply`, `the_prompt_version_changes`.
+
+### TASK-117 — Regenerate an answer
+
+- [ ] **Done**
+- **Work Item:** WI-050
+- **Depends on:** TASK-116
+- **Acceptance criteria:** AC-FR034-01
+- **Action:** Files: modify `src-tauri/src/config/rag.rs`, `src-tauri/src/commands/projects.rs`, `src/services/projects.ts`. Interface: command `regenerate_answer(chat_id, message_id, confirmed) -> Answer`; only the last answer of a chat can be regenerated (an earlier one would leave later messages answering text that no longer exists); the new answer replaces the stored one in place, keeps its position and its reply-to, and is one more paid call under the same confirmation. If the call fails the old answer stays. Tests: `regenerating_replaces_the_last_answer_and_keeps_its_place`, `an_earlier_answer_cannot_be_regenerated`, `a_failed_regeneration_keeps_the_old_answer`, `regeneration_without_confirmation_makes_no_call`.
+
+### TASK-118 — Summarise the old messages and build the context from the summary
+
+- [ ] **Done**
+- **Work Item:** WI-050
+- **Depends on:** TASK-116
+- **Acceptance criteria:** AC-FR034-01
+- **Action:** Files: create `prompts/summarise_chat.md` (versioned) and `src-tauri/src/config/summary.rs`; modify `rag.rs` (`chat_context`), the commands, and the Rust command tests. Rule (proposed, to confirm with the product owner in the PR): when the exchanges before the recent ones no longer fit `HISTORY_BUDGET_TOKENS`, they are summarised once, together with the earlier summary, by one call; `summarised_up_to` records the last message covered; the context sent is summary, then the recent exchanges that fit, then the quoted message. A failed summary call leaves the chat as it was and the older exchanges are left out of that question, as today. The summary is shown to nobody as an answer and is never offered as a source. Tests: `no_summary_is_made_while_the_history_fits`, `old_exchanges_are_summarised_once_the_budget_is_exceeded`, `the_summary_is_replaced_by_one_that_covers_the_earlier_summary`, `a_failed_summary_leaves_the_chat_unchanged`, `the_summary_call_needs_the_confirmation_already_given`, `a_summary_is_not_a_source`.
+
+## WI-051 — The chat interface
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-035. Proposed 2026-12-04 (`PLAN.md`, Chat interface). Needs its own plan before TASK-119 starts. No schema change.
+
+### TASK-119 — The provider can stream
+
+- [ ] **Done**
+- **Work Item:** WI-051
+- **Depends on:** WI-050 (complete)
+- **Acceptance criteria:** AC-FR035-01
+- **Action:** Files: modify `src-tauri/src/llm/mod.rs`, `src-tauri/src/llm/deepseek.rs`. First step: read the provider documentation for streamed chat completions (stream format, the final marker, how errors arrive midway, whether usage is reported) and write what was found in the PR; nothing here has been run against the real service. Interface: `fn complete_stream(&self, request: &CompletionRequest) -> impl Stream<Item = Result<String, LlmError>>` yielding text pieces; the same key handling and error mapping as `complete`. Tests against a local mock server: `pieces_arrive_in_order_and_join_to_the_whole_answer`, `an_error_midway_is_yielded_after_the_pieces_that_arrived`, `a_429_before_the_first_piece_maps_to_rate_limited`, `dropping_the_stream_closes_the_request`. Ask before adding a crate for server-sent events; use what `reqwest` already offers first.
+
+### TASK-120 — Stream an answer to the window and stop it
+
+- [ ] **Done**
+- **Work Item:** WI-051
+- **Depends on:** TASK-119, TASK-116
+- **Acceptance criteria:** AC-FR035-01
+- **Action:** Files: modify `src-tauri/src/config/rag.rs`, `src-tauri/src/commands/projects.rs`, `src/services/projects.ts`. Interface: the ask and regenerate commands send the events `chat://piece` with `{ chat_id, request_id, text }`, and end with `chat://done` or `chat://failed`; command `cancel_answer(request_id)`. A finished answer is stored as before; an answer that fails or is stopped keeps what arrived in the window, is marked incomplete, and is not stored as a finished answer (the question is kept, the answer is not). Tests with the mocked stream: `pieces_are_emitted_in_order_with_the_request_id`, `a_stopped_answer_is_not_stored_as_finished`, `a_failed_stream_reports_what_arrived_and_the_reason`, `a_finished_stream_stores_the_whole_answer_with_its_sources`, `cancel_of_an_unknown_request_does_nothing`.
+
+### TASK-121 — The chat list
+
+- [ ] **Done**
+- **Work Item:** WI-051
+- **Depends on:** TASK-115
+- **Acceptance criteria:** AC-FR035-01
+- **Action:** Files: create `src/components/ChatList.tsx`; modify `src/services/projects.ts`. Several named chats of the open revision: a list with the active one marked (`aria-current`), "New chat", rename and delete from a row menu (delete asks first, naming how many messages go), the focus moving to the chat that was opened or created and, after a delete, to the next one. Tests: `the_list_shows_the_chats_with_the_open_one_marked`, `new_chat_opens_an_empty_chat_and_moves_the_focus_to_the_box`, `rename_shows_the_backend_reason_for_a_blank_name`, `delete_names_how_many_messages_go_and_keeps_the_safe_choice_first`, `deleting_the_open_chat_opens_the_next_one`.
+
+### TASK-122 — The conversation: stream, stop, copy, quote and regenerate
+
+- [ ] **Done**
+- **Work Item:** WI-051
+- **Depends on:** TASK-120, TASK-121
+- **Acceptance criteria:** AC-FR035-01
+- **Action:** Files: rewrite `src/components/RevisionChat.tsx` into the conversation of one chat (a smaller `ChatMessageView.tsx` for one message); keep the cost confirmation and the index-state notices. The answer grows as pieces arrive inside a polite live region that announces the end, not every piece; "Stop" cancels and leaves the text marked "incomplete"; every answer has "Copy" (confirmed by a status message); every message has "Reply", which shows the quoted message above the box with a way to remove it; the last answer has "Regenerate". The one confirmation covers questions, regenerations and summaries. Tests: `an_answer_grows_as_pieces_arrive_and_is_announced_once_when_done`, `stop_keeps_what_arrived_and_marks_it_incomplete`, `a_failed_stream_shows_the_reason_and_the_partial_text`, `copy_puts_the_answer_on_the_clipboard_and_says_so`, `reply_shows_the_quote_and_sends_its_id`, `only_the_last_answer_offers_regenerate`, `the_confirmation_is_asked_once_for_a_question_a_regeneration_and_a_summary`, and the existing chat tests ported.
+
+### TASK-123 — Tab or dock
+
+- [ ] **Done**
+- **Work Item:** WI-051
+- **Depends on:** TASK-122
+- **Acceptance criteria:** AC-FR035-01
+- **Action:** Files: modify `src/components/RevisionWorkspace.tsx`, `src/App.tsx`, create `src/components/ChatDock.tsx`; a switch on the chat ("Open as a tab" / "Dock beside the report") whose choice is kept for the session (not stored). The dock shows the report and the chat side by side; the chat stays mounted when the tab changes, as now; focus follows the switch. Tests: `the_chat_can_be_docked_beside_the_report_and_back_to_a_tab`, `a_conversation_in_progress_survives_the_switch`, `the_switch_keeps_the_focus_on_the_control`. Check by hand in a window with a real answer when the product owner can, and say in the PR that it was or was not done.
