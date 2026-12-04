@@ -68,13 +68,20 @@ impl IndexHandle {
     /// Queues `document` as the text of `revision_id`. The revision must exist; the state turns
     /// `pending` at once and the observer is told. The call returns without waiting for any work.
     pub fn enqueue(&self, revision_id: i64, document: Document) -> Result<(), String> {
-        set_index_state(
+        if let Err(reason) = set_index_state(
             &self.shared.store,
             revision_id,
             IndexState::Pending,
             None,
             None,
-        )?;
+        ) {
+            // The usual cause is a revision deleted in the meantime; say that, not the SQL.
+            return Err(if self.revision_exists(revision_id) {
+                reason
+            } else {
+                "The revision does not exist.".to_owned()
+            });
+        }
         self.shared
             .observer
             .changed(revision_id, IndexState::Pending, None);
@@ -104,6 +111,19 @@ impl IndexHandle {
             return Err(message.to_owned());
         }
         Ok(())
+    }
+
+    fn revision_exists(&self, revision_id: i64) -> bool {
+        self.shared
+            .store
+            .with_connection(|connection| {
+                connection.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM revisions WHERE id = ?1)",
+                    [revision_id],
+                    |row| row.get::<_, bool>(0),
+                )
+            })
+            .unwrap_or(true)
     }
 
     /// How many failed documents are kept for a retry.

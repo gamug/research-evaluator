@@ -840,7 +840,7 @@ Parent: FR-031. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-080 — Add text to an older revision (backend)
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-038
 - **Depends on:** TASK-077
 - **Acceptance criteria:** AC-FR031-01

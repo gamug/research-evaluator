@@ -227,3 +227,5 @@ Record completed Work Items and their associated tasks here after verification. 
 feat(index): a background worker indexes each saved revision without slowing the evaluation [FR-028][WI-037][TASK-078]: one worker thread at low priority loads the embedder once, runs jobs one at a time, reports each state change as the index-state event, marks jobs left unfinished by a closed application as failed at startup, and lets a failed job be retried from memory.
 
 feat(index): the revision list shows the index state and offers a retry [FR-028][WI-037][TASK-079]: each revision shows Indexing…, Ready for chat or Indexing failed with a Retry button, kept current by the index-state event; a change for a revision the list does not hold yet re-reads the list; nothing else is disabled while indexing. Adds the project_index_state and retry_index commands.
+
+feat(index): add the text of an older revision from its file [FR-031][WI-038][TASK-080]: index_revision_from_file parses the chosen file, accepts it only when its whole-text fingerprint equals the one stored with the revision, refuses a revision that already has its text, and then queues it for background indexing.

@@ -239,7 +239,8 @@ fn queueing_an_unknown_revision_is_refused() {
     let (_dir, _path, store, _project) = setup();
     let probe = Arc::new(Probe::new());
     let (worker, _recorder) = worker(&store, &probe);
-    assert!(worker.enqueue(9999, document("Text.")).is_err());
+    let error = worker.enqueue(9999, document("Text.")).unwrap_err();
+    assert_eq!(error, "The revision does not exist.");
     assert!(worker.wait_until_idle(WAIT));
     assert_eq!(probe.calls.load(Ordering::SeqCst), 0);
 }
