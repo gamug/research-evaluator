@@ -75,16 +75,18 @@ pub fn clone_project(
 /// Adds the text of an older revision from the file it was made from, and indexes it in the
 /// background. Refuses a file that is not the one the revision was made from.
 #[tauri::command]
-pub fn index_revision_from_file(
+pub async fn index_revision_from_file(
     store: State<'_, Store>,
     worker: State<'_, IndexWorker>,
     revision_id: i64,
     path: String,
 ) -> Result<(), String> {
-    add_text_from_file(
-        &store,
-        &worker.handle(),
-        revision_id,
-        std::path::Path::new(&path),
-    )
+    // Reading a long file must not freeze the window, so it runs off the main thread.
+    let store = store.inner().clone();
+    let handle = worker.handle();
+    tauri::async_runtime::spawn_blocking(move || {
+        add_text_from_file(&store, &handle, revision_id, std::path::Path::new(&path))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }

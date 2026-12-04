@@ -27,15 +27,24 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
-/// A revision saved the way an old one was: its fingerprint, no text.
+/// A revision saved the way an old one was: its fingerprints, no text.
 fn old_revision(path: &Path, project: i64, from: &Path) -> i64 {
-    let hash = fingerprint(&parse_document(from).unwrap()).whole;
+    let print = fingerprint(&parse_document(from).unwrap());
+    revision_with(
+        path,
+        project,
+        &print.whole,
+        &serde_json::to_string(&print.sections).unwrap(),
+    )
+}
+
+fn revision_with(path: &Path, project: i64, whole: &str, sections: &str) -> i64 {
     let connection = Connection::open(path).unwrap();
     connection
         .execute(
             "INSERT INTO revisions (project_id, content_hash, section_hashes, payload)
-             VALUES (?1, ?2, '{}', '{}')",
-            rusqlite::params![project, hash],
+             VALUES (?1, ?2, ?3, '{}')",
+            rusqlite::params![project, whole, sections],
         )
         .unwrap();
     connection.last_insert_rowid()
@@ -171,6 +180,42 @@ fn a_failed_index_can_be_replaced_by_adding_the_text_again() {
         IndexState::Failed
     );
     // After a restart the held document is gone; the file is the way back.
+    add_text_from_file(&s.store, &s.worker.handle(), revision, &file).unwrap();
+    assert!(s.worker.wait_until_idle(WAIT));
+    assert_eq!(
+        index_state(&s.store, revision).unwrap().state,
+        IndexState::Ready
+    );
+}
+
+#[test]
+fn a_file_with_the_same_text_under_other_headings_is_refused() {
+    let s = setup();
+    let file = fixture("thesis_en.docx");
+    let print = fingerprint(&parse_document(&file).unwrap());
+    // The same paragraphs, but the evaluation saw a section this file does not have.
+    let mut sections = print.sections.clone();
+    sections.insert("methodology".to_owned(), "0".repeat(64));
+    let revision = revision_with(
+        &s.path,
+        s.project,
+        &print.whole,
+        &serde_json::to_string(&sections).unwrap(),
+    );
+    let error = add_text_from_file(&s.store, &s.worker.handle(), revision, &file).unwrap_err();
+    assert_eq!(error, WRONG_FILE);
+    assert_eq!(
+        index_state(&s.store, revision).unwrap().state,
+        IndexState::None
+    );
+}
+
+#[test]
+fn a_revision_without_section_hashes_matches_on_the_whole_text() {
+    let s = setup();
+    let file = fixture("thesis_en.docx");
+    let print = fingerprint(&parse_document(&file).unwrap());
+    let revision = revision_with(&s.path, s.project, &print.whole, "{}");
     add_text_from_file(&s.store, &s.worker.handle(), revision, &file).unwrap();
     assert!(s.worker.wait_until_idle(WAIT));
     assert_eq!(
