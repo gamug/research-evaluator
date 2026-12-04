@@ -14,6 +14,7 @@ const MIGRATIONS: &[(i32, &str)] = &[
     (2, include_str!("../../migrations/002_evaluations.sql")),
     (3, include_str!("../../migrations/003_projects.sql")),
     (4, include_str!("../../migrations/004_revision_text.sql")),
+    (5, include_str!("../../migrations/005_vectors.sql")),
 ];
 
 /// Why a store operation failed.
@@ -71,6 +72,8 @@ impl Store {
         path: &Path,
         migrations: &[(i32, &str)],
     ) -> Result<Self, StoreError> {
+        // The vector table of migration 005 needs the extension in every connection.
+        super::vectors::register_extension();
         let mut connection = Connection::open(path)?;
         // SQLite ignores foreign keys unless this is on, and it is per connection. Deleting a
         // project relies on it to remove the revisions.
@@ -190,7 +193,12 @@ impl Store {
         let names = statement
             .query_map([], |row| row.get(0))?
             .collect::<Result<Vec<String>, _>>()?;
-        Ok(names)
+        // sqlite-vec keeps its data in shadow tables named `chunk_vectors_*`; they are part of
+        // `chunk_vectors`, not tables of their own.
+        Ok(names
+            .into_iter()
+            .filter(|name| !name.starts_with("chunk_vectors_"))
+            .collect())
     }
 
     /// Every schema statement and every setting as one text, so tests can prove that a secret is
