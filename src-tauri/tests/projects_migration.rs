@@ -69,12 +69,12 @@ fn migration_runs_once_on_an_existing_database() {
         connection.pragma_update(None, "user_version", 2).unwrap();
     }
     let store = Store::open(&path).unwrap();
-    assert_eq!(user_version(&path), 4);
+    assert_eq!(user_version(&path), 5);
     assert_eq!(store.get("consent_accepted"), Ok(Some("true".to_owned())));
     // Opening again must not run the migration again (CREATE TABLE has no IF NOT EXISTS).
     drop(store);
     Store::open(&path).unwrap();
-    assert_eq!(user_version(&path), 4);
+    assert_eq!(user_version(&path), 5);
 }
 
 #[test]

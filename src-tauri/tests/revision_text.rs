@@ -65,14 +65,14 @@ fn migration_004_applies_once_on_an_existing_database() {
     let path = dir.path().join("settings.db");
     version_three_database(&path);
     let store = Store::open(&path).unwrap();
-    assert_eq!(user_version(&path), 4);
+    assert_eq!(user_version(&path), 5);
     let tables = store.table_names().unwrap();
     assert!(tables.contains(&"revision_chunks".to_owned()));
     assert!(tables.contains(&"revision_index".to_owned()));
     // CREATE TABLE has no IF NOT EXISTS, so a second run would fail.
     drop(store);
     Store::open(&path).unwrap();
-    assert_eq!(user_version(&path), 4);
+    assert_eq!(user_version(&path), 5);
 }
 
 #[test]

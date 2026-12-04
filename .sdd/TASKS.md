@@ -786,7 +786,7 @@ Parent: FR-028. Proposed and approved 2026-12-03 (`PLAN.md`, Comparison reports 
 
 ### TASK-075 — sqlite-vec and migration 005
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-036
 - **Depends on:** TASK-073, TASK-070
 - **Acceptance criteria:** AC-FR028-01
