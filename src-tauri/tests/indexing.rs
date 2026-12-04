@@ -275,3 +275,52 @@ fn indexing_makes_no_llm_call() {
         );
     }
 }
+
+/// Claims the right size but answers wrongly: too few vectors, or vectors of another size.
+struct Misbehaving {
+    wrong_count: bool,
+}
+
+impl Embedder for Misbehaving {
+    fn dimension(&self) -> usize {
+        VECTOR_DIMENSION
+    }
+    fn model_id(&self) -> &str {
+        "misbehaving"
+    }
+    fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, EmbedError> {
+        if self.wrong_count {
+            Ok(vec![
+                vec![0.5; VECTOR_DIMENSION];
+                texts.len().saturating_sub(1)
+            ])
+        } else {
+            Ok(vec![vec![0.5; 3]; texts.len()])
+        }
+    }
+}
+
+#[test]
+fn an_embedder_that_answers_wrongly_leaves_no_rows_and_marks_failed() {
+    for wrong_count in [true, false] {
+        let (_dir, path, store, project) = setup();
+        let revision = add_revision(&path, project, "a");
+        let result = index_revision(
+            &store,
+            &Misbehaving { wrong_count },
+            revision,
+            &document("Some text.", "More text."),
+        );
+        let message = result.unwrap_err();
+        assert!(
+            message.contains("wrong number") || message.contains("384"),
+            "{message}"
+        );
+        assert_eq!(count(&path, "revision_chunks"), 0);
+        assert_eq!(count(&path, "chunk_vectors"), 0);
+        assert_eq!(
+            index_state(&store, revision).unwrap().state,
+            IndexState::Failed
+        );
+    }
+}
