@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import RevisionChat from '../../../src/components/RevisionChat';
+import { forgetChatConfirmation } from '../../../src/services/chatConsent';
 import type { IndexState } from '../../../src/services/projects';
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +22,7 @@ vi.mock('../../../src/services/projects', () => ({
 }));
 
 beforeEach(() => {
+  forgetChatConfirmation();
   mocks.asked = [];
   mocks.reply = () =>
     Promise.resolve({
@@ -219,4 +221,176 @@ test('the_keys_are_explained_in_text_the_box_points_to', () => {
   const hint = screen.getByText('Enter sends. Shift+Enter adds a line.');
   expect(box().getAttribute('aria-describedby')).toBe(hint.id);
   expect(hint.id).not.toBe('');
+});
+
+const NEEDS_CONFIRMATION =
+  'Confirmation is required: answering sends 2 excerpts of the revision and your question to DeepSeek.';
+/** Refuses until the question comes with a confirmation, as the backend does for excerpts. */
+const refuseUntilConfirmed = () => {
+  mocks.reply = () => {
+    const [, , confirmed] = mocks.asked[mocks.asked.length - 1]!;
+    return confirmed
+      ? Promise.resolve({ answer: 'By sampling.', sources: ['methodology'], excerpts_sent: 2 })
+      : Promise.reject(new Error(NEEDS_CONFIRMATION));
+  };
+};
+const ask = (text: string) => {
+  type(text);
+  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+};
+const notice = () => screen.findByRole('alertdialog');
+
+test('the_first_question_asks_for_confirmation_once', async () => {
+  refuseUntilConfirmed();
+  open();
+  ask('How was the sample selected?');
+  const dialog = await notice();
+  expect(within(dialog).getByText(/DeepSeek/, { selector: 'p' })).toBeTruthy();
+  expect(within(dialog).getByText(/never the whole file/)).toBeTruthy();
+  // It says how far the agreement goes: every revision, until the application is closed.
+  expect(
+    within(dialog).getByText(/until\s+you close the application, questions about any revision/),
+  ).toBeTruthy();
+  expect(within(dialog).getByText(/How was the sample selected\?/)).toBeTruthy();
+  // Nothing was confirmed yet: the only call was the one that found excerpts.
+  expect(mocks.asked.map((a) => a[2])).toEqual([false]);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Send to DeepSeek' }));
+  expect(await screen.findByText('By sampling.')).toBeTruthy();
+  expect(mocks.asked.map((a) => [a[1], a[2]])).toEqual([
+    ['How was the sample selected?', false],
+    ['How was the sample selected?', true],
+  ]);
+  // The second question goes straight away: it is asked once.
+  ask('And the test?');
+  await waitFor(() => expect(mocks.asked.length).toBe(3));
+  expect(mocks.asked[2]!.slice(1)).toEqual(['And the test?', true]);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('cancelling_sends_nothing', async () => {
+  refuseUntilConfirmed();
+  open();
+  ask('How was the sample selected?');
+  const dialog = await notice();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(mocks.asked.map((a) => a[2])).toEqual([false]);
+  // The question is back in the box, and is not in the conversation as if it had been asked.
+  expect(box().value).toBe('How was the sample selected?');
+  expect(within(screen.getByRole('log')).queryByText('How was the sample selected?')).toBeNull();
+});
+
+test('the_notice_has_the_safe_choice_focused_and_escape_cancels', async () => {
+  refuseUntilConfirmed();
+  open();
+  ask('Q?');
+  const dialog = await notice();
+  expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(mocks.asked.map((a) => a[2])).toEqual([false]);
+});
+
+test('a_question_the_document_does_not_answer_needs_no_notice', async () => {
+  mocks.reply = () =>
+    Promise.resolve({
+      answer: 'The document does not answer this.',
+      sources: [],
+      excerpts_sent: 0,
+    });
+  open();
+  ask('Who won the world cup?');
+  await screen.findByText('The document does not answer this.');
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('the_box_is_not_used_while_the_notice_is_open', async () => {
+  refuseUntilConfirmed();
+  open();
+  ask('Q?');
+  await notice();
+  type('Another');
+  expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.keyDown(box(), { key: 'Enter' });
+  expect(mocks.asked.length).toBe(1);
+});
+
+test('an_error_shows_the_reason_and_retry_resends_the_question', async () => {
+  let attempts = 0;
+  mocks.reply = () =>
+    ++attempts === 1
+      ? Promise.reject(new Error('Add your DeepSeek key in Settings first.'))
+      : Promise.resolve({ answer: 'Second time.', sources: [], excerpts_sent: 1 });
+  open();
+  ask('Will this work?');
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('DeepSeek key');
+  fireEvent.click(
+    within(alert.parentElement as HTMLElement).getByRole('button', { name: 'Retry' }),
+  );
+  expect(await screen.findByText('Second time.')).toBeTruthy();
+  expect(mocks.asked.map((a) => a[1])).toEqual(['Will this work?', 'Will this work?']);
+  expect(screen.queryByRole('alert')).toBeNull();
+  // Resent, not asked twice in the conversation.
+  expect(within(screen.getByRole('log')).getAllByText('Will this work?')).toHaveLength(1);
+});
+
+test('a_new_question_after_an_error_clears_the_retry', async () => {
+  let attempts = 0;
+  mocks.reply = () =>
+    ++attempts === 1
+      ? Promise.reject(new Error('The service is unavailable.'))
+      : Promise.resolve({ answer: 'Fine.', sources: [], excerpts_sent: 1 });
+  open();
+  ask('First?');
+  await screen.findByRole('alert');
+  ask('Second?');
+  await screen.findByText('Fine.');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});
+
+test('a_retry_that_fails_again_shows_the_new_reason', async () => {
+  let attempts = 0;
+  mocks.reply = () => Promise.reject(new Error(`Failure number ${++attempts}.`));
+  open();
+  ask('Q?');
+  await screen.findByText('Failure number 1.');
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByText('Failure number 2.')).toBeTruthy();
+});
+
+test('the_confirmation_lasts_for_the_session_not_for_one_revision', async () => {
+  refuseUntilConfirmed();
+  const first = open();
+  ask('Q1?');
+  fireEvent.click(within(await notice()).getByRole('button', { name: 'Send to DeepSeek' }));
+  await screen.findByText('By sampling.');
+  first.unmount();
+  render(
+    <RevisionChat
+      revisionId={9}
+      subject="Other"
+      index={{ state: 'ready', error: null }}
+      onRetry={() => {}}
+      onAddText={() => {}}
+    />,
+  );
+  mocks.asked = [];
+  ask('Q2?');
+  await screen.findByText('By sampling.');
+  expect(mocks.asked).toEqual([[9, 'Q2?', true]]);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+
+test('focus_goes_back_to_the_box_when_the_notice_closes', async () => {
+  refuseUntilConfirmed();
+  open();
+  ask('Q?');
+  fireEvent.click(within(await notice()).getByRole('button', { name: 'Cancel' }));
+  expect(document.activeElement).toBe(box());
+  ask('Q?');
+  fireEvent.click(within(await notice()).getByRole('button', { name: 'Send to DeepSeek' }));
+  await screen.findByText('By sampling.');
+  expect(document.activeElement).toBe(box());
 });

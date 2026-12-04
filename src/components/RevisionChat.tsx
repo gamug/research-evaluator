@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { CONFIRMATION_REQUIRED, confirmChat, hasConfirmedChat } from '../services/chatConsent';
 import { askRevision, type IndexState } from '../services/projects';
 import IndexStatus from './IndexStatus';
 import { SECTION_NAMES } from './sectionNames';
@@ -77,9 +78,15 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // The question that failed and why, so it can be sent again as it was.
+  const [failed, setFailed] = useState<{ question: string; reason: string } | null>(null);
+  // The question waiting for the person to agree to send it, with what is sent.
+  const [awaiting, setAwaiting] = useState<string | null>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const hintId = useId();
+  const noticeId = useId();
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -94,18 +101,17 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
 
   const ready = index?.state === 'ready';
   const question = draft.trim();
-  const canSend = ready && !busy && question.length > 0;
+  const canSend = ready && !busy && awaiting === null && question.length > 0;
 
-  async function send() {
-    if (!canSend) return;
-    setError(null);
+  /** Asks `text` and shows what comes of it. The question is already in the conversation. */
+  async function run(text: string) {
+    setFailed(null);
+    setAwaiting(null);
     setBusy(true);
-    setDraft('');
-    setMessages((now) => [...now, { role: 'user', text: question }]);
     try {
-      // The notice that asks the person to confirm what is sent comes with the next task; until
-      // then nothing is confirmed, so a question with excerpts is refused by the backend.
-      const answer = await askRevision(revisionId, question, false);
+      // The backend answers a question the document has nothing on by itself, and refuses one
+      // whose excerpts would be sent until the person has agreed; then the notice is shown.
+      const answer = await askRevision(revisionId, text, hasConfirmedChat());
       if (mounted.current) {
         setMessages((now) => [
           ...now,
@@ -113,19 +119,52 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
         ]);
       }
     } catch (reason) {
-      if (mounted.current) {
-        setError(reason instanceof Error ? reason.message : 'The question could not be answered.');
-      }
+      if (!mounted.current) return;
+      const message =
+        reason instanceof Error ? reason.message : 'The question could not be answered.';
+      if (message.startsWith(CONFIRMATION_REQUIRED) && !hasConfirmedChat()) setAwaiting(text);
+      else setFailed({ question: text, reason: message });
     } finally {
       if (mounted.current) setBusy(false);
     }
   }
 
+  function send() {
+    if (!canSend) return;
+    setDraft('');
+    setMessages((now) => [...now, { role: 'user', text: question }]);
+    void run(question);
+  }
+
+  const agree = () => {
+    if (awaiting === null) return;
+    confirmChat();
+    // The notice goes away with its button, so the focus is given back to the box.
+    input.current?.focus();
+    void run(awaiting);
+  };
+
+  /** Nothing was sent: the question goes back to the box, out of the conversation. */
+  const decline = () => {
+    if (awaiting === null) return;
+    setDraft(awaiting);
+    setMessages((now) => {
+      const last = now[now.length - 1];
+      return last?.role === 'user' && last.text === awaiting ? now.slice(0, -1) : now;
+    });
+    setAwaiting(null);
+    input.current?.focus();
+  };
+
+  useEffect(() => {
+    if (awaiting !== null) cancel.current?.focus();
+  }, [awaiting]);
+
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter sends; Shift+Enter adds a line; Enter that confirms a composed character does neither.
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      void send();
+      send();
     }
   };
 
@@ -165,16 +204,66 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
         {busy && <p role="status">Looking through the revision…</p>}
         <div ref={end} />
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-700">
-          {error}
-        </p>
+      {awaiting !== null && (
+        <div
+          role="alertdialog"
+          aria-labelledby={noticeId}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') decline();
+          }}
+          className="flex flex-col gap-2 rounded border p-3 text-sm"
+        >
+          <h4 id={noticeId} className="font-medium">
+            Send this question to DeepSeek?
+          </h4>
+          <p className="break-words">
+            Your question: <q className="whitespace-pre-wrap">{awaiting}</q>
+          </p>
+          <p>
+            To answer it, the question and a few excerpts of this revision (only the parts that bear
+            on it, never the whole file) are sent to DeepSeek. You are asked this once: until you
+            close the application, questions about any revision are sent without asking again.
+          </p>
+          <div className="flex gap-3">
+            <button
+              ref={cancel}
+              type="button"
+              onClick={decline}
+              className="rounded border px-3 py-1"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={agree}
+              className="rounded bg-primary px-3 py-1 text-white"
+            >
+              Send to DeepSeek
+            </button>
+          </div>
+        </div>
+      )}
+      {failed && (
+        <div className="flex flex-col gap-1">
+          <p role="alert" className="text-sm text-red-700">
+            {failed.reason}
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void run(failed.question)}
+            className="w-fit rounded border px-3 py-1 text-sm"
+          >
+            Retry
+          </button>
+        </div>
       )}
       <p id={hintId} className="text-xs text-muted-foreground">
         Enter sends. Shift+Enter adds a line.
       </p>
       <div className="flex items-end gap-2">
         <textarea
+          ref={input}
           aria-label="Question"
           value={draft}
           disabled={!ready}
@@ -188,7 +277,7 @@ export default function RevisionChat({ revisionId, subject, index, onRetry, onAd
         <button
           type="button"
           disabled={!canSend}
-          onClick={() => void send()}
+          onClick={send}
           className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
         >
           Send
