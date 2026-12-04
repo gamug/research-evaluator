@@ -274,3 +274,29 @@ export async function writeChangeReports(
 export function onReportProgress(callback: (change: ReportProgress) => void): Promise<() => void> {
   return listen<ReportProgress>('change-report-progress', (event) => callback(event.payload));
 }
+
+/** The answer to a question about a revision, and the sections it used. */
+export type Answer = {
+  answer: string;
+  /** The labels of the sections of the excerpts the answer used. */
+  sources: string[];
+  /** How many excerpts were sent to DeepSeek; 0 when the answer was given on this computer. */
+  excerpts_sent: number;
+};
+
+/**
+ * Asks a question about a revision. Only the excerpts of it that bear on the question are sent
+ * to DeepSeek, and only when `confirmed`; a question the document has nothing on is answered
+ * here with no call. Rejects with the reason to show.
+ */
+export async function askRevision(
+  revisionId: number,
+  question: string,
+  confirmed: boolean,
+): Promise<Answer> {
+  try {
+    return await invoke<Answer>('ask_revision', { revisionId, question, confirmed });
+  } catch (reason) {
+    throw reasonOf(reason, 'The question could not be answered.');
+  }
+}

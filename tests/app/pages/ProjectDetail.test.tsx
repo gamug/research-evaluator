@@ -97,6 +97,14 @@ vi.mock('../../../src/services/projects', () => ({
   },
 }));
 
+vi.mock('../../../src/components/RevisionChat', () => ({
+  default: ({ revisionId, index }: { revisionId: number; index: { state: string } | null }) => (
+    <div data-testid="chat">
+      Chat of revision {revisionId}, index {index ? index.state : 'unknown'}
+    </div>
+  ),
+}));
+
 vi.mock('../../../src/services/dialogs', () => ({
   pickDocument: () =>
     state.pickGate ? state.pickGate.then(() => state.picked) : Promise.resolve(state.picked),
@@ -471,4 +479,84 @@ test('a_refusal_keeps_what_happened_while_the_picker_was_open', async () => {
   });
   expect((await screen.findByRole('alert')).textContent).toContain('not the one');
   expect(row(1).textContent).toContain('Indexing failed');
+});
+
+const choose = async (name: RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+
+test('one_revision_shows_the_evaluation_and_chat_tabs_starting_on_the_evaluation', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  expect(screen.queryByRole('tablist')).toBeNull();
+  await choose(/^first draft,/);
+  const tabs = await screen.findAllByRole('tab');
+  expect(tabs.map((t) => t.textContent)).toEqual(['Evaluation', 'Chat']);
+  expect(tabs[0]?.getAttribute('aria-selected')).toBe('true');
+  expect(tabs[1]?.getAttribute('aria-selected')).toBe('false');
+  expect(await screen.findByText('Evaluation results')).toBeTruthy();
+  // The chat panel is kept, but it is hidden until its tab is chosen.
+  expect(screen.queryByRole('tabpanel', { name: 'Chat' })).toBeNull();
+  expect(screen.getByRole('tabpanel', { name: 'Evaluation' })).toBeTruthy();
+});
+
+test('the_chat_tab_shows_the_chat_of_that_revision_and_the_evaluation_comes_back', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  await screen.findByText('Evaluation results');
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+  expect(
+    within(screen.getByRole('tabpanel', { name: 'Chat' })).getByText(/^Chat of revision 1,/),
+  ).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Chat' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.queryByRole('tabpanel', { name: 'Evaluation' })).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Evaluation' }));
+  expect(await screen.findByText('Evaluation results')).toBeTruthy();
+});
+
+test('arrow_keys_move_between_the_tabs', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  const evaluation = await screen.findByRole('tab', { name: 'Evaluation' });
+  fireEvent.keyDown(evaluation, { key: 'ArrowRight' });
+  expect(screen.getByRole('tab', { name: 'Chat' }).getAttribute('aria-selected')).toBe('true');
+  fireEvent.keyDown(screen.getByRole('tab', { name: 'Chat' }), { key: 'ArrowLeft' });
+  expect(screen.getByRole('tab', { name: 'Evaluation' }).getAttribute('aria-selected')).toBe(
+    'true',
+  );
+});
+
+test('two_revisions_show_no_tabs_and_another_revision_starts_on_the_evaluation', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Revision #2,/ }));
+  expect(screen.queryByRole('tablist')).toBeNull();
+  // Back to one revision: its evaluation first, not the chat of the one before.
+  fireEvent.click(screen.getByRole('button', { name: /^first draft,/ }));
+  expect(await screen.findByRole('tab', { name: 'Evaluation' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Evaluation' }).getAttribute('aria-selected')).toBe(
+    'true',
+  );
+  expect(screen.queryByRole('tabpanel', { name: 'Chat' })).toBeNull();
+});
+
+test('the_chat_tab_belongs_to_the_revision_chosen', async () => {
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^Revision #2,/);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
+  expect(screen.getByText(/^Chat of revision 2,/)).toBeTruthy();
+});
+
+test('an_index_state_that_could_not_be_read_is_not_taken_for_no_text', async () => {
+  state.indexFails = true;
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
+  expect(screen.getByText('Chat of revision 1, index unknown', { exact: false })).toBeTruthy();
+});
+
+test('a_read_index_state_reaches_the_chat', async () => {
+  state.indexes = [{ revision_id: 1, state: 'ready', error: null }];
+  render(<ProjectDetail projectId={7} onBack={() => {}} onNewRevision={() => {}} />);
+  await choose(/^first draft,/);
+  fireEvent.click(await screen.findByRole('tab', { name: 'Chat' }));
+  expect(await screen.findByText(/index ready/)).toBeTruthy();
 });
