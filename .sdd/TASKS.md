@@ -1040,7 +1040,7 @@ Parent: FR-032. Proposed and approved 2026-12-04 (`PLAN.md`, Workspace redesign)
 
 ### TASK-099 — Move and rename a revision
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-045
 - **Depends on:** TASK-098
 - **Acceptance criteria:** AC-FR032-01
