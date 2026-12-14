@@ -261,3 +261,40 @@ nested = "".join(
     ]
 )
 write("nested_known_headings.docx", package(nested, 10))
+
+# A proposal typed with no heading styles at all, as a real one was: the headings are ordinary
+# paragraphs. Generic text only.
+unstyled = "".join(
+    [
+        para("Propuesta"),
+        para("Planteamiento del problema"),
+        para("-Dificultad para probar soluciones."),
+        para("Objetivo general"),
+        para("Medir las cosas."),
+        para("Los resultados se miden al final del proyecto."),
+        para("Metolodologia"),
+        para("Se medirán cosas."),
+        para("Referencias"),
+        para("García, M. (2021). Cosas. Revista de Cosas."),
+    ]
+)
+write("unstyled_es.docx", package(unstyled, 2))
+
+# One styled heading is enough to trust the styles: the plain "Methodology" stays text.
+mixed = "".join(
+    [
+        para("Introduction", "Heading1"),
+        para("Methodology"),
+        para("Still the introduction."),
+    ]
+)
+write("mixed_headings.docx", package(mixed, 1))
+
+# No heading styles and no heading names: nothing to make a section of.
+prose = "".join(
+    [
+        para("A note about things"),
+        para("This document is plain prose and names no section."),
+    ]
+)
+write("plain_prose.docx", package(prose, 1))

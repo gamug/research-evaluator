@@ -698,6 +698,16 @@ Plan: `docs/superpowers/plans/2026-12-14-ai-outline.md`. The parser rebuilds sec
 
 **Exit criteria:** A file with unrecognised headings can be evaluated with sections the user confirmed; without confirmation nothing is sent; the local path is unchanged when the option is off.
 
+#### WI-055 — Unstyled Word files and empty results
+
+**Parent:** FR-004  
+**Depends on:** WI-054  
+**Acceptance criteria:** AC-FR004-02, AC-FR004-03
+
+Added 2026-12-14 after a Word proposal typed with no styles was evaluated with every section Not found, while the same document as a PDF had four. The owner approved both changes: read such a file by its heading names (`TASK-129`, adr-023), and say why when no section is recognised (`TASK-130`).
+
+**Exit criteria:** An unstyled Word file gets the sections its heading names give; a styled file is read as before; a run with no section says so and points to the AI outline.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

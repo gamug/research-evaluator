@@ -105,6 +105,27 @@ fn blocks(lines: &[String]) -> Vec<Block> {
     blocks
 }
 
+/// Turns into headings the paragraphs that read as one by the rules for a PDF line, for a file
+/// that marks no heading itself (adr-023).
+pub(super) fn mark_headings(blocks: &mut [Block]) {
+    let mut last_number: Vec<u32> = Vec::new();
+    for index in 0..blocks.len() {
+        let Block::Paragraph(line) = &blocks[index] else {
+            continue;
+        };
+        let next = match blocks.get(index + 1) {
+            Some(Block::Paragraph(next)) => Some(next.as_str()),
+            _ => None,
+        };
+        if let Some((level, number)) = heading(line, next, &last_number) {
+            if !number.is_empty() {
+                last_number = number;
+            }
+            blocks[index] = Block::Heading(level, line.clone());
+        }
+    }
+}
+
 fn flush(paragraph: &mut String, blocks: &mut Vec<Block>) {
     if !paragraph.is_empty() {
         blocks.push(Block::Paragraph(std::mem::take(paragraph)));

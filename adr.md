@@ -561,3 +561,28 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: Local rules only: already done and not enough. Rewriting: changes the text being scored and sends more.
 - **Traceability**: `FR-036`, `WI-054`, `TASK-126`
 - **External Docs**: N/A
+
+### `adr-023`: Read a Word file that marks no heading by its heading names
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-14
+- **Approved by**: gamug
+- **Approved on**: 2026-12-14
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: `adr-011` (in part: that the section structure of a Word file comes only from its styles)
+- **Superseded By**: N/A
+- **Context**: A Word document typed with no heading styles had no sections, although its PDF export had them.
+- **Decision Drivers**: The user should not have to restyle a document; detection stays local; styled documents must not change.
+- **Considered Options**: Ask the user to add styles; apply the PDF heading rule when nothing is marked; apply it to every Word file.
+- **Decision**: When no paragraph has a heading style or outline level, judge each paragraph by the PDF heading rule.
+- **Consequences (Positive)**: Typed documents are read without changes to them.
+- **Consequences (Trade-offs)**: A short line that names a section, or a typed numbered line in sequence, can be taken as a heading, as in a PDF. One marked heading switches the rule off, so a partly styled file is read by its marks only.
+- **Mitigation**: The AI outline with review (`adr-022`) stays available.
+- **Rejected Options**: Asking the user to restyle: work the app can do. Applying to every file: would override what authors marked.
+- **Traceability**: `FR-004`, `WI-055`, `TASK-129`
+

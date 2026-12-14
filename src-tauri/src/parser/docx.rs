@@ -13,6 +13,7 @@ use zip::ZipArchive;
 use super::blocks::{assemble, Block};
 use super::model::{Document, FileKind};
 use super::outline::OutlineSource;
+use super::pdf::mark_headings;
 use super::ParseError;
 
 /// The largest part of the package that is read, so a crafted file cannot exhaust memory.
@@ -48,7 +49,7 @@ pub(super) fn read_docx(path: &Path) -> Result<OutlineSource, ParseError> {
         None => None,
     };
 
-    let body = parse_body(&document_xml, &styles)?;
+    let mut body = parse_body(&document_xml, &styles)?;
     // One line per paragraph or heading, each a paragraph of its own.
     let lines = body
         .blocks
@@ -57,6 +58,14 @@ pub(super) fn read_docx(path: &Path) -> Result<OutlineSource, ParseError> {
             Block::Heading(_, text) | Block::Paragraph(text) => [text.clone(), String::new()],
         })
         .collect();
+    // One marked heading is enough to trust what the author marked.
+    if !body
+        .blocks
+        .iter()
+        .any(|block| matches!(block, Block::Heading(..)))
+    {
+        mark_headings(&mut body.blocks);
+    }
     let mut document = assemble(body.blocks, FileKind::Docx);
     document.tables = body.tables;
     document.figures = body.figures;
