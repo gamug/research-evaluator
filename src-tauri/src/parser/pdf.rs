@@ -106,8 +106,17 @@ fn blocks(lines: &[String]) -> Vec<Block> {
 }
 
 /// Turns into headings the paragraphs that read as one by the rules for a PDF line, for a file
-/// that marks no heading itself (adr-023).
+/// that marks no heading itself (adr-023). A numbered line with no known name counts only when the
+/// known headings are numbered too: otherwise it is taken for an item of a typed list.
 pub(super) fn mark_headings(blocks: &mut [Block]) {
+    let numbered_headings = blocks.iter().any(|block| match block {
+        Block::Paragraph(line) => {
+            is_known_name(line)
+                && section_number(line).is_some()
+                && heading(line, None, &[]).is_some()
+        }
+        Block::Heading(..) => false,
+    });
     let mut last_number: Vec<u32> = Vec::new();
     for index in 0..blocks.len() {
         let Block::Paragraph(line) = &blocks[index] else {
@@ -118,6 +127,9 @@ pub(super) fn mark_headings(blocks: &mut [Block]) {
             _ => None,
         };
         if let Some((level, number)) = heading(line, next, &last_number) {
+            if !numbered_headings && !is_known_name(line) {
+                continue;
+            }
             if !number.is_empty() {
                 last_number = number;
             }
@@ -180,6 +192,11 @@ const DANGLING_WORDS: &[&str] = &[
     "con", "por", "para", "y", "o", "que", "se", "un", "una",
 ];
 
+/// Whether the line names a known section or the reference list.
+fn is_known_name(line: &str) -> bool {
+    classify_heading(line) != SectionKind::Other || is_references_heading(line)
+}
+
 /// A heading's level and, when it starts with a section number, that number; `None` when the
 /// line is not a heading. A numbered heading's level is the number of parts (`2.1` is level 2);
 /// a title without a number is level 1.
@@ -195,7 +212,7 @@ fn heading(line: &str, next: Option<&str>, last: &[u32]) -> Option<(u8, Vec<u32>
     if words.len() > MAX_HEADING_WORDS || line.ends_with(['.', ',', ';', ':', '?', '!']) {
         return None;
     }
-    let known = classify_heading(line) != SectionKind::Other || is_references_heading(line);
+    let known = is_known_name(line);
     let numbered = section_number(line);
 
     match numbered {

@@ -240,3 +240,25 @@ fn a_contents_line_with_a_page_number_opens_no_section() {
         ]
     );
 }
+
+#[test]
+fn a_typed_numbered_list_stays_inside_its_section() {
+    let document = parse_docx(&fixture("unstyled_list.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![(SectionKind::Methodology, "Metodología")]
+    );
+    assert!(document.sections[0].text.contains("2. Prototipado"));
+}
+
+#[test]
+fn in_a_file_with_numbered_headings_an_unknown_numbered_title_ends_a_section() {
+    let document = parse_docx(&fixture("unstyled_numbered.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![
+            (SectionKind::Problem, "1. Introducción"),
+            (SectionKind::Other, "2. Presupuesto"),
+        ]
+    );
+}

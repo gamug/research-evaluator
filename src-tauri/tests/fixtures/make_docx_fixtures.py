@@ -312,3 +312,25 @@ contents = "".join(
     ]
 )
 write("unstyled_contents.docx", package(contents, 2))
+
+# A numbered list typed by hand under a heading that is not numbered.
+typed_list = "".join(
+    [
+        para("Metodología"),
+        para("El trabajo tiene dos fases"),
+        para("1. Convocatoria"),
+        para("2. Prototipado"),
+    ]
+)
+write("unstyled_list.docx", package(typed_list, 1))
+
+# Headings numbered by hand: a numbered title with no known name ends the section before it.
+typed_numbers = "".join(
+    [
+        para("1. Introducción"),
+        para("Texto de la introducción."),
+        para("2. Presupuesto"),
+        para("Texto del presupuesto."),
+    ]
+)
+write("unstyled_numbered.docx", package(typed_numbers, 1))

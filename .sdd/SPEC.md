@@ -398,6 +398,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     GIVEN a DOCX file with no heading style and no outline level on any paragraph
     WHEN the user submits it
     THEN a paragraph that reads as a heading by the rules for a PDF opens a section
+    AND a numbered line with no known name opens one only when the known headings are numbered
     AND a file with at least one marked heading is read by its marks only
   ```
 
