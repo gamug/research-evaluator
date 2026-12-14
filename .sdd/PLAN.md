@@ -668,6 +668,16 @@ The provider call that streams, the events that carry it to the window and its c
 
 **Exit criteria:** An answer appears as it is written and can be stopped; a failed stream keeps what arrived and is marked incomplete; a chat can be created, renamed, deleted, quoted from, copied and regenerated from the window; the chat can be a tab or docked beside the report, with focus and live-region behaviour as in the rest of the application.
 
+#### WI-053 — Keep the Windows quality job installable
+
+**Parent:** FR-001  
+**Depends on:** WI-006  
+**Acceptance criteria:** AC-FR001-06
+
+Added 2026-12-14 after the `quality` job failed twice at "Install gitleaks" with `unzip: command not found`, which blocks every pull request. The job passed on 2026-12-04, so the runner changed, not the repository.
+
+**Exit criteria:** The `quality` job installs the pinned gitleaks, with its checksum still verified, and runs the project gates.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.
