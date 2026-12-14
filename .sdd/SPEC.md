@@ -267,6 +267,15 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Traceability**: `UC-007`
 - **Statement**: WHEN the model writes an answer, the system shall show it as it arrives and let the user stop it; IF the answer fails midway, THEN the system shall keep what arrived, mark it incomplete and not store it as a finished answer; and the system shall let the user copy any answer, quote an earlier message in a new question, and show the chat either as a tab of the revision or docked beside its report.
 
+> **Added on 2026-12-14.** The owner asked for an AI outline with manual review after the local heading rules (`WI-052`). Design: `docs/superpowers/specs/2026-12-14-ai-outline-design.md`; decision: `adr-022`.
+
+### FR-036 — Propose the sections with the model and let the user correct them
+
+- **Pattern**: Optional-Feature
+- **Priority**: Should Have
+- **Traceability**: `UC-002`
+- **Statement**: WHERE the user asks for proposed sections, the system shall state what will be sent and its estimated cost, send only the opening of each line of the file after the user confirms, receive only line numbers and section kinds, show the proposed sections for the user to change or remove, and evaluate with the confirmed sections; the system shall not change the text of the document. IF no usable proposal is obtained (the provider fails, the answer is not valid twice or no heading is proposed), THEN the system shall say why, evaluate nothing and let the user evaluate without the option.
+
 ## Acceptance criteria
 
 Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criterion may have several scenarios under the same ID.
@@ -703,6 +712,19 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the chat can be a tab of the revision or docked beside its report
   ```
 
+- **AC-FR036-01:**
+
+  ```gherkin
+  SCENARIO: Review the sections the model proposes
+    GIVEN a file whose headings the local rules do not recognise
+    WHEN the user asks for proposed sections and confirms what is sent
+    THEN each proposed heading is shown with its section kind
+    AND the user can change the kind or remove the heading
+    AND the evaluation reads the sections the user confirmed, with the document's own text
+    AND nothing is sent to the model when the user does not confirm
+    AND when no usable proposal is obtained the reason is shown and nothing is evaluated
+  ```
+
 ## Traceability
 
 - FR-001 contains WI-001 through WI-006.
@@ -711,5 +733,5 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 - Every task must identify exactly one parent WI.
 - Every task must reference the acceptance-criteria ID it implements.
 - No task may exist without a WI, and no WI may exist without FR-001.
-- Each product requirement `FR-002` through `FR-035` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
+- Each product requirement `FR-002` through `FR-036` has one acceptance criterion `AC-FRxxx-01` and traces to the use cases named in `docs/PRODUCT.md`.
 - Work Items and tasks for the product requirements are added to `PLAN.md` and `TASKS.md` before implementation starts, each with one parent FR.
