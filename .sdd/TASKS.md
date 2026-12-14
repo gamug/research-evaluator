@@ -1286,4 +1286,4 @@ Parent: FR-004. Proposed and approved 2026-12-14 (`PLAN.md`, WI-052).
 - **Work Item:** WI-052
 - **Depends on:** WI-010 (complete)
 - **Acceptance criteria:** AC-FR004-01
-- **Action:** Files: modify `src-tauri/src/parser/model.rs` (`classify_heading`). An exact name wins; otherwise the whole title may match a known phrase with one long word misspelled (one edit from 9 letters, two from 11); a singular or plural is not a typo. Tests: `a_misspelled_known_heading_is_still_recognised`, `a_near_word_that_is_not_a_typo_of_a_heading_stays_unknown`.
+- **Action:** Files: modify `src-tauri/src/parser/model.rs` (`classify_heading`). An exact name wins; otherwise the whole title may match a known phrase with one long word misspelled (same first letter; one edit from 9 letters, two from 11 when no letter is missing); a singular or plural is not a typo. Tests: `a_misspelled_known_heading_is_still_recognised`, `a_near_word_that_is_not_a_typo_of_a_heading_stays_unknown`.

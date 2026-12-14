@@ -305,6 +305,9 @@ fn a_near_word_that_is_not_a_typo_of_a_heading_stays_unknown() {
         "Resultado",
         "Objective",
         "Mitología",
+        // other words two edits away from a heading
+        "Inclusiones",
+        "Metrología",
         "Producción",
         "Metas",
         // short words are never guessed

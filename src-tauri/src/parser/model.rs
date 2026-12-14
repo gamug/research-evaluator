@@ -287,8 +287,8 @@ fn is_misspelling(words: &[String], phrase: &[&str]) -> bool {
     }
 }
 
-/// Whether `word` is a slip of the pen for `expected`. Only long words are forgiven (one edit
-/// from 9 letters, two from 11), and a singular or plural is a different word, not a typo: a
+/// Whether `word` is a slip of the pen for `expected`. Only long words that keep their first
+/// letter are forgiven (one edit from 9 letters, two from 11 when none is missing), and a singular or plural is a different word, not a typo: a
 /// table header "Resultado" must not open the Results.
 fn is_typo(word: &str, expected: &str) -> bool {
     let plural_of = |long: &str, short: &str| {
@@ -298,9 +298,16 @@ fn is_typo(word: &str, expected: &str) -> bool {
     if plural_of(word, expected) || plural_of(expected, word) {
         return false;
     }
-    let allowed = match expected.chars().count() {
+    // A slip rarely hits the first letter: "Inclusiones" is not "conclusiones".
+    if word.chars().next() != expected.chars().next() {
+        return false;
+    }
+    let length = expected.chars().count();
+    let allowed = match length {
         0..=8 => return false,
         9..=10 => 1,
+        // Two slips only when no letter is missing: "Metrología" is not "metodologia".
+        _ if word.chars().count() < length => 1,
         _ => 2,
     };
     edit_distance(word, expected) <= allowed
