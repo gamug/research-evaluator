@@ -298,3 +298,17 @@ prose = "".join(
     ]
 )
 write("plain_prose.docx", package(prose, 1))
+
+# A typed table of contents, with the page after each entry, before the real headings.
+contents = "".join(
+    [
+        para("Introducción 1"),
+        para("Metodología 4"),
+        para("Resultados.......... 9"),
+        para("Introducción"),
+        para("Texto de la introducción."),
+        para("Metodología"),
+        para("Texto de la metodología."),
+    ]
+)
+write("unstyled_contents.docx", package(contents, 2))

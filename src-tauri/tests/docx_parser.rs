@@ -228,3 +228,15 @@ fn text_before_the_first_heading_is_kept_in_the_preamble() {
     assert!(flat.sections.is_empty());
     assert_eq!(flat.preamble, flat.paragraphs);
 }
+
+#[test]
+fn a_contents_line_with_a_page_number_opens_no_section() {
+    let document = parse_docx(&fixture("unstyled_contents.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![
+            (SectionKind::Problem, "Introducción"),
+            (SectionKind::Methodology, "Metodología"),
+        ]
+    );
+}
