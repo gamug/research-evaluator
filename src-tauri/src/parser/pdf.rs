@@ -253,3 +253,17 @@ fn count_captions(text: &str) -> (usize, usize) {
     }
     (tables.len(), figures.len())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_misspelled_heading_line_opens_its_section() {
+        let text = "Objetivos\n\nMedir el efecto.\n\nMetolodologia\n\nSe harán entrevistas.";
+        let document = assemble(blocks(text), FileKind::Pdf);
+        let kinds: Vec<SectionKind> = document.sections.iter().map(|s| s.kind).collect();
+        assert_eq!(kinds, [SectionKind::Objectives, SectionKind::Methodology]);
+        assert_eq!(document.sections[0].text, "Medir el efecto.");
+    }
+}

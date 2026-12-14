@@ -282,3 +282,42 @@ second"
         );
     }
 }
+
+#[test]
+fn a_misspelled_known_heading_is_still_recognised() {
+    for (title, expected) in [
+        ("Metolodologia", SectionKind::Methodology),
+        ("3. Metodolgía", SectionKind::Methodology),
+        ("Introducion", SectionKind::Problem),
+        ("Planteamineto del problema", SectionKind::Problem),
+        ("Objetivos especifcos", SectionKind::Objectives),
+        ("Conclusines", SectionKind::Conclusions),
+        ("Litrature Review", SectionKind::LiteratureReview),
+    ] {
+        assert_eq!(classify_heading(title), expected, "{title}");
+    }
+}
+
+#[test]
+fn a_near_word_that_is_not_a_typo_of_a_heading_stays_unknown() {
+    for title in [
+        // a singular or plural is a different word, often a table header
+        "Resultado",
+        "Objective",
+        "Mitología",
+        // other words two edits away from a heading
+        "Inclusiones",
+        "Metrología",
+        "Producción",
+        "Metas",
+        // short words are never guessed
+        "Metod",
+        "Goles",
+        // two misspelled words are too far from the phrase
+        "Planteamineto del probelma",
+        // a typo is not forgiven inside a longer title
+        "Metolodologia de la enseñanza",
+    ] {
+        assert_eq!(classify_heading(title), SectionKind::Other, "{title}");
+    }
+}
