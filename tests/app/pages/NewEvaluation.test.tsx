@@ -8,6 +8,9 @@ import { STEPS, type StepKey } from '../../../src/types/progress';
 const mocks = vi.hoisted(() => ({
   calls: [] as string[],
   labels: [] as string[],
+  outlines: [] as unknown[],
+  estimateOutline: (() => Promise.resolve({})) as () => Promise<unknown>,
+  propose: (() => Promise.resolve({})) as () => Promise<unknown>,
   inspect: (() => Promise.resolve('pdf')) as (p: string) => Promise<string>,
   estimate: (() => Promise.resolve({})) as (p: string) => Promise<unknown>,
   start: (() => Promise.resolve({})) as (p: string, c: boolean) => Promise<unknown>,
@@ -18,11 +21,27 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../../src/services/evaluation', () => ({
   inspectFile: (p: string) => mocks.inspect(p),
-  estimateEvaluation: (p: string, projectId: number | null = null) => {
+  estimateOutline: (p: string) => {
+    mocks.calls.push(`estimate-outline ${p}`);
+    return mocks.estimateOutline();
+  },
+  proposeOutline: (p: string) => {
+    mocks.calls.push(`propose ${p}`);
+    return mocks.propose();
+  },
+  estimateEvaluation: (p: string, projectId: number | null = null, outline: unknown = null) => {
+    if (outline !== null) mocks.outlines.push(outline);
     mocks.calls.push(`estimate ${p}${projectId === null ? '' : ` project=${projectId}`}`);
     return mocks.estimate(p);
   },
-  startEvaluation: (p: string, c: boolean, projectId: number | null = null, label = '') => {
+  startEvaluation: (
+    p: string,
+    c: boolean,
+    projectId: number | null = null,
+    label = '',
+    outline: unknown = null,
+  ) => {
+    if (outline !== null) mocks.outlines.push(outline);
     mocks.labels.push(label);
     mocks.calls.push(
       `start ${p} ${c}${projectId === null ? '' : ` project=${projectId} label=${label}`}`,
@@ -120,6 +139,12 @@ const projects: ProjectSummary[] = [
   },
 ];
 
+const proposal = [
+  { line: 0, kind: 'problem', title: 'Why this matters', chars: 1200 },
+  { line: 14, kind: 'other', title: 'Budget', chars: 300 },
+  { line: 20, kind: 'methodology', title: 'How we will do it', chars: 4000 },
+];
+
 const handlers = () => ({ onFinished: vi.fn(), onProjectsChanged: vi.fn() });
 
 function show(initialProjectId: number | null = null, h = handlers()) {
@@ -130,6 +155,9 @@ function show(initialProjectId: number | null = null, h = handlers()) {
 beforeEach(() => {
   mocks.calls.length = 0;
   mocks.labels.length = 0;
+  mocks.outlines.length = 0;
+  mocks.estimateOutline = () => Promise.resolve({ input_tokens: 2400, usd: 0.0021 });
+  mocks.propose = () => Promise.resolve({ entries: proposal });
   mocks.inspect = () => Promise.resolve('pdf');
   mocks.estimate = () => Promise.resolve(estimate(false));
   mocks.start = () => Promise.resolve(complete());
@@ -381,4 +409,95 @@ test('a_label_typed_for_a_project_is_not_sent_after_switching_to_unfiled', async
     timeout: 3000,
   });
   expect(mocks.labels).toEqual(['']);
+});
+
+const aiChoice = () =>
+  screen.getByRole('checkbox', {
+    name: 'Let AI propose the sections, and review them first',
+  }) as HTMLInputElement;
+
+async function toReview() {
+  const h = show();
+  fireEvent.click(aiChoice());
+  await chooseFile();
+  fireEvent.click(await screen.findByRole('button', { name: 'Send and propose sections' }));
+  await screen.findByRole('heading', { name: 'Review the proposed sections' });
+  return h;
+}
+
+test('the_ai_outline_is_off_by_default', () => {
+  show();
+  expect(aiChoice().checked).toBe(false);
+});
+
+test('nothing_is_sent_until_the_outline_is_confirmed', async () => {
+  show();
+  fireEvent.click(aiChoice());
+  await chooseFile();
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog.textContent).toContain('nearly the whole text');
+  expect(dialog.textContent).toContain('less than $0.01');
+  expect(mocks.calls).toEqual(['estimate-outline C:/thesis.pdf']);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByRole('region', { name: 'Choose a file' })).toBeTruthy();
+  expect(mocks.calls).toEqual(['estimate-outline C:/thesis.pdf']);
+});
+
+test('the_evaluation_uses_the_headings_as_the_user_left_them', async () => {
+  const h = await toReview();
+  expect(screen.getByText('How we will do it')).toBeTruthy();
+  expect(screen.getByText('4,000 characters')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Section of Why this matters'), {
+    target: { value: 'objectives' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Budget' }));
+  expect(screen.queryByText('Budget')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Evaluate these sections' }));
+  await waitFor(() => expect(h.onFinished).toHaveBeenCalled(), { timeout: 3000 });
+
+  const confirmed = [
+    { line: 0, kind: 'objectives', title: 'Why this matters' },
+    { line: 20, kind: 'methodology', title: 'How we will do it' },
+  ];
+  expect(mocks.outlines).toEqual([confirmed, confirmed]);
+  expect(mocks.calls).toEqual([
+    'estimate-outline C:/thesis.pdf',
+    'propose C:/thesis.pdf',
+    'estimate C:/thesis.pdf',
+    'start C:/thesis.pdf false',
+  ]);
+});
+
+test('declining_the_cost_cap_returns_to_the_review', async () => {
+  mocks.estimate = () => Promise.resolve(estimate(true));
+  await toReview();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Budget' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Evaluate these sections' }));
+  await screen.findByRole('dialog');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByRole('heading', { name: 'Review the proposed sections' })).toBeTruthy();
+  expect(screen.queryByText('Budget')).toBeNull();
+  expect(mocks.calls).not.toContain('start C:/thesis.pdf false');
+});
+
+test('a_failed_proposal_shows_its_reason_and_evaluates_nothing', async () => {
+  mocks.propose = () => Promise.reject(new Error('The model found no section heading.'));
+  show();
+  fireEvent.click(aiChoice());
+  await chooseFile();
+  fireEvent.click(await screen.findByRole('button', { name: 'Send and propose sections' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('no section heading');
+  expect(screen.getByRole('region', { name: 'Choose a file' })).toBeTruthy();
+  expect(mocks.calls).toEqual(['estimate-outline C:/thesis.pdf', 'propose C:/thesis.pdf']);
+});
+
+test('with_every_heading_removed_nothing_can_be_evaluated', async () => {
+  await toReview();
+  for (const { title } of proposal) {
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${title}` }));
+  }
+  const evaluate = screen.getByRole('button', { name: 'Evaluate these sections' });
+  expect((evaluate as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(await screen.findByRole('region', { name: 'Choose a file' })).toBeTruthy();
 });

@@ -3,22 +3,34 @@ import CostConfirmDialog from '../components/CostConfirmDialog';
 import EvaluationProgress from '../components/EvaluationProgress';
 import ExportPanel from '../components/ExportPanel';
 import FileDropZone from '../components/FileDropZone';
+import OutlineConfirmDialog from '../components/OutlineConfirmDialog';
+import OutlineReview from '../components/OutlineReview';
 import ScoreMatrix from '../components/ScoreMatrix';
 import {
   estimateEvaluation,
+  estimateOutline,
+  proposeOutline,
   retrySteps,
   startEvaluation,
   type EvaluationEstimate,
+  type OutlineEstimate,
+  type ProposedHeading,
   type RunReport,
 } from '../services/evaluation';
 import { createProject, type ProjectSummary } from '../services/projects';
 import type { StepKey } from '../types/progress';
 import Results from './Results';
 
+/** A file and the headings the user is reviewing for it. */
+type Review = { path: string; headings: ProposedHeading[] };
+
 type View =
   | { kind: 'idle' }
   | { kind: 'estimating'; path: string }
-  | { kind: 'confirm'; path: string; estimate: EvaluationEstimate }
+  | { kind: 'outline-confirm'; path: string; estimate: OutlineEstimate }
+  | { kind: 'proposing' }
+  | { kind: 'review'; review: Review }
+  | { kind: 'confirm'; path: string; estimate: EvaluationEstimate; review: Review | null }
   | { kind: 'running' }
   | { kind: 'done'; report: RunReport };
 
@@ -39,6 +51,10 @@ const messageOf = (reason: unknown, fallback: string) =>
   reason instanceof Error ? reason.message : fallback;
 
 /** The failed steps of a run; a section that was not found is not a failure. */
+/** What the backend takes: the headings without the sizes shown in the review. */
+const outlineOf = (review: Review | null) =>
+  review?.headings.map(({ line, kind, title }) => ({ line, kind, title })) ?? null;
+
 const failedSteps = (report: RunReport): StepKey[] =>
   report.steps.filter((s) => s.result === null && !s.not_found).map((s) => s.step);
 
@@ -52,6 +68,7 @@ export default function NewEvaluation({
   const [error, setError] = useState<string | null>(null);
   const [projectId, setProjectId] = useState<number | null>(initialProjectId);
   const [label, setLabel] = useState('');
+  const [useOutline, setUseOutline] = useState(false);
   // Projects created here, shown before the parent has reloaded its list.
   const [made, setMade] = useState<ProjectSummary[]>([]);
   const [naming, setNaming] = useState(false);
@@ -105,18 +122,50 @@ export default function NewEvaluation({
     }
   }
 
-  async function onFile(path: string) {
+  const start = (path: string, confirmed: boolean, review: Review | null) =>
+    run(() => startEvaluation(path, confirmed, chosen, sentLabel, outlineOf(review)));
+
+  /** Estimates the evaluation, then starts it or asks first when it is above the cap. */
+  async function evaluate(path: string, review: Review | null) {
     setError(null);
     setView({ kind: 'estimating', path });
     try {
-      const estimate = await estimateEvaluation(path, chosen);
+      const estimate = await estimateEvaluation(path, chosen, outlineOf(review));
       if (estimate.needs_confirmation) {
-        setView({ kind: 'confirm', path, estimate });
+        setView({ kind: 'confirm', path, estimate, review });
       } else {
-        await run(() => startEvaluation(path, false, chosen, sentLabel));
+        await start(path, false, review);
       }
     } catch (reason) {
       setError(messageOf(reason, 'The cost could not be estimated.'));
+      // A reviewed proposal was paid for, so it is kept.
+      setView(review ? { kind: 'review', review } : { kind: 'idle' });
+    }
+  }
+
+  async function onFile(path: string) {
+    if (!useOutline) {
+      await evaluate(path, null);
+      return;
+    }
+    setError(null);
+    setView({ kind: 'estimating', path });
+    try {
+      const estimate = await estimateOutline(path, chosen);
+      setView({ kind: 'outline-confirm', path, estimate });
+    } catch (reason) {
+      setError(messageOf(reason, 'The cost could not be estimated.'));
+      setView({ kind: 'idle' });
+    }
+  }
+
+  async function propose(path: string) {
+    setView({ kind: 'proposing' });
+    try {
+      const { entries } = await proposeOutline(path, chosen);
+      setView({ kind: 'review', review: { path, headings: entries } });
+    } catch (reason) {
+      setError(messageOf(reason, 'The sections could not be proposed.'));
       setView({ kind: 'idle' });
     }
   }
@@ -151,13 +200,24 @@ export default function NewEvaluation({
     }
   }
 
-  if (view.kind === 'confirm') {
+  if (view.kind === 'outline-confirm') {
     const { path } = view;
+    return (
+      <OutlineConfirmDialog
+        estimate={view.estimate}
+        onDecline={() => setView({ kind: 'idle' })}
+        onConfirm={() => void propose(path)}
+      />
+    );
+  }
+
+  if (view.kind === 'confirm') {
+    const { path, review } = view;
     return (
       <CostConfirmDialog
         estimate={view.estimate}
-        onDecline={() => setView({ kind: 'idle' })}
-        onConfirm={() => void run(() => startEvaluation(path, true, chosen, sentLabel))}
+        onDecline={() => setView(review ? { kind: 'review', review } : { kind: 'idle' })}
+        onConfirm={() => void start(path, true, review)}
       />
     );
   }
@@ -267,11 +327,31 @@ export default function NewEvaluation({
               </>
             )}
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={useOutline}
+              onChange={(event) => setUseOutline(event.target.checked)}
+            />
+            Let AI propose the sections, and review them first
+          </label>
           {/* Hidden while a project is being named, so a file cannot be filed by mistake. */}
           {!naming && <FileDropZone onFile={(path) => void onFile(path)} />}
         </>
       )}
       {view.kind === 'estimating' && <p role="status">Estimating the cost…</p>}
+      {view.kind === 'proposing' && <p role="status">Asking DeepSeek for the section headings…</p>}
+      {view.kind === 'review' && (
+        <OutlineReview
+          headings={view.review.headings}
+          onChange={(headings) => setView({ kind: 'review', review: { ...view.review, headings } })}
+          onEvaluate={() => void evaluate(view.review.path, view.review)}
+          onCancel={() => {
+            setError(null);
+            setView({ kind: 'idle' });
+          }}
+        />
+      )}
       {view.kind === 'running' && <EvaluationProgress />}
       {view.kind === 'done' && (
         <Finished
