@@ -668,6 +668,16 @@ The provider call that streams, the events that carry it to the window and its c
 
 **Exit criteria:** An answer appears as it is written and can be stopped; a failed stream keeps what arrived and is marked incomplete; a chat can be created, renamed, deleted, quoted from, copied and regenerated from the window; the chat can be a tab or docked beside the report, with focus and live-region behaviour as in the rest of the application.
 
+#### WI-052 — Recognise misspelled headings
+
+**Parent:** FR-004  
+**Depends on:** WI-010  
+**Acceptance criteria:** AC-FR004-01
+
+Added 2026-12-14 after a proposal whose methodology heading reads "Metolodologia" was parsed with no Methodology section, so "Objetivos específicos" held most of the document. The owner approved local heading rules first and an AI outline with manual review after them (the outline gets its own requirement and Work Item).
+
+**Exit criteria:** A known heading with one misspelled long word is recognised; a near word that is a different word stays unknown; every existing parser test passes.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

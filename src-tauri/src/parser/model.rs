@@ -243,23 +243,83 @@ pub fn classify_heading(title: &str) -> SectionKind {
     if words.is_empty() {
         return SectionKind::Other;
     }
+    let exact = |phrase: &[&str]| {
+        let n = phrase.len();
+        words.len() >= n
+            && words
+                .iter()
+                .zip(phrase)
+                .all(|(word, expected)| word == expected)
+            && (words.len() == n
+                || (words.len() > n + 1 && CONNECTORS.contains(&words[n].as_str())))
+    };
+    // An exact name always wins; a misspelled one is only looked for when there is none.
+    kind_of(exact)
+        .or_else(|| kind_of(|phrase| is_misspelling(&words, phrase)))
+        .unwrap_or(SectionKind::Other)
+}
+
+/// The kind of the first known phrase that `matches`.
+fn kind_of(matches: impl Fn(&[&str]) -> bool) -> Option<SectionKind> {
     HEADINGS
         .iter()
         .find(|(_, phrases)| {
-            phrases.iter().any(|phrase| {
-                let phrase_words: Vec<&str> = phrase.split(' ').collect();
-                let n = phrase_words.len();
-                words.len() >= n
-                    && words
-                        .iter()
-                        .zip(&phrase_words)
-                        .all(|(word, expected)| word == expected)
-                    && (words.len() == n
-                        || (words.len() > n + 1 && CONNECTORS.contains(&words[n].as_str())))
-            })
+            phrases
+                .iter()
+                .any(|phrase| matches(&phrase.split(' ').collect::<Vec<_>>()))
         })
         .map(|(kind, _)| *kind)
-        .unwrap_or(SectionKind::Other)
+}
+
+/// Whether the title is the phrase with one word misspelled, such as "Metolodologia". The whole
+/// title must be the phrase, so a typo inside a longer line is not guessed at.
+fn is_misspelling(words: &[String], phrase: &[&str]) -> bool {
+    if words.len() != phrase.len() {
+        return false;
+    }
+    let mut different = words
+        .iter()
+        .zip(phrase)
+        .filter(|(word, expected)| word != *expected);
+    match (different.next(), different.next()) {
+        (Some((word, expected)), None) => is_typo(word, expected),
+        _ => false,
+    }
+}
+
+/// Whether `word` is a slip of the pen for `expected`. Only long words are forgiven (one edit
+/// from 9 letters, two from 11), and a singular or plural is a different word, not a typo: a
+/// table header "Resultado" must not open the Results.
+fn is_typo(word: &str, expected: &str) -> bool {
+    let plural_of = |long: &str, short: &str| {
+        long.strip_prefix(short)
+            .is_some_and(|rest| rest == "s" || rest == "es")
+    };
+    if plural_of(word, expected) || plural_of(expected, word) {
+        return false;
+    }
+    let allowed = match expected.chars().count() {
+        0..=8 => return false,
+        9..=10 => 1,
+        _ => 2,
+    };
+    edit_distance(word, expected) <= allowed
+}
+
+/// The number of letters to insert, delete or change to turn one word into the other.
+fn edit_distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let changed = diagonal + usize::from(x != *y);
+            diagonal = row[j + 1];
+            row[j + 1] = changed.min(row[j] + 1).min(diagonal + 1);
+        }
+    }
+    row[b.len()]
 }
 
 /// Lowercases the title, removes accents (precomposed or combining) and splits it into

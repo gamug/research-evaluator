@@ -1273,3 +1273,17 @@ Parent: FR-035. Proposed 2026-12-04 (`PLAN.md`, Chat interface). Needs its own p
 - **Depends on:** TASK-122
 - **Acceptance criteria:** AC-FR035-01
 - **Action:** Files: modify `src/components/RevisionWorkspace.tsx`, `src/App.tsx`, create `src/components/ChatDock.tsx`; a switch on the chat ("Open as a tab" / "Dock beside the report") whose choice is kept for the session (not stored). The dock shows the report and the chat side by side; the chat stays mounted when the tab changes, as now; focus follows the switch. Tests: `the_chat_can_be_docked_beside_the_report_and_back_to_a_tab`, `a_conversation_in_progress_survives_the_switch`, `the_switch_keeps_the_focus_on_the_control`. Check by hand in a window with a real answer when the product owner can, and say in the PR that it was or was not done.
+
+## WI-052 — Recognise misspelled headings
+
+- [x] **Done** (checked only when every task below is checked)
+
+Parent: FR-004. Proposed and approved 2026-12-14 (`PLAN.md`, WI-052).
+
+### TASK-124 — Forgive a typo in a known heading
+
+- [x] **Done**
+- **Work Item:** WI-052
+- **Depends on:** WI-010 (complete)
+- **Acceptance criteria:** AC-FR004-01
+- **Action:** Files: modify `src-tauri/src/parser/model.rs` (`classify_heading`). An exact name wins; otherwise the whole title may match a known phrase with one long word misspelled (one edit from 9 letters, two from 11); a singular or plural is not a typo. Tests: `a_misspelled_known_heading_is_still_recognised`, `a_near_word_that_is_not_a_typo_of_a_heading_stays_unknown`.
