@@ -1331,3 +1331,25 @@ Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/pl
 - **Depends on:** TASK-127
 - **Acceptance criteria:** AC-FR036-01
 - **Action:** Files: create `src/components/OutlineReview.tsx`, `src/components/OutlineConfirmDialog.tsx`, modify `src/pages/NewEvaluation.tsx`, `src/services/evaluation.ts`. A checkbox, off by default; a confirmation that says what is sent and the estimated cost; a review where a kind can be changed and a heading removed; then the usual estimate and evaluation. Tests under `tests/app/`. Say in the PR whether it was checked in a real window with a real answer.
+
+## WI-055 — Unstyled Word files and empty results
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-004. Added 2026-12-14 (`PLAN.md`, WI-055).
+
+### TASK-129 — Read an unstyled Word file by its heading names
+
+- [x] **Done**
+- **Work Item:** WI-055
+- **Depends on:** WI-054 (complete)
+- **Acceptance criteria:** AC-FR004-02
+- **Action:** Files: modify `src-tauri/src/parser/docx.rs`, `parser/pdf.rs`. When no paragraph of a Word file has a heading style or outline level, apply the PDF heading rule to its paragraphs. Tests: `src-tauri/tests/docx_parser.rs`.
+
+### TASK-130 — Say why when no section is recognised
+
+- [ ] **Done**
+- **Work Item:** WI-055
+- **Depends on:** TASK-129
+- **Acceptance criteria:** AC-FR004-03
+- **Action:** Files: modify `src/pages/NewEvaluation.tsx`. A run whose every step is Not found says that no section heading was recognised and offers the AI outline. Tests under `tests/app/`.

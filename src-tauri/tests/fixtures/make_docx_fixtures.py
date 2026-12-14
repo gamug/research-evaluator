@@ -261,3 +261,76 @@ nested = "".join(
     ]
 )
 write("nested_known_headings.docx", package(nested, 10))
+
+# A proposal typed with no heading styles at all, as a real one was: the headings are ordinary
+# paragraphs. Generic text only.
+unstyled = "".join(
+    [
+        para("Propuesta"),
+        para("Planteamiento del problema"),
+        para("-Dificultad para probar soluciones."),
+        para("Objetivo general"),
+        para("Medir las cosas."),
+        para("Los resultados se miden al final del proyecto."),
+        para("Metolodologia"),
+        para("Se medirán cosas."),
+        para("Referencias"),
+        para("García, M. (2021). Cosas. Revista de Cosas."),
+    ]
+)
+write("unstyled_es.docx", package(unstyled, 2))
+
+# One styled heading is enough to trust the styles: the plain "Methodology" stays text.
+mixed = "".join(
+    [
+        para("Introduction", "Heading1"),
+        para("Methodology"),
+        para("Still the introduction."),
+    ]
+)
+write("mixed_headings.docx", package(mixed, 1))
+
+# No heading styles and no heading names: nothing to make a section of.
+prose = "".join(
+    [
+        para("A note about things"),
+        para("This document is plain prose and names no section."),
+    ]
+)
+write("plain_prose.docx", package(prose, 1))
+
+# A typed table of contents, with the page after each entry, before the real headings.
+contents = "".join(
+    [
+        para("Introducción 1"),
+        para("Metodología 4"),
+        para("Resultados.......... 9"),
+        para("Introducción"),
+        para("Texto de la introducción."),
+        para("Metodología"),
+        para("Texto de la metodología."),
+    ]
+)
+write("unstyled_contents.docx", package(contents, 2))
+
+# A numbered list typed by hand under a heading that is not numbered.
+typed_list = "".join(
+    [
+        para("Metodología"),
+        para("El trabajo tiene dos fases"),
+        para("1. Convocatoria"),
+        para("2. Prototipado"),
+    ]
+)
+write("unstyled_list.docx", package(typed_list, 1))
+
+# Headings numbered by hand: a numbered title with no known name ends the section before it.
+typed_numbers = "".join(
+    [
+        para("1. Introducción"),
+        para("Texto de la introducción."),
+        para("2. Presupuesto"),
+        para("Texto del presupuesto."),
+    ]
+)
+write("unstyled_numbered.docx", package(typed_numbers, 1))

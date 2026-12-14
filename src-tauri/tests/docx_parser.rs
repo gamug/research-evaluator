@@ -110,11 +110,57 @@ fn headings_marked_only_by_an_outline_level_are_found() {
     assert_eq!(kinds, vec![SectionKind::Problem, SectionKind::Results]);
 }
 
+fn titles(document: &research_evaluator_lib::parser::model::Document) -> Vec<(SectionKind, &str)> {
+    document
+        .sections
+        .iter()
+        .map(|s| (s.kind, s.title.as_str()))
+        .collect()
+}
+
 #[test]
-fn docx_without_headings_yields_no_sections() {
+fn a_file_with_no_heading_styles_is_read_by_its_heading_names() {
     let document = parse_docx(&fixture("no_headings.docx")).unwrap();
-    assert!(document.sections.is_empty());
-    assert_eq!(document.paragraphs.len(), 4);
+    assert_eq!(
+        titles(&document),
+        vec![
+            (SectionKind::Problem, "Introduction"),
+            (SectionKind::Methodology, "Methodology"),
+        ]
+    );
+    assert_eq!(document.sections[1].text, "Only normal paragraphs.");
+    // a line read as a heading is not also a body paragraph, as in a PDF
+    assert_eq!(document.paragraphs.len(), 2);
+}
+
+#[test]
+fn an_unstyled_proposal_gets_its_sections_and_references() {
+    let document = parse_docx(&fixture("unstyled_es.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![
+            (SectionKind::Problem, "Planteamiento del problema"),
+            (SectionKind::Objectives, "Objetivo general"),
+            (SectionKind::Methodology, "Metolodologia"),
+            (SectionKind::Other, "Referencias"),
+        ]
+    );
+    // a sentence that mentions "resultados" is not a heading
+    assert!(document.sections[1]
+        .text
+        .contains("Los resultados se miden"));
+    assert_eq!(document.preamble, vec!["Propuesta".to_owned()]);
+    assert_eq!(document.references, 1);
+}
+
+#[test]
+fn a_file_with_a_heading_style_keeps_plain_lines_as_text() {
+    let document = parse_docx(&fixture("mixed_headings.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![(SectionKind::Problem, "Introduction")]
+    );
+    assert!(document.sections[0].text.contains("Methodology"));
 }
 
 #[test]
@@ -177,7 +223,42 @@ fn text_before_the_first_heading_is_kept_in_the_preamble() {
         .iter()
         .any(|p| p == "This abstract is not a section."));
     assert!(document.preamble.len() < document.paragraphs.len());
-    // With no headings at all, every paragraph is preamble.
-    let flat = parse_docx(&fixture("no_headings.docx")).unwrap();
+    // With no heading at all, styled or named, every paragraph is preamble.
+    let flat = parse_docx(&fixture("plain_prose.docx")).unwrap();
+    assert!(flat.sections.is_empty());
     assert_eq!(flat.preamble, flat.paragraphs);
+}
+
+#[test]
+fn a_contents_line_with_a_page_number_opens_no_section() {
+    let document = parse_docx(&fixture("unstyled_contents.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![
+            (SectionKind::Problem, "Introducción"),
+            (SectionKind::Methodology, "Metodología"),
+        ]
+    );
+}
+
+#[test]
+fn a_typed_numbered_list_stays_inside_its_section() {
+    let document = parse_docx(&fixture("unstyled_list.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![(SectionKind::Methodology, "Metodología")]
+    );
+    assert!(document.sections[0].text.contains("2. Prototipado"));
+}
+
+#[test]
+fn in_a_file_with_numbered_headings_an_unknown_numbered_title_ends_a_section() {
+    let document = parse_docx(&fixture("unstyled_numbered.docx")).unwrap();
+    assert_eq!(
+        titles(&document),
+        vec![
+            (SectionKind::Problem, "1. Introducción"),
+            (SectionKind::Other, "2. Presupuesto"),
+        ]
+    );
 }
