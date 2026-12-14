@@ -17,7 +17,7 @@ use crate::config::store::Store;
 use crate::llm::{DeepSeekProvider, LlmProvider, DEEPSEEK_BASE_URL};
 use crate::parser::fingerprint::fingerprint;
 use crate::parser::model::{Document, FileKind, SectionKind};
-use crate::parser::outline::{apply_outline, OutlineEntry, OutlineSource};
+use crate::parser::outline::{apply_outline, section_starts, OutlineEntry, OutlineSource};
 use crate::parser::validate::validate_file;
 use crate::parser::{parse_document, parse_for_outline};
 use crate::skill::cost::{estimate_cost, CostEstimate, DEFAULT_CAP_USD};
@@ -501,15 +501,17 @@ pub async fn propose_outline_with<P: LlmProvider>(
         return Err("The model found no section heading. Nothing was evaluated.".to_owned());
     }
     let document = apply_outline(source.clone(), &entries).map_err(|error| error.to_string())?;
-    // The document can hold one more section than was proposed (the reference list), so each
-    // heading takes the next section with its title.
-    let mut sections = document.sections.iter();
+    // The document can hold more sections than were proposed (the reference list), so each
+    // heading is found by its line.
+    let starts = section_starts(&source.lines, &entries);
     let entries = entries
         .into_iter()
         .map(|entry| ProposedHeading {
-            chars: sections
-                .find(|section| section.title == entry.title)
-                .map_or(0, |section| section.text.chars().count()),
+            chars: starts
+                .keys()
+                .zip(&document.sections)
+                .find(|(line, _)| **line == entry.line)
+                .map_or(0, |(_, section)| section.text.chars().count()),
             line: entry.line,
             kind: entry.kind,
             title: entry.title,

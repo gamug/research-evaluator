@@ -136,6 +136,27 @@ async fn the_proposal_gives_each_heading_once_in_file_order_with_its_size() {
 }
 
 #[tokio::test]
+async fn each_size_is_that_of_the_section_at_the_proposed_line() {
+    // The first "References" is not chosen, but it still ends a section of its own.
+    let provider = Fake::answering(&[
+        r#"{"headings":[{"line":0,"kind":"objectives"},{"line":3,"kind":"other"}]}"#,
+    ]);
+    let source = source(&[
+        "Goals",
+        "References",
+        "ab",
+        "References",
+        "abcdef",
+        "References",
+    ]);
+
+    let entries = propose(&provider, &source).await.unwrap();
+
+    let sizes: Vec<usize> = entries.iter().map(|entry| entry.3).collect();
+    assert_eq!(sizes, vec![0, 6]);
+}
+
+#[tokio::test]
 async fn an_unusable_answer_is_asked_for_once_more() {
     let provider = Fake::answering(&["not json", GOOD]);
 

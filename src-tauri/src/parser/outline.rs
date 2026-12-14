@@ -62,23 +62,14 @@ pub fn apply_outline(
         return Err(OutlineError::Empty);
     }
 
-    let mut headings: BTreeMap<usize, SectionKind> = BTreeMap::new();
     for entry in entries {
         let line = lines.get(entry.line).filter(|line| !line.is_empty());
         if line != Some(&entry.title) {
             return Err(OutlineError::Stale);
         }
-        headings.entry(entry.line).or_insert(entry.kind);
-    }
-    // Before the first chosen heading there is no section to end.
-    let first = headings.keys().next().copied().unwrap_or_default();
-    for (index, line) in lines.iter().enumerate().skip(first) {
-        if is_references_heading(line) {
-            headings.entry(index).or_insert(SectionKind::Other);
-        }
     }
 
-    let starts: Vec<(usize, SectionKind)> = headings.into_iter().collect();
+    let starts: Vec<(usize, SectionKind)> = section_starts(&lines, entries).into_iter().collect();
     let ends = starts
         .iter()
         .skip(1)
@@ -96,6 +87,23 @@ pub fn apply_outline(
         .collect();
     document.headings = document.sections.len();
     Ok(document)
+}
+
+/// The lines that open a section, in file order: the chosen ones and, after the first of them,
+/// every heading of the reference list. The sections of an applied outline are in this order.
+pub fn section_starts(lines: &[String], entries: &[OutlineEntry]) -> BTreeMap<usize, SectionKind> {
+    let mut headings: BTreeMap<usize, SectionKind> = BTreeMap::new();
+    for entry in entries {
+        headings.entry(entry.line).or_insert(entry.kind);
+    }
+    // Before the first chosen heading there is no section to end.
+    let first = headings.keys().next().copied().unwrap_or_default();
+    for (index, line) in lines.iter().enumerate().skip(first) {
+        if is_references_heading(line) {
+            headings.entry(index).or_insert(SectionKind::Other);
+        }
+    }
+    headings
 }
 
 /// The paragraphs of a run of lines: wrapped lines joined with a space, split at `""`.
