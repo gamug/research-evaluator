@@ -12,6 +12,7 @@ use zip::ZipArchive;
 
 use super::blocks::{assemble, Block};
 use super::model::{Document, FileKind};
+use super::outline::OutlineSource;
 use super::ParseError;
 
 /// The largest part of the package that is read, so a crafted file cannot exhaust memory.
@@ -22,6 +23,11 @@ const OLE_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
 /// Parses the Word document at `path` into the document model.
 pub fn parse_docx(path: &Path) -> Result<Document, ParseError> {
+    read_docx(path).map(|source| source.document)
+}
+
+/// Like [`parse_docx`], keeping the lines of the file.
+pub(super) fn read_docx(path: &Path) -> Result<OutlineSource, ParseError> {
     let mut file = File::open(path)
         .map_err(|error| ParseError::Unreadable(format!("{}: {error}", path.display())))?;
     let mut signature = [0u8; 8];
@@ -43,11 +49,19 @@ pub fn parse_docx(path: &Path) -> Result<Document, ParseError> {
     };
 
     let body = parse_body(&document_xml, &styles)?;
+    // One line per paragraph or heading, each a paragraph of its own.
+    let lines = body
+        .blocks
+        .iter()
+        .flat_map(|block| match block {
+            Block::Heading(_, text) | Block::Paragraph(text) => [text.clone(), String::new()],
+        })
+        .collect();
     let mut document = assemble(body.blocks, FileKind::Docx);
     document.tables = body.tables;
     document.figures = body.figures;
     document.pages = pages;
-    Ok(document)
+    Ok(OutlineSource { document, lines })
 }
 
 /// Reads one part of the package, or `None` when it is not there.

@@ -1310,7 +1310,7 @@ Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/pl
 
 ### TASK-126 — Rebuild the sections from chosen heading lines
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-054
 - **Depends on:** WI-052 (complete)
 - **Acceptance criteria:** AC-FR036-01

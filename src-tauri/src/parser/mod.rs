@@ -7,6 +7,7 @@ pub mod docx;
 pub mod fingerprint;
 pub mod metrics;
 pub mod model;
+pub mod outline;
 pub mod pdf;
 pub mod validate;
 
@@ -16,6 +17,7 @@ use std::io::Read;
 use std::path::Path;
 
 use model::Document;
+use outline::OutlineSource;
 
 /// Why a file could not be parsed. Messages never contain the document's text.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -69,23 +71,28 @@ impl std::error::Error for ParseError {}
 
 /// Parses a PDF or a Word document, chosen by what the file contains and not by its name.
 pub fn parse_document(path: &Path) -> Result<Document, ParseError> {
-    let mut document = parse_by_content(path)?;
-    document.name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned());
-    Ok(document)
+    parse_for_outline(path).map(|source| source.document)
 }
 
-fn parse_by_content(path: &Path) -> Result<Document, ParseError> {
+/// Like [`parse_document`], keeping the lines of the file, from which headings can be chosen.
+pub fn parse_for_outline(path: &Path) -> Result<OutlineSource, ParseError> {
+    let mut source = parse_by_content(path)?;
+    source.document.name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned());
+    Ok(source)
+}
+
+fn parse_by_content(path: &Path) -> Result<OutlineSource, ParseError> {
     let mut start = [0u8; 8];
     let read = File::open(path)
         .and_then(|mut file| file.read(&mut start))
         .map_err(|error| ParseError::Unreadable(format!("{}: {error}", path.display())))?;
     let start = &start[..read];
     if start.starts_with(b"%PDF-") {
-        pdf::parse_pdf(path)
+        pdf::read_pdf(path)
     } else if start.starts_with(b"PK") {
-        docx::parse_docx(path)
+        docx::read_docx(path)
     } else if start.starts_with(&[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]) {
         Err(ParseError::LegacyOrProtected)
     } else {
