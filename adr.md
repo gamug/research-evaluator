@@ -557,7 +557,7 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Decision**: Only when the user turns the option on and confirms an estimate, send the numbered lines of the file, each cut to 80 characters, up to the reference list. The answer holds line numbers and section kinds only. The user reviews them before the evaluation. The outline is used for that run and not stored.
 - **Consequences (Positive)**: Sections of unusual documents can be found and corrected; no schema change.
 - **Consequences (Trade-offs)**: Most lines are shorter than the limit, so nearly the whole text is sent in one call, which is more than one section at a time; one more call to pay for.
-- **Mitigation**: The confirmation says that nearly the whole text is sent; the option is off by default.
+- **Mitigation**: The confirmation says that nearly the whole text is sent; the option is off by default. The `config.yaml` rules that say section detection never calls the LLM and that each step sends only its section are rendered into the constitution and are not edited here: they are left for the owner to change.
 - **Rejected Options**: Local rules only: already done and not enough. Rewriting: changes the text being scored and sends more.
 - **Traceability**: `FR-036`, `WI-054`, `TASK-126`
 - **External Docs**: N/A

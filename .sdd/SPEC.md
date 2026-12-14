@@ -274,7 +274,7 @@ These requirements come from the approved `docs/PRODUCT.md` section 3 and are nu
 - **Pattern**: Optional-Feature
 - **Priority**: Should Have
 - **Traceability**: `UC-002`
-- **Statement**: WHERE the user asks for proposed sections, the system shall state what will be sent and its estimated cost, send only the opening of each line of the file after the user confirms, receive only line numbers and section kinds, show the proposed sections for the user to change or remove, and evaluate with the confirmed sections; the system shall not change the text of the document.
+- **Statement**: WHERE the user asks for proposed sections, the system shall state what will be sent and its estimated cost, send only the opening of each line of the file after the user confirms, receive only line numbers and section kinds, show the proposed sections for the user to change or remove, and evaluate with the confirmed sections; the system shall not change the text of the document. IF no usable proposal is obtained (the provider fails, the answer is not valid twice or no heading is proposed), THEN the system shall say why, evaluate nothing and let the user evaluate without the option.
 
 ## Acceptance criteria
 
@@ -722,6 +722,7 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND the user can change the kind or remove the heading
     AND the evaluation reads the sections the user confirmed, with the document's own text
     AND nothing is sent to the model when the user does not confirm
+    AND when no usable proposal is obtained the reason is shown and nothing is evaluated
   ```
 
 ## Traceability
