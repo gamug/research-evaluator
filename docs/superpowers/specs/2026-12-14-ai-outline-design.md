@@ -23,7 +23,7 @@ A PDF has no heading styles, so section detection is a set of rules (`adr-012`).
 
 ## What is sent and returned
 
-- Sent: the numbered non-blank lines of the document, each cut to its first 80 characters, up to the reference list heading. For most lines that is the whole line, so this is close to the whole text; the confirmation says so.
+- Sent: the numbered non-blank lines of the document, each cut to its first 60 characters, up to the reference list heading. For most lines that is the whole line, so this is close to the whole text; the confirmation says so.
 - Returned: line numbers with a section kind (`problem`, `objectives`, `literature_review`, `methodology`, `results`, `conclusions`, `other`). `other` marks a heading that only ends the section before it. An answer that is not this shape, or names a line that does not exist, is asked for once more and then refused.
 
 ## Applying an outline

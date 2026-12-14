@@ -1322,7 +1322,7 @@ Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/pl
 - **Work Item:** WI-054
 - **Depends on:** TASK-126
 - **Acceptance criteria:** AC-FR036-01
-- **Action:** Files: create `src-tauri/src/skill/outline.rs` and its prompt, modify `commands/evaluation.rs`, `lib.rs`. Commands `estimate_outline` and `propose_outline` (consent required; line openings of at most 80 characters up to the reference list; an invalid answer is asked for once more); `estimate_evaluation` and `start_evaluation` take an optional confirmed outline. Tests with the mock provider: `src-tauri/tests/outline_command.rs`.
+- **Action:** Files: create `src-tauri/src/skill/outline.rs` and its prompt, modify `commands/evaluation.rs`, `lib.rs`. Commands `estimate_outline` and `propose_outline` (consent required; line openings of at most 60 characters up to the reference list; an invalid answer is asked for once more); `estimate_evaluation` and `start_evaluation` take an optional confirmed outline. Tests with the mock provider: `src-tauri/tests/outline_command.rs`.
 
 ### TASK-128 — Review the proposed sections
 
