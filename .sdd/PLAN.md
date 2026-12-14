@@ -678,6 +678,16 @@ Added 2026-12-14 after a proposal whose methodology heading reads "Metolodologia
 
 **Exit criteria:** A known heading with one misspelled long word is recognised; a near word that is a different word stays unknown; every existing parser test passes.
 
+#### WI-053 — Keep the Windows quality job installable
+
+**Parent:** FR-001  
+**Depends on:** WI-006  
+**Acceptance criteria:** AC-FR001-06
+
+Added 2026-12-14 after the `quality` job failed twice at "Install gitleaks" with `unzip: command not found`, which blocks every pull request. The job passed on 2026-12-04, so the runner changed, not the repository.
+
+**Exit criteria:** The `quality` job installs the pinned gitleaks, with its checksum still verified, and runs the project gates.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

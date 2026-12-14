@@ -50,7 +50,8 @@ jobs:
           curl -sSfL -o gitleaks.zip https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip
           echo "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e  gitleaks.zip" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/gitleaks"
-          unzip -o gitleaks.zip gitleaks.exe -d "$RUNNER_TEMP/gitleaks"
+          # Git Bash on the runner has no unzip; Windows' own tar (bsdtar) reads zip files.
+          "$SYSTEMROOT/System32/tar.exe" -xf gitleaks.zip -C "$RUNNER_TEMP/gitleaks" gitleaks.exe
           echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
       - name: Install pnpm
         run: npm install -g pnpm@12.25.1
