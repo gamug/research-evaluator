@@ -688,6 +688,16 @@ Added 2026-12-14 after the `quality` job failed twice at "Install gitleaks" with
 
 **Exit criteria:** The `quality` job installs the pinned gitleaks, with its checksum still verified, and runs the project gates.
 
+#### WI-054 — AI outline with manual review
+
+**Parent:** FR-036  
+**Depends on:** WI-052, WI-017  
+**Acceptance criteria:** AC-FR036-01
+
+Plan: `docs/superpowers/plans/2026-12-14-ai-outline.md`. The parser rebuilds sections from chosen heading lines (`TASK-126`), a command asks the model for them (`TASK-127`) and a review screen confirms them (`TASK-128`). No schema change.
+
+**Exit criteria:** A file with unrecognised headings can be evaluated with sections the user confirmed; without confirmation nothing is sent; the local path is unchanged when the option is off.
+
 ## Planning rules
 
 - `TASKS.md` must contain the tasks for these Work Items, with one explicit parent WI per task.

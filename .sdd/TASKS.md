@@ -1301,3 +1301,33 @@ Parent: FR-001. Added 2026-12-14 (`PLAN.md`, WI-053).
 - **Depends on:** WI-006 (complete)
 - **Acceptance criteria:** AC-FR001-06
 - **Action:** Files: modify `.github/workflows/validators.yml` (`Install gitleaks`). Extract with Windows' `System32/tar.exe` in place of `unzip`; keep the version and the checksum line. Test: the `quality` job of the pull request.
+
+## WI-054 — AI outline with manual review
+
+- [ ] **Done** (checked only when every task below is checked)
+
+Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/plans/2026-12-14-ai-outline.md`.
+
+### TASK-126 — Rebuild the sections from chosen heading lines
+
+- [ ] **Done**
+- **Work Item:** WI-054
+- **Depends on:** WI-052 (complete)
+- **Acceptance criteria:** AC-FR036-01
+- **Action:** Files: create `src-tauri/src/parser/outline.rs`, modify `parser/mod.rs`, `parser/pdf.rs`, `parser/docx.rs`. `parse_for_outline` gives the local parse and the lines of the file; `apply_outline` replaces the sections, the preamble and the heading count, keeps the body paragraphs, ends a section at the reference list, and refuses an empty outline or one whose titles no longer match the file. Tests: `src-tauri/tests/document_outline.rs`.
+
+### TASK-127 — Ask the model for the headings
+
+- [ ] **Done**
+- **Work Item:** WI-054
+- **Depends on:** TASK-126
+- **Acceptance criteria:** AC-FR036-01
+- **Action:** Files: create `src-tauri/src/skill/outline.rs` and its prompt, modify `commands/evaluation.rs`, `lib.rs`. Commands `estimate_outline` and `propose_outline` (consent required; line openings of at most 80 characters up to the reference list; an invalid answer is asked for once more); `estimate_evaluation` and `start_evaluation` take an optional confirmed outline. Tests with the mock provider: `src-tauri/tests/outline_command.rs`.
+
+### TASK-128 — Review the proposed sections
+
+- [ ] **Done**
+- **Work Item:** WI-054
+- **Depends on:** TASK-127
+- **Acceptance criteria:** AC-FR036-01
+- **Action:** Files: create `src/components/OutlineReview.tsx`, `src/components/OutlineConfirmDialog.tsx`, modify `src/pages/NewEvaluation.tsx`, `src/services/evaluation.ts`. A checkbox, off by default; a confirmation that says what is sent and the estimated cost; a review where a kind can be changed and a heading removed; then the usual estimate and evaluation. Tests under `tests/app/`. Say in the PR whether it was checked in a real window with a real answer.

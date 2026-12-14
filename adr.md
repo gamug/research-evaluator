@@ -535,3 +535,29 @@ Live ADR log. Rules: the constitution's Architecture decisions section. Discover
 - **Rejected Options**: A "Don't save" choice: more states to explain and no chat for those runs. Keeping the setting: Unfiled would exist only when it is on.
 - **Traceability**: `FR-032`, `FR-015`, `WI-045`, `TASK-100`
 - **External Docs**: N/A
+
+
+### `adr-022`: Send line openings to DeepSeek to propose sections, only on request
+
+- **Status**: Accepted
+- **Proposed on**: 2026-12-14
+- **Approved by**: gamug
+- **Approved on**: 2026-12-14
+- **Rejected by**: N/A
+- **Rejected on**: N/A
+- **Rejection reason**: N/A
+- **Deprecated by**: N/A
+- **Deprecated on**: N/A
+- **Deprecation reason**: N/A
+- **Supersedes**: `adr-003` (in part: what may be sent, and that only local code finds sections)
+- **Superseded By**: N/A
+- **Context**: Local rules miss headings they do not know (`adr-012`). The owner asked for an AI outline with manual review on 2026-12-14. The limits below were stated to the owner the same day and can be corrected.
+- **Decision Drivers**: The user must know what leaves the computer; the evaluated text must stay the author's; cost must stay visible.
+- **Considered Options**: Local rules only; the model marks heading lines; the model rewrites the document with sections.
+- **Decision**: Only when the user turns the option on and confirms an estimate, send the numbered lines of the file, each cut to 80 characters, up to the reference list. The answer holds line numbers and section kinds only. The user reviews them before the evaluation. The outline is used for that run and not stored.
+- **Consequences (Positive)**: Sections of unusual documents can be found and corrected; no schema change.
+- **Consequences (Trade-offs)**: Most lines are shorter than the limit, so nearly the whole text is sent in one call, which is more than one section at a time; one more call to pay for.
+- **Mitigation**: The confirmation says that nearly the whole text is sent; the option is off by default.
+- **Rejected Options**: Local rules only: already done and not enough. Rewriting: changes the text being scored and sends more.
+- **Traceability**: `FR-036`, `WI-054`, `TASK-126`
+- **External Docs**: N/A
