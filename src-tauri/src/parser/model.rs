@@ -11,7 +11,8 @@ pub enum FileKind {
 }
 
 /// The section kinds the evaluation recognizes. Anything else is `Other`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SectionKind {
     Problem,
     Objectives,

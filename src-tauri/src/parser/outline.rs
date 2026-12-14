@@ -15,7 +15,7 @@ pub struct OutlineSource {
 }
 
 /// One chosen heading.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct OutlineEntry {
     /// The index of the heading in [`OutlineSource::lines`].
     pub line: usize,

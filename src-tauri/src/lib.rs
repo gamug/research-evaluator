@@ -61,6 +61,8 @@ pub fn run() {
             commands::evaluation::inspect_file,
             commands::evaluation::retry_steps,
             commands::evaluation::estimate_evaluation,
+            commands::evaluation::estimate_outline,
+            commands::evaluation::propose_outline,
             commands::evaluation::start_evaluation,
             commands::evaluation::get_cost_cap,
             commands::evaluation::set_cost_cap,

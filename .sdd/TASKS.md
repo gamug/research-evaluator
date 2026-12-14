@@ -1318,7 +1318,7 @@ Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/pl
 
 ### TASK-127 — Ask the model for the headings
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-054
 - **Depends on:** TASK-126
 - **Acceptance criteria:** AC-FR036-01

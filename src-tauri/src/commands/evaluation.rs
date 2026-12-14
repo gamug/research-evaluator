@@ -4,6 +4,7 @@
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use tauri::{Emitter, State};
 
@@ -15,10 +16,12 @@ use crate::config::secrets::os_store;
 use crate::config::store::Store;
 use crate::llm::{DeepSeekProvider, LlmProvider, DEEPSEEK_BASE_URL};
 use crate::parser::fingerprint::fingerprint;
-use crate::parser::model::{Document, FileKind};
-use crate::parser::parse_document;
+use crate::parser::model::{Document, FileKind, SectionKind};
+use crate::parser::outline::{apply_outline, OutlineEntry, OutlineSource};
 use crate::parser::validate::validate_file;
+use crate::parser::{parse_document, parse_for_outline};
 use crate::skill::cost::{estimate_cost, CostEstimate, DEFAULT_CAP_USD};
+use crate::skill::outline::{self, OutlineEstimate};
 use crate::skill::progress::{CancelToken, Observer, Progress, PROGRESS_EVENT};
 use crate::skill::retry::BASE_DELAY;
 use crate::skill::run::{
@@ -454,13 +457,131 @@ async fn start_run<P: LlmProvider>(
     Ok(report)
 }
 
-/// Reads the document at `path` on a worker thread, so a large file does not block the app.
-async fn read_document(path: String) -> Result<Document, String> {
+/// A heading the model proposes, with the size of the section it would open.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ProposedHeading {
+    pub line: usize,
+    pub kind: SectionKind,
+    pub title: String,
+    /// The characters of the section's text.
+    pub chars: usize,
+}
+
+/// The sections the model proposes, for the user to review.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct OutlineProposal {
+    pub entries: Vec<ProposedHeading>,
+}
+
+/// Estimates the cost of proposing the sections of `source`. A duplicate is refused first, so
+/// nothing is paid for a file that could not be evaluated.
+pub fn estimate_outline_with(
+    store: &Store,
+    source: &OutlineSource,
+    project_id: Option<i64>,
+) -> Result<OutlineEstimate, String> {
+    require_consent(store)?;
+    refuse_duplicate_with(store, &source.document, project_id)?;
+    outline::estimate(&source.lines)
+}
+
+/// Asks the model for the headings of `source`. The same refusals as the estimate apply.
+pub async fn propose_outline_with<P: LlmProvider>(
+    store: &Store,
+    provider: &P,
+    source: &OutlineSource,
+    project_id: Option<i64>,
+    base_delay: Duration,
+) -> Result<OutlineProposal, String> {
+    estimate_outline_with(store, source, project_id)?;
+    let entries = outline::propose(provider, &source.lines, base_delay)
+        .await
+        .map_err(|error| error.to_string())?;
+    if entries.is_empty() {
+        return Err("The model found no section heading. Nothing was evaluated.".to_owned());
+    }
+    let document = apply_outline(source.clone(), &entries).map_err(|error| error.to_string())?;
+    // The document can hold one more section than was proposed (the reference list), so each
+    // heading takes the next section with its title.
+    let mut sections = document.sections.iter();
+    let entries = entries
+        .into_iter()
+        .map(|entry| ProposedHeading {
+            chars: sections
+                .find(|section| section.title == entry.title)
+                .map_or(0, |section| section.text.chars().count()),
+            line: entry.line,
+            kind: entry.kind,
+            title: entry.title,
+        })
+        .collect();
+    Ok(OutlineProposal { entries })
+}
+
+/// Reads the document at `path`, with the sections of the confirmed outline when there is one.
+pub fn read_document_with(
+    path: &Path,
+    outline: Option<&[OutlineEntry]>,
+) -> Result<Document, String> {
+    match outline {
+        None => parse_document(path).map_err(|error| error.to_string()),
+        Some(entries) => {
+            let source = parse_for_outline(path).map_err(|error| error.to_string())?;
+            apply_outline(source, entries).map_err(|error| error.to_string())
+        }
+    }
+}
+
+/// Reads the document on a worker thread, so a large file does not block the app.
+async fn read_document(
+    path: String,
+    outline: Option<Vec<OutlineEntry>>,
+) -> Result<Document, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        parse_document(Path::new(&path)).map_err(|error| error.to_string())
+        read_document_with(Path::new(&path), outline.as_deref())
     })
     .await
     .map_err(|_| "The file could not be read.".to_owned())?
+}
+
+async fn read_source(path: String) -> Result<OutlineSource, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        parse_for_outline(Path::new(&path)).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|_| "The file could not be read.".to_owned())?
+}
+
+/// Estimates the cost of proposing the sections of the file at `path`.
+#[tauri::command]
+pub async fn estimate_outline(
+    store: State<'_, Store>,
+    path: String,
+    project_id: Option<i64>,
+) -> Result<OutlineEstimate, String> {
+    require_consent(&store)?;
+    let source = read_source(path).await?;
+    estimate_outline_with(&store, &source, project_id)
+}
+
+/// Sends the line openings of the file at `path` to the model and returns the headings it
+/// proposes. The window asks the user to confirm before calling this.
+#[tauri::command]
+pub async fn propose_outline(
+    store: State<'_, Store>,
+    path: String,
+    project_id: Option<i64>,
+) -> Result<OutlineProposal, String> {
+    require_consent(&store)?;
+    let source = read_source(path).await?;
+    propose_outline_with(
+        &store,
+        &evaluation_provider(),
+        &source,
+        project_id,
+        BASE_DELAY,
+    )
+    .await
 }
 
 /// Estimates the cost of evaluating the file at `path`.
@@ -469,15 +590,17 @@ pub async fn estimate_evaluation(
     store: State<'_, Store>,
     path: String,
     project_id: Option<i64>,
+    outline: Option<Vec<OutlineEntry>>,
 ) -> Result<EvaluationEstimate, String> {
     require_consent(&store)?;
-    let document = read_document(path).await?;
+    let document = read_document(path, outline).await?;
     estimate_in_project_with(&store, &document, project_id)
 }
 
 /// Starts the evaluation of the file at `path`, in the language of the settings; `confirmed` is true
 /// when the user accepted a cost above the cap.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // the window passes each one by name
 pub async fn start_evaluation(
     app: tauri::AppHandle,
     store: State<'_, Store>,
@@ -486,9 +609,10 @@ pub async fn start_evaluation(
     confirmed: bool,
     project_id: Option<i64>,
     label: Option<String>,
+    outline: Option<Vec<OutlineEntry>>,
 ) -> Result<RunReport, String> {
     require_consent(&store)?;
-    let document = read_document(path).await?;
+    let document = read_document(path, outline).await?;
     let emit = progress_emitter(app);
     start_in_project_with(
         &store,
