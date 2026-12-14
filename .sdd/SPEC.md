@@ -402,6 +402,16 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
     AND a file with at least one marked heading is read by its marks only
   ```
 
+- **AC-FR004-03:**
+
+  ```gherkin
+  SCENARIO: Explain a file with no recognised section
+    GIVEN a file in which no section is recognised
+    WHEN the evaluation ends
+    THEN the screen says that no section heading was recognised
+    AND it offers the AI outline, which sends nothing until the user confirms
+  ```
+
 - **AC-FR005-01:**
 
   ```gherkin

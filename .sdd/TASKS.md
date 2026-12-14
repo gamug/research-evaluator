@@ -1334,7 +1334,7 @@ Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/pl
 
 ## WI-055 — Unstyled Word files and empty results
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-004. Added 2026-12-14 (`PLAN.md`, WI-055).
 
@@ -1348,7 +1348,7 @@ Parent: FR-004. Added 2026-12-14 (`PLAN.md`, WI-055).
 
 ### TASK-130 — Say why when no section is recognised
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-055
 - **Depends on:** TASK-129
 - **Acceptance criteria:** AC-FR004-03

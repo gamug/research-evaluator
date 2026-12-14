@@ -533,3 +533,40 @@ test('a_failed_estimate_keeps_the_reviewed_sections', async () => {
   expect(screen.getByText('How we will do it')).toBeTruthy();
   expect(screen.queryByText('Budget')).toBeNull();
 });
+
+const nothingFound = (): EvaluationPayload => ({
+  overall: null,
+  steps: STEPS.map((step) => ({ step, result: null, error: null, not_found: true })),
+  metrics,
+  language: 'en',
+  revision_id: null,
+});
+
+test('a_file_with_no_recognised_section_says_so_and_offers_the_ai_outline', async () => {
+  mocks.start = () => Promise.resolve(nothingFound());
+  show();
+  await chooseFile();
+  expect(
+    await screen.findByText(/No section heading was recognised/, {}, { timeout: 3000 }),
+  ).toBeTruthy();
+  // seven "Not found" rows would say nothing more
+  expect(screen.queryByRole('table')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Let AI propose the sections' }));
+  expect((await screen.findByRole('dialog')).textContent).toContain('nearly the whole text');
+  expect(mocks.calls).toEqual([
+    'estimate C:/thesis.pdf',
+    'start C:/thesis.pdf false',
+    'estimate-outline C:/thesis.pdf',
+  ]);
+});
+
+test('with_reviewed_headings_that_give_no_section_the_ai_outline_is_not_offered_again', async () => {
+  mocks.start = () => Promise.resolve(nothingFound());
+  await toReview();
+  fireEvent.click(screen.getByRole('button', { name: 'Evaluate these sections' }));
+  expect(
+    await screen.findByText(/None of the headings you kept/, {}, { timeout: 3000 }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Let AI propose the sections' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Evaluate another file' })).toBeTruthy();
+});

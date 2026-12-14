@@ -69,6 +69,8 @@ export default function NewEvaluation({
   const [projectId, setProjectId] = useState<number | null>(initialProjectId);
   const [label, setLabel] = useState('');
   const [useOutline, setUseOutline] = useState(false);
+  // The last file chosen, so the AI outline can be asked for it without choosing it again.
+  const lastPath = useRef('');
   // Projects created here, shown before the parent has reloaded its list.
   const [made, setMade] = useState<ProjectSummary[]>([]);
   const [naming, setNaming] = useState(false);
@@ -144,10 +146,13 @@ export default function NewEvaluation({
   }
 
   async function onFile(path: string) {
-    if (!useOutline) {
-      await evaluate(path, null);
-      return;
-    }
+    lastPath.current = path;
+    if (useOutline) await askForOutline(path);
+    else await evaluate(path, null);
+  }
+
+  /** Estimates the cost of proposing the sections, then asks before anything is sent. */
+  async function askForOutline(path: string) {
     setError(null);
     setView({ kind: 'estimating', path });
     try {
@@ -356,6 +361,11 @@ export default function NewEvaluation({
       {view.kind === 'done' && (
         <Finished
           report={view.report}
+          outlined={useOutline}
+          onUseOutline={() => {
+            setUseOutline(true);
+            void askForOutline(lastPath.current);
+          }}
           onRetry={(steps) => void run(() => retrySteps(steps))}
           onAnother={() => setView({ kind: 'idle' })}
         />
@@ -366,14 +376,20 @@ export default function NewEvaluation({
 
 function Finished({
   report,
+  outlined,
+  onUseOutline,
   onRetry,
   onAnother,
 }: {
   report: RunReport;
+  /** Whether the run used reviewed headings. */
+  outlined: boolean;
+  onUseOutline: () => void;
   onRetry: (steps: StepKey[]) => void;
   onAnother: () => void;
 }) {
   const failed = failedSteps(report);
+  const noSection = report.steps.every((step) => step.not_found);
   return (
     <>
       {report.save_error && (
@@ -386,6 +402,33 @@ function Finished({
           <Results payload={report} embedded />
           <ExportPanel />
         </>
+      ) : noSection ? (
+        <section aria-labelledby="incomplete-title" className="flex flex-col gap-3">
+          <h2 id="incomplete-title" className="text-lg font-semibold">
+            Nothing could be evaluated
+          </h2>
+          {outlined ? (
+            <p className="text-sm">
+              None of the headings you kept opens a section that is evaluated. Choose the file again
+              and set at least one heading to a section other than Other.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm">
+                No section heading was recognised in this file. The AI can propose the sections for
+                you to review; you see what is sent and the cost before anything leaves this
+                computer.
+              </p>
+              <button
+                type="button"
+                onClick={onUseOutline}
+                className="self-start rounded-md bg-primary px-4 py-2 text-sm font-medium text-white"
+              >
+                Let AI propose the sections
+              </button>
+            </>
+          )}
+        </section>
       ) : (
         <section aria-labelledby="incomplete-title" className="flex flex-col gap-3">
           <h2 id="incomplete-title" className="text-lg font-semibold">
