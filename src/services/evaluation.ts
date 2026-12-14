@@ -31,13 +31,55 @@ function reasonOf(reason: unknown, fallback: string): Error {
   return new Error(typeof reason === 'string' ? reason : fallback);
 }
 
+export type SectionKind =
+  | 'problem'
+  | 'objectives'
+  | 'literature_review'
+  | 'methodology'
+  | 'results'
+  | 'conclusions'
+  | 'other';
+
+/** A heading chosen for a section: the line of the file it is on, and the line as it reads. */
+export type OutlineEntry = { line: number; kind: SectionKind; title: string };
+
+/** A heading the model proposes, with the characters of the section it would open. */
+export type ProposedHeading = OutlineEntry & { chars: number };
+
+export type OutlineEstimate = { input_tokens: number; usd: number };
+
+/** Estimates the cost of proposing the sections of a file. Nothing is sent to the model. */
+export async function estimateOutline(
+  path: string,
+  projectId: number | null = null,
+): Promise<OutlineEstimate> {
+  try {
+    return await invoke<OutlineEstimate>('estimate_outline', { path, projectId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The cost could not be estimated.');
+  }
+}
+
+/** Sends the line openings of a file to the model and resolves with the headings it proposes. */
+export async function proposeOutline(
+  path: string,
+  projectId: number | null = null,
+): Promise<{ entries: ProposedHeading[] }> {
+  try {
+    return await invoke<{ entries: ProposedHeading[] }>('propose_outline', { path, projectId });
+  } catch (reason) {
+    throw reasonOf(reason, 'The sections could not be proposed.');
+  }
+}
+
 /** Estimates the cost of evaluating a file. Nothing is sent to the model. */
 export async function estimateEvaluation(
   path: string,
   projectId: number | null = null,
+  outline: OutlineEntry[] | null = null,
 ): Promise<EvaluationEstimate> {
   try {
-    return await invoke<EvaluationEstimate>('estimate_evaluation', { path, projectId });
+    return await invoke<EvaluationEstimate>('estimate_evaluation', { path, projectId, outline });
   } catch (reason) {
     throw reasonOf(reason, 'The cost could not be estimated.');
   }
@@ -112,9 +154,16 @@ export async function startEvaluation(
   confirmed: boolean,
   projectId: number | null = null,
   label: string | null = null,
+  outline: OutlineEntry[] | null = null,
 ): Promise<RunReport> {
   try {
-    return await invoke<RunReport>('start_evaluation', { path, confirmed, projectId, label });
+    return await invoke<RunReport>('start_evaluation', {
+      path,
+      confirmed,
+      projectId,
+      label,
+      outline,
+    });
   } catch (reason) {
     throw reasonOf(reason, 'The evaluation could not be started.');
   }

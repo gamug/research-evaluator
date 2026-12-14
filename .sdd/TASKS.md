@@ -1304,7 +1304,7 @@ Parent: FR-001. Added 2026-12-14 (`PLAN.md`, WI-053).
 
 ## WI-054 — AI outline with manual review
 
-- [ ] **Done** (checked only when every task below is checked)
+- [x] **Done** (checked only when every task below is checked)
 
 Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/plans/2026-12-14-ai-outline.md`.
 
@@ -1326,7 +1326,7 @@ Parent: FR-036. Added 2026-12-14 (`PLAN.md`, WI-054). Plan: `docs/superpowers/pl
 
 ### TASK-128 — Review the proposed sections
 
-- [ ] **Done**
+- [x] **Done**
 - **Work Item:** WI-054
 - **Depends on:** TASK-127
 - **Acceptance criteria:** AC-FR036-01
