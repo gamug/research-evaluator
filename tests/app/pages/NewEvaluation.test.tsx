@@ -547,7 +547,11 @@ test('a_file_with_no_recognised_section_says_so_and_offers_the_ai_outline', asyn
   show();
   await chooseFile();
   expect(
-    await screen.findByText(/No section heading was recognised/, {}, { timeout: 3000 }),
+    await screen.findByText(
+      /No heading in this file was recognised as a section that is evaluated/,
+      {},
+      { timeout: 3000 },
+    ),
   ).toBeTruthy();
   // seven "Not found" rows would say nothing more
   expect(screen.queryByRole('table')).toBeNull();
@@ -569,4 +573,15 @@ test('with_reviewed_headings_that_give_no_section_the_ai_outline_is_not_offered_
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Let AI propose the sections' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Evaluate another file' })).toBeTruthy();
+});
+
+test('asking_for_the_ai_outline_of_one_file_does_not_turn_it_on_for_the_next', async () => {
+  mocks.start = () => Promise.resolve(nothingFound());
+  show();
+  await chooseFile();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Let AI propose the sections' }, { timeout: 3000 }),
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+  expect(aiChoice().checked).toBe(false);
 });

@@ -32,7 +32,7 @@ type View =
   | { kind: 'review'; review: Review }
   | { kind: 'confirm'; path: string; estimate: EvaluationEstimate; review: Review | null }
   | { kind: 'running' }
-  | { kind: 'done'; report: RunReport };
+  | { kind: 'done'; report: RunReport; outlined: boolean };
 
 type Props = {
   projects: ProjectSummary[];
@@ -50,11 +50,11 @@ const NEW_PROJECT = 'new';
 const messageOf = (reason: unknown, fallback: string) =>
   reason instanceof Error ? reason.message : fallback;
 
-/** The failed steps of a run; a section that was not found is not a failure. */
 /** What the backend takes: the headings without the sizes shown in the review. */
 const outlineOf = (review: Review | null) =>
   review?.headings.map(({ line, kind, title }) => ({ line, kind, title })) ?? null;
 
+/** The failed steps of a run; a section that was not found is not a failure. */
 const failedSteps = (report: RunReport): StepKey[] =>
   report.steps.filter((s) => s.result === null && !s.not_found).map((s) => s.step);
 
@@ -96,8 +96,8 @@ export default function NewEvaluation({
   const sentLabel = chosen === null ? '' : label;
 
   /** Reports a stored run to the shell; a run that was not stored stays here with its results. */
-  function finish(report: RunReport) {
-    setView({ kind: 'done', report });
+  function finish(report: RunReport, outlined: boolean) {
+    setView({ kind: 'done', report, outlined });
     if (
       report.revision_id !== null &&
       report.revision_id !== undefined &&
@@ -112,12 +112,12 @@ export default function NewEvaluation({
    * Shows the progress list, then starts `work`. The short wait lets the progress list register
    * its listener first, so the first events of the run are not missed.
    */
-  async function run(work: () => Promise<RunReport>) {
+  async function run(work: () => Promise<RunReport>, outlined = false) {
     setView({ kind: 'running' });
     setError(null);
     try {
       await new Promise((resolve) => setTimeout(resolve, LISTENER_WAIT_MS));
-      finish(await work());
+      finish(await work(), outlined);
     } catch (reason) {
       setError(messageOf(reason, 'The evaluation could not be completed.'));
       setView({ kind: 'idle' });
@@ -125,7 +125,10 @@ export default function NewEvaluation({
   }
 
   const start = (path: string, confirmed: boolean, review: Review | null) =>
-    run(() => startEvaluation(path, confirmed, chosen, sentLabel, outlineOf(review)));
+    run(
+      () => startEvaluation(path, confirmed, chosen, sentLabel, outlineOf(review)),
+      review !== null,
+    );
 
   /** Estimates the evaluation, then starts it or asks first when it is above the cap. */
   async function evaluate(path: string, review: Review | null) {
@@ -361,11 +364,8 @@ export default function NewEvaluation({
       {view.kind === 'done' && (
         <Finished
           report={view.report}
-          outlined={useOutline}
-          onUseOutline={() => {
-            setUseOutline(true);
-            void askForOutline(lastPath.current);
-          }}
+          outlined={view.outlined}
+          onUseOutline={() => void askForOutline(lastPath.current)}
           onRetry={(steps) => void run(() => retrySteps(steps))}
           onAnother={() => setView({ kind: 'idle' })}
         />
@@ -415,9 +415,9 @@ function Finished({
           ) : (
             <>
               <p className="text-sm">
-                No section heading was recognised in this file. The AI can propose the sections for
-                you to review; you see what is sent and the cost before anything leaves this
-                computer.
+                No heading in this file was recognised as a section that is evaluated. The AI can
+                propose the sections for you to review; you see what is sent and the cost before
+                anything leaves this computer.
               </p>
               <button
                 type="button"

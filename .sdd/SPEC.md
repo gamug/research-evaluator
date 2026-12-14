@@ -406,9 +406,9 @@ Each criterion uses the constitution's executable GIVEN-WHEN-THEN form. A criter
 
   ```gherkin
   SCENARIO: Explain a file with no recognised section
-    GIVEN a file in which no section is recognised
+    GIVEN a file in which no section that is evaluated is recognised
     WHEN the evaluation ends
-    THEN the screen says that no section heading was recognised
+    THEN the screen says that no heading was recognised as an evaluated section
     AND it offers the AI outline, which sends nothing until the user confirms
   ```
 
