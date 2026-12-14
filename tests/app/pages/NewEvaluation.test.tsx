@@ -508,3 +508,28 @@ test('the_review_takes_the_focus_when_it_appears', async () => {
     screen.getByRole('heading', { name: 'Review the proposed sections' }),
   );
 });
+
+test('headings_with_the_same_title_are_told_apart_by_their_line', async () => {
+  mocks.propose = () =>
+    Promise.resolve({
+      entries: [
+        { line: 4, kind: 'problem', title: 'Introduction', chars: 10 },
+        { line: 90, kind: 'other', title: 'Introduction', chars: 20 },
+        { line: 95, kind: 'results', title: 'Findings', chars: 30 },
+      ],
+    });
+  await toReview();
+  expect(screen.getByLabelText('Section of Introduction (line 5)')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Remove Introduction (line 91)' })).toBeTruthy();
+  expect(screen.getByLabelText('Section of Findings')).toBeTruthy();
+});
+
+test('a_failed_estimate_keeps_the_reviewed_sections', async () => {
+  mocks.estimate = () => Promise.reject(new Error('The settings could not be read.'));
+  await toReview();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove Budget' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Evaluate these sections' }));
+  expect((await screen.findByRole('alert')).textContent).toContain('could not be read');
+  expect(screen.getByText('How we will do it')).toBeTruthy();
+  expect(screen.queryByText('Budget')).toBeNull();
+});

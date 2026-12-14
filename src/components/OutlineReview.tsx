@@ -22,6 +22,10 @@ export default function OutlineReview({ headings, onChange, onEvaluate, onCancel
     title.current?.focus();
   }, []);
 
+  // A title can repeat (an introduction per chapter), so a repeated one also gives its line.
+  const nameOf = ({ title, line }: ProposedHeading) =>
+    headings.filter((h) => h.title === title).length > 1 ? `${title} (line ${line + 1})` : title;
+
   return (
     <section aria-labelledby="review-title" className="flex flex-col gap-3">
       <h2 id="review-title" ref={title} tabIndex={-1} className="text-lg font-semibold">
@@ -38,12 +42,12 @@ export default function OutlineReview({ headings, onChange, onEvaluate, onCancel
             key={heading.line}
             className="flex flex-wrap items-center gap-3 rounded border border-border px-3 py-2 text-sm"
           >
-            <span className="min-w-0 flex-1 break-words font-medium">{heading.title}</span>
+            <span className="min-w-0 flex-1 break-words font-medium">{nameOf(heading)}</span>
             <span className="text-muted-foreground">
               {heading.chars.toLocaleString('en-US')} characters
             </span>
             <select
-              aria-label={`Section of ${heading.title}`}
+              aria-label={`Section of ${nameOf(heading)}`}
               value={heading.kind}
               onChange={(event) => {
                 const kind = event.target.value as SectionKind;
@@ -59,7 +63,7 @@ export default function OutlineReview({ headings, onChange, onEvaluate, onCancel
             </select>
             <button
               type="button"
-              aria-label={`Remove ${heading.title}`}
+              aria-label={`Remove ${nameOf(heading)}`}
               onClick={() => onChange(headings.filter((h) => h.line !== heading.line))}
               className="rounded-md border border-border px-3 py-1 font-medium"
             >
