@@ -276,4 +276,15 @@ mod tests {
         assert_eq!(kinds, [SectionKind::Objectives, SectionKind::Methodology]);
         assert_eq!(document.sections[0].text, "Medir el efecto.");
     }
+
+    #[test]
+    fn a_heading_the_rules_miss_is_still_a_line_of_its_own() {
+        let text = "Objetivos\nMedir el efecto.\nComo lo haremos\nCon entrevistas.";
+        let lines = lines_of(text);
+        assert!(lines.iter().any(|line| line == "Como lo haremos"));
+        // The local parse reads it as part of the text around it.
+        let document = assemble(blocks(&lines), FileKind::Pdf);
+        assert_eq!(document.sections.len(), 1);
+        assert!(document.sections[0].text.contains("Como lo haremos Con"));
+    }
 }
