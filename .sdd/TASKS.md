@@ -1273,3 +1273,17 @@ Parent: FR-035. Proposed 2026-12-04 (`PLAN.md`, Chat interface). Needs its own p
 - **Depends on:** TASK-122
 - **Acceptance criteria:** AC-FR035-01
 - **Action:** Files: modify `src/components/RevisionWorkspace.tsx`, `src/App.tsx`, create `src/components/ChatDock.tsx`; a switch on the chat ("Open as a tab" / "Dock beside the report") whose choice is kept for the session (not stored). The dock shows the report and the chat side by side; the chat stays mounted when the tab changes, as now; focus follows the switch. Tests: `the_chat_can_be_docked_beside_the_report_and_back_to_a_tab`, `a_conversation_in_progress_survives_the_switch`, `the_switch_keeps_the_focus_on_the_control`. Check by hand in a window with a real answer when the product owner can, and say in the PR that it was or was not done.
+
+## WI-053 — Keep the Windows quality job installable
+
+- [x] **Done** (checked only when every task below is checked)
+
+Parent: FR-001. Added 2026-12-14 (`PLAN.md`, WI-053).
+
+### TASK-125 — Extract gitleaks without unzip
+
+- [x] **Done**
+- **Work Item:** WI-053
+- **Depends on:** WI-006 (complete)
+- **Acceptance criteria:** AC-FR001-06
+- **Action:** Files: modify `.github/workflows/validators.yml` (`Install gitleaks`). Extract with Windows' `System32/tar.exe` in place of `unzip`; keep the version and the checksum line. Test: the `quality` job of the pull request.
