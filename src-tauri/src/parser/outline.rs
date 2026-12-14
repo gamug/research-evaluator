@@ -47,8 +47,8 @@ impl fmt::Display for OutlineError {
 impl std::error::Error for OutlineError {}
 
 /// Replaces the sections, the preamble and the heading count of the local parse with those of the
-/// chosen headings. A section runs to the next heading; the heading of the reference list ends
-/// one too, chosen or not. The body paragraphs stay as parsed, so the whole-document
+/// chosen headings. A section runs to the next heading; after the first of them, the heading of
+/// the reference list ends one too, chosen or not. The body paragraphs stay as parsed, so the whole-document
 /// fingerprint (and with it duplicate refusal) does not depend on the outline.
 pub fn apply_outline(
     source: OutlineSource,
@@ -70,7 +70,9 @@ pub fn apply_outline(
         }
         headings.entry(entry.line).or_insert(entry.kind);
     }
-    for (index, line) in lines.iter().enumerate() {
+    // Before the first chosen heading there is no section to end.
+    let first = headings.keys().next().copied().unwrap_or_default();
+    for (index, line) in lines.iter().enumerate().skip(first) {
         if is_references_heading(line) {
             headings.entry(index).or_insert(SectionKind::Other);
         }

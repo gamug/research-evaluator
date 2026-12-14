@@ -112,6 +112,25 @@ fn the_reference_list_ends_a_section_even_when_it_was_not_chosen() {
 }
 
 #[test]
+fn a_reference_heading_before_the_first_chosen_heading_stays_in_the_preamble() {
+    // A contents page can list the reference list before any section starts.
+    let document = apply_outline(
+        source(&["References", "", "Front matter.", "", "Goals", "Measure."]),
+        &[entry(4, SectionKind::Objectives, "Goals")],
+    )
+    .unwrap();
+
+    assert_eq!(
+        sections(&document),
+        vec![(SectionKind::Objectives, "Goals", "Measure.")]
+    );
+    assert_eq!(
+        document.preamble,
+        vec!["References".to_owned(), "Front matter.".to_owned()]
+    );
+}
+
+#[test]
 fn a_heading_with_nothing_after_it_gives_an_empty_section() {
     let document = apply_outline(
         source(&["Goals", "Findings"]),
