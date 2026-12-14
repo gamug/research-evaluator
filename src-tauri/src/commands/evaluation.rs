@@ -19,7 +19,7 @@ use crate::parser::fingerprint::fingerprint;
 use crate::parser::model::{Document, FileKind, SectionKind};
 use crate::parser::outline::{apply_outline, section_starts, OutlineEntry, OutlineSource};
 use crate::parser::validate::validate_file;
-use crate::parser::{parse_document, parse_for_outline};
+use crate::parser::{parse_document, parse_for_outline, ParseError};
 use crate::skill::cost::{estimate_cost, CostEstimate, DEFAULT_CAP_USD};
 use crate::skill::outline::{self, OutlineEstimate};
 use crate::skill::progress::{CancelToken, Observer, Progress, PROGRESS_EVENT};
@@ -473,14 +473,17 @@ pub struct OutlineProposal {
     pub entries: Vec<ProposedHeading>,
 }
 
-/// Estimates the cost of proposing the sections of `source`. A duplicate is refused first, so
-/// nothing is paid for a file that could not be evaluated.
+/// Estimates the cost of proposing the sections of `source`. A file with no text, or a
+/// duplicate, is refused first, so nothing is paid for a file that could not be evaluated.
 pub fn estimate_outline_with(
     store: &Store,
     source: &OutlineSource,
     project_id: Option<i64>,
 ) -> Result<OutlineEstimate, String> {
     require_consent(store)?;
+    if source.lines.iter().all(|line| line.is_empty()) {
+        return Err(ParseError::NoText.to_string());
+    }
     refuse_duplicate_with(store, &source.document, project_id)?;
     outline::estimate(&source.lines)
 }

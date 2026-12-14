@@ -237,6 +237,21 @@ async fn a_file_already_evaluated_is_refused_before_anything_is_sent() {
     assert!(provider.requests().is_empty());
 }
 
+#[tokio::test]
+async fn a_file_with_no_text_is_refused_before_anything_is_sent() {
+    let (_dir, store) = store();
+    let mut scanned = source(&[]);
+    scanned.document.paragraphs.clear();
+    let provider = Fake::answering(&[r#"{"headings":[]}"#]);
+
+    let refused = estimate_outline_with(&store, &scanned, None).unwrap_err();
+    assert!(refused.contains("no text"), "{refused}");
+    let refused = propose_outline_with(&store, &provider, &scanned, None, Duration::ZERO).await;
+
+    assert!(refused.is_err());
+    assert!(provider.requests().is_empty());
+}
+
 #[test]
 fn the_estimate_is_positive_and_a_document_too_long_for_the_model_is_refused() {
     let (_dir, store) = store();
