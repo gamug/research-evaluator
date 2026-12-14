@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import type { ProposedHeading, SectionKind } from '../services/evaluation';
 import { SECTION_NAMES } from './sectionNames';
 
@@ -15,9 +16,15 @@ const KINDS: [string, string][] = [
 
 /** The headings the model proposed. The user can change a kind or remove one, not add one. */
 export default function OutlineReview({ headings, onChange, onEvaluate, onCancel }: Props) {
+  const title = useRef<HTMLHeadingElement>(null);
+  // The dialog before this screen is gone, so the focus is put where the reading starts.
+  useEffect(() => {
+    title.current?.focus();
+  }, []);
+
   return (
     <section aria-labelledby="review-title" className="flex flex-col gap-3">
-      <h2 id="review-title" className="text-lg font-semibold">
+      <h2 id="review-title" ref={title} tabIndex={-1} className="text-lg font-semibold">
         Review the proposed sections
       </h2>
       <p className="text-sm">

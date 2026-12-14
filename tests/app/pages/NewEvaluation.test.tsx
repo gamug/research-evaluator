@@ -501,3 +501,10 @@ test('with_every_heading_removed_nothing_can_be_evaluated', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect(await screen.findByRole('region', { name: 'Choose a file' })).toBeTruthy();
 });
+
+test('the_review_takes_the_focus_when_it_appears', async () => {
+  await toReview();
+  expect(document.activeElement).toBe(
+    screen.getByRole('heading', { name: 'Review the proposed sections' }),
+  );
+});
