@@ -10,6 +10,7 @@ use std::path::Path;
 
 use super::blocks::{assemble, Block};
 use super::model::{classify_heading, is_references_heading, Document, FileKind, SectionKind};
+use super::outline::OutlineSource;
 use super::ParseError;
 
 /// The largest file that is read, so a crafted file cannot exhaust memory.
@@ -20,6 +21,11 @@ const MAX_HEADING_WORDS: usize = 12;
 
 /// Parses the PDF at `path` into the document model.
 pub fn parse_pdf(path: &Path) -> Result<Document, ParseError> {
+    read_pdf(path).map(|source| source.document)
+}
+
+/// Like [`parse_pdf`], keeping the lines of the file.
+pub(super) fn read_pdf(path: &Path) -> Result<OutlineSource, ParseError> {
     let unreadable =
         |error: std::io::Error| ParseError::Unreadable(format!("{}: {error}", path.display()));
     let mut bytes = Vec::new();
@@ -43,25 +49,29 @@ pub fn parse_pdf(path: &Path) -> Result<Document, ParseError> {
     .map_err(|error| ParseError::Malformed(format!("the PDF could not be read: {error}")))?;
 
     let text = pages.join("\n");
-    let mut document = assemble(blocks(&text), FileKind::Pdf);
+    let lines = lines_of(&text);
+    let mut document = assemble(blocks(&lines), FileKind::Pdf);
     document.pages = Some(pages.len());
     let (tables, figures) = count_captions(&text);
     document.tables = tables;
     document.figures = figures;
-    Ok(document)
+    Ok(OutlineSource { document, lines })
+}
+
+/// The extracted lines with their whitespace collapsed, without the lines that are only a page
+/// number. A blank line stays, as `""`.
+fn lines_of(text: &str) -> Vec<String> {
+    text.lines()
+        .map(|raw| raw.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|line| !is_page_number(line))
+        .collect()
 }
 
 /// Groups the extracted lines into headings and paragraphs. A blank line ends a paragraph, a
 /// heading ends one too, and a line that is only a page number is dropped. Inside the reference
 /// list a line that begins a new entry starts a new paragraph, because extracted entries often
 /// run together when the lines are tightly spaced.
-fn blocks(text: &str) -> Vec<Block> {
-    let lines: Vec<String> = text
-        .lines()
-        .map(|raw| raw.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|line| !is_page_number(line))
-        .collect();
-
+fn blocks(lines: &[String]) -> Vec<Block> {
     let mut blocks = Vec::new();
     let mut paragraph = String::new();
     let mut in_references = false;
@@ -261,7 +271,7 @@ mod tests {
     #[test]
     fn a_misspelled_heading_line_opens_its_section() {
         let text = "Objetivos\n\nMedir el efecto.\n\nMetolodologia\n\nSe harán entrevistas.";
-        let document = assemble(blocks(text), FileKind::Pdf);
+        let document = assemble(blocks(&lines_of(text)), FileKind::Pdf);
         let kinds: Vec<SectionKind> = document.sections.iter().map(|s| s.kind).collect();
         assert_eq!(kinds, [SectionKind::Objectives, SectionKind::Methodology]);
         assert_eq!(document.sections[0].text, "Medir el efecto.");
