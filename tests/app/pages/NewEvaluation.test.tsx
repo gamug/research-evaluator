@@ -571,6 +571,7 @@ test('with_reviewed_headings_that_give_no_section_the_ai_outline_is_not_offered_
   expect(
     await screen.findByText(/None of the headings you kept/, {}, { timeout: 3000 }),
   ).toBeTruthy();
+  expect(screen.getByText(/with “Let AI propose the sections” turned on/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Let AI propose the sections' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Evaluate another file' })).toBeTruthy();
 });

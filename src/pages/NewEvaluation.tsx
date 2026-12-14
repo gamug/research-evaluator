@@ -410,7 +410,8 @@ function Finished({
           {outlined ? (
             <p className="text-sm">
               None of the headings you kept opens a section that is evaluated. Choose the file again
-              and set at least one heading to a section other than Other.
+              with “Let AI propose the sections” turned on, and set at least one heading to a
+              section other than Other.
             </p>
           ) : (
             <>
